@@ -7,7 +7,7 @@ from hepflow.backends.loaders import normalize_backend_override
 from hepflow.compiler.execution import normalize_global_execution
 
 
-def _runtime_execution_with_overrides(
+def runtime_execution_with_overrides(
     execution: dict[str, Any] | None,
     *,
     backend: str | None,
