@@ -163,10 +163,8 @@ __all__ = [
     "init_project",
     "list_workflow_partitions",
     "load_plan_file",
-    "load_workflow_yaml",
     "make_plan_file",
     "normalise_workflow_file",
-    "normalize_workflow_file",
     "provenance_artifact_text",
     "provenance_graph_text",
     "provenance_summary_text",
@@ -176,10 +174,6 @@ __all__ = [
     "run_plan_file",
     "run_workflow_file",
 ]
-
-
-def load_workflow_yaml(path: str | Path) -> dict[str, Any]:
-    return load_workflow_with_includes(str(path)).doc
 
 
 def list_workflow_partitions(
@@ -314,9 +308,6 @@ def normalise_workflow_file(
     )
     write_yaml(normalized, str(normalized_path(out_path)))
     return normalized
-
-
-normalize_workflow_file = normalise_workflow_file
 
 
 def make_plan_file(
