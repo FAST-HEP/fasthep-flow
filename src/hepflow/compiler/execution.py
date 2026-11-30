@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 from hepflow.compiler._validate import list_of_strings, optional_string
 from hepflow.compiler.context import CompileContext
 from hepflow.compiler.file_access import normalize_file_access
+from hepflow.compiler.layers import ConfigLayer, layered, provenance_layers
 from hepflow.compiler.profiles import ProfileExpansion, ProfileLoader
 from hepflow.model.execution import (
     ExecutionConfig,
@@ -14,6 +16,20 @@ from hepflow.model.execution import (
 from hepflow.model.lifecycle import WHEN_ALIASES
 from hepflow.model.persistence import normalize_persistence
 from hepflow.model.worker_environment import worker_environment_plan_from_execution
+
+_BUILTIN_EXECUTION: dict[str, Any] = {
+    "backend": "local",
+    "strategy": "default",
+    "partitioning": {},
+    "profiles": [],
+    "resources": {},
+    "pools": {},
+    "environment": {},
+    "staging": {"mode": "shared"},
+    "config": {},
+}
+# Sections merged key by key across layers; every other key is replaced by the later layer.
+_UNION_KEYS = ("partitioning", "resources", "pools", "environment", "staging", "config")
 
 
 def normalize_global_execution(raw: Any) -> dict[str, Any]:
@@ -255,6 +271,18 @@ def validate_stage_execution_resource_references(
                 )
 
 
+def _mapping(raw: Any) -> dict[str, Any]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("execution must be a mapping")
+    return dict(raw)
+
+
+def _list(raw: Any) -> list[Any]:
+    return list(raw or [])
+
+
 def merge_workflow_execution(
     workflow: dict[str, Any],
     *,
@@ -263,48 +291,18 @@ def merge_workflow_execution(
     expansion: ProfileExpansion,
 ) -> dict[str, Any]:
     """Merge builtin, profile and workflow ``execution`` (the profiles are already expanded)."""
-    layers: list[dict[str, Any]] = [
-        {
-            "name": "builtin",
-            "kind": "builtin",
-            "execution": {
-                "backend": "local",
-                "strategy": "default",
-                "partitioning": {},
-                "profiles": [],
-                "resources": {},
-                "pools": {},
-                "environment": {},
-                "staging": {"mode": "shared"},
-                "config": {},
-            },
-        }
-    ]
-    for name in expansion.names:
-        config, provenance = loader.load(name)
-        layers.append(
-            {
-                "name": name,
-                "kind": "profile",
-                "path": provenance["path"],
-                "execution": dict(config.get("execution") or {}),
-            }
-        )
-    layers.append(
-        {
-            "name": "workflow",
-            "kind": "workflow",
-            "path": str(context.workflow_path),
-            "execution": normalize_global_execution(workflow.get("execution")),
-        }
+    layers = layered(
+        "execution",
+        builtin=_BUILTIN_EXECUTION,
+        workflow=workflow,
+        context=context,
+        loader=loader,
+        expansion=expansion,
+        coerce=_mapping,
     )
-
-    merged = _merge_execution_layers(layers)
     return {
-        "execution": merged,
-        "provenance": {
-            "execution_layers": _provenance_layers(layers),
-        },
+        "execution": _merge_execution_layers(layers),
+        "provenance": {"execution_layers": provenance_layers(layers)},
     }
 
 
@@ -316,99 +314,48 @@ def merge_workflow_execution_hooks(
     expansion: ProfileExpansion,
 ) -> dict[str, Any]:
     """Merge builtin, profile and workflow ``execution_hooks`` (profiles already expanded)."""
-    layers: list[dict[str, Any]] = [
-        {
-            "name": "builtin",
-            "kind": "builtin",
-            "execution_hooks": [],
-        }
-    ]
-    for name in expansion.names:
-        config, provenance = loader.load(name)
-        layers.append(
-            {
-                "name": name,
-                "kind": "profile",
-                "path": provenance["path"],
-                "execution_hooks": list(config.get("execution_hooks") or []),
-            }
-        )
-    layers.append(
-        {
-            "name": "workflow",
-            "kind": "workflow",
-            "path": str(context.workflow_path),
-            "execution_hooks": list(workflow.get("execution_hooks") or []),
-        }
+    layers = layered(
+        "execution_hooks",
+        builtin=[],
+        workflow=workflow,
+        context=context,
+        loader=loader,
+        expansion=expansion,
+        coerce=_list,
     )
-
     return {
         "execution_hooks": _merge_execution_hook_layers(layers),
-        "provenance": {
-            "execution_hook_layers": _provenance_layers(layers),
-        },
+        "provenance": {"execution_hook_layers": provenance_layers(layers)},
     }
 
 
-def _merge_execution_layers(layers: list[dict[str, Any]]) -> dict[str, Any]:
-    merged: dict[str, Any] = {
-        "backend": "local",
-        "strategy": "default",
-        "partitioning": {},
-        "profiles": [],
-        "resources": {},
-        "pools": {},
-        "environment": {},
-        "staging": {"mode": "shared"},
-        "config": {},
-    }
+def _merge_execution_layers(layers: list[ConfigLayer]) -> dict[str, Any]:
+    """Merge the raw layer values, then normalise the result once.
+
+    Normalising a layer first would fill in its defaults, and a layer that does not set
+    ``backend`` would reset the backend of the layers before it.
+    """
+    merged = deepcopy(_BUILTIN_EXECUTION)
     for layer in layers:
-        execution = normalize_global_execution(layer.get("execution"))
-        partitioning = dict(execution.pop("partitioning", {}) or {})
-        config = dict(execution.pop("config", {}) or {})
-        resources = dict(execution.pop("resources", {}) or {})
-        pools = dict(execution.pop("pools", {}) or {})
-        environment = dict(execution.pop("environment", {}) or {})
-        staging = dict(execution.pop("staging", {}) or {})
-        profiles = list(execution.pop("profiles", []) or [])
-        merged.update(
-            {key: value for key, value in execution.items() if value is not None}
-        )
-        merged["profiles"] = profiles
-        merged["partitioning"] = {
-            **dict(merged.get("partitioning") or {}),
-            **partitioning,
-        }
-        merged["resources"] = {
-            **dict(merged.get("resources") or {}),
-            **resources,
-        }
-        merged["pools"] = {
-            **dict(merged.get("pools") or {}),
-            **pools,
-        }
-        merged["environment"] = {
-            **dict(merged.get("environment") or {}),
-            **environment,
-        }
-        merged["staging"] = {
-            **dict(merged.get("staging") or {}),
-            **staging,
-        }
-        merged["config"] = {
-            **dict(merged.get("config") or {}),
-            **config,
-        }
+        for key, value in layer.value.items():
+            if value is None:
+                continue
+            if key in _UNION_KEYS:
+                if not isinstance(value, dict):
+                    raise ValueError(f"execution.{key} must be a mapping")
+                merged[key] = {**merged[key], **value}
+            else:
+                merged[key] = value
     return normalize_global_execution(merged)
 
 
-def _merge_execution_hook_layers(layers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _merge_execution_hook_layers(layers: list[ConfigLayer]) -> list[dict[str, Any]]:
     merged: dict[tuple[Any, ...], dict[str, Any]] = {}
     order: list[tuple[Any, ...]] = []
 
     for layer in layers:
         source = _hook_source(layer)
-        for raw_hook in list(layer.get("execution_hooks") or []):
+        for raw_hook in layer.value:
             if not isinstance(raw_hook, dict):
                 raise ValueError("execution_hooks entries must be mappings")
             hook = dict(raw_hook)
@@ -441,25 +388,8 @@ def _merge_execution_hook_layers(layers: list[dict[str, Any]]) -> list[dict[str,
     return [merged[key] for key in order]
 
 
-def _provenance_layers(layers: list[dict[str, Any]]) -> list[dict[str, str]]:
-    provenance_layers: list[dict[str, str]] = []
-    for layer in layers:
-        item = {
-            "name": str(layer["name"]),
-            "kind": str(layer["kind"]),
-        }
-        if layer.get("path") is not None:
-            item["path"] = str(layer["path"])
-        provenance_layers.append(item)
-    return provenance_layers
-
-
-def _hook_source(layer: dict[str, Any]) -> str:
-    kind = str(layer.get("kind") or "")
-    name = str(layer.get("name") or "")
-    if kind == "profile":
-        return f"profile:{name}"
-    return kind or name
+def _hook_source(layer: ConfigLayer) -> str:
+    return f"profile:{layer.name}" if layer.kind == "profile" else layer.kind
 
 
 def _freeze_for_key(value: Any) -> Any:
