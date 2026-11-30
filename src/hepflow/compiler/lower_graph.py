@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from copy import deepcopy
+from dataclasses import dataclass, field
 from typing import Any
 
 import networkx as nx
@@ -34,27 +36,23 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
       - later stages consume the previous stage's stream output
       - attached inspect/write/render target the node they are attached to
     """
-    graph = new_graph()
-
     data_block = dict(workflow.get("data", {}))
-    datasets = list(data_block.get("datasets", []))
-    defaults = dict(data_block.get("defaults", {}))
-
-    style_defs = collect_styles(workflow)
-    output_defs = dict(workflow.get("outputs") or {})
-
     sources = dict(workflow.get("sources", {}))
     stages = list(workflow.get("analysis", {}).get("stages", []))
     if not sources and not stages:
         raise ValueError("No sources or analysis stages declared in workflow document")
 
     joins = dict(workflow.get("joins", {}))
-
     registry = dict(workflow.get("registry") or {})
-    specs = SpecResolver(
-        transforms=registry.get("transforms"), sinks=registry.get("sinks")
+    lowering = _Lowering(
+        workflow=workflow,
+        specs=SpecResolver(
+            transforms=registry.get("transforms"), sinks=registry.get("sinks")
+        ),
+        style_defs=collect_styles(workflow),
+        output_defs=dict(workflow.get("outputs") or {}),
     )
-    if not joins and not any(_needs_stream(stage, specs) for stage in stages):
+    if not joins and not any(_needs_stream(stage, lowering.specs) for stage in stages):
         # A source injected by default is only wanted by a workflow that reads events.
         named = {ref for stage in stages for ref in _stage_input_names(stage)}
         sources = {
@@ -63,99 +61,126 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
             if name in named or not (isinstance(cfg, dict) and cfg.get("implicit"))
         }
 
-    stream_effective_nodes: dict[str, str] = {}
-
-    for source_name, source_cfg_raw in sources.items():
-        source_cfg = dict(source_cfg_raw)
-        branches = _branches_for_stream(workflow, source_name)
-        if branches:
-            source_cfg["branches"] = branches
-
-        source_node = _make_source_node(
-            source_name=source_name,
-            source_cfg=source_cfg,
-            datasets=datasets,
-            defaults=defaults,
-        )
-        add_graph_node(graph, source_node)
-
-        stream_effective_nodes[source_name] = source_node.id
-
-        for idx, inspect_cfg in enumerate(_as_list(source_cfg.get("inspect"))):
-            inspect_node = _make_inspect_node(
-                node_id=f"inspect.{source_name}.{idx}",
-                parent_kind="source",
-                parent_name=source_name,
-                inspect_cfg=inspect_cfg,
-            )
-            add_graph_node(graph, inspect_node)
-            add_graph_edge(
-                graph,
-                source_node.id,
-                inspect_node.id,
-                output="stream",
-                input_name="target",
-            )
-
-    _insert_projection_nodes(
-        graph=graph,
-        workflow=workflow,
-        stream_effective_nodes=stream_effective_nodes,
-        stream_ids=sources.keys(),
+    lowering.add_sources(
+        sources,
+        datasets=list(data_block.get("datasets", [])),
+        defaults=dict(data_block.get("defaults", {})),
     )
+    lowering.add_joins(joins)
+    for stage in stages:
+        lowering.add_stage(stage)
 
-    for join_name, join_cfg in joins.items():
-        inputs_cfg = join_cfg["inputs"]
-
-        join_node = GraphNode(
-            id=f"join.{join_name}",
-            role="transform",
-            impl="hep.zip_join",
-            params={
-                "inputs": [
-                    {
-                        "name": inp["source"],
-                        "prefix": inp["prefix"],
-                    }
-                    for inp in inputs_cfg
-                ],
-                "on_mismatch": join_cfg["on_mismatch"],
-            },
-            outputs={"stream": "event_stream"},
-            execution_scope="partition",
-            meta={
-                "join_name": join_name,
-            },
-        )
-
-        add_graph_node(graph, join_node)
-
-        for inp in inputs_cfg:
-            upstream = stream_effective_nodes[inp["source"]]
-
-            add_graph_edge(
-                graph,
-                upstream,
-                join_node.id,
-                output="stream",
-                input_name=inp["source"],
-            )
-
-        stream_effective_nodes[join_name] = join_node.id
-
-    _insert_projection_nodes(
+    graph = lowering.graph
+    _add_needs_edges(
         graph=graph,
-        workflow=workflow,
-        stream_effective_nodes=stream_effective_nodes,
-        stream_ids=joins.keys(),
+        pending_edges=lowering.pending_needs_edges,
+        stage_nodes=lowering.stage_nodes,
     )
+    _attach_top_level_observers(
+        graph=graph,
+        observer_cfgs=list(workflow.get("observers") or []),
+    )
+    if not nx.is_directed_acyclic_graph(graph):
+        raise ValueError("Lowered graph contains a cycle")
+    return graph
 
+
+@dataclass
+class _Lowering:
+    """The graph and the name tables filled while a workflow is lowered."""
+
+    workflow: dict[str, Any]
+    specs: SpecResolver
+    style_defs: dict[str, dict[str, Any]]
+    output_defs: dict[str, Any]
+    graph: nx.DiGraph = field(default_factory=new_graph)
+    # stream name (a source or a join) -> the node that produces it
+    stream_effective_nodes: dict[str, str] = field(default_factory=dict)
+    stage_nodes: dict[str, str] = field(default_factory=dict)
+    # (needed stage, downstream node, downstream stage, input name)
+    pending_needs_edges: list[tuple[str, str, str, str]] = field(default_factory=list)
     previous_stage_stream_source: str | None = None
 
-    stage_nodes: dict[str, str] = {}
-    pending_needs_edges: list[tuple[str, str, str, str]] = []
+    def add_sources(
+        self,
+        sources: dict[str, Any],
+        *,
+        datasets: list[Any],
+        defaults: dict[str, Any],
+    ) -> None:
+        graph = self.graph
+        for source_name, source_cfg_raw in sources.items():
+            source_cfg = dict(source_cfg_raw)
+            branches = _branches_for_stream(self.workflow, source_name)
+            if branches:
+                source_cfg["branches"] = branches
 
-    for stage in stages:
+            source_node = _make_source_node(
+                source_name=source_name,
+                source_cfg=source_cfg,
+                datasets=datasets,
+                defaults=defaults,
+            )
+            add_graph_node(graph, source_node)
+            self.stream_effective_nodes[source_name] = source_node.id
+
+            for idx, inspect_cfg in enumerate(_as_list(source_cfg.get("inspect"))):
+                inspect_node = _make_inspect_node(
+                    node_id=f"inspect.{source_name}.{idx}",
+                    parent_kind="source",
+                    parent_name=source_name,
+                    inspect_cfg=inspect_cfg,
+                )
+                add_graph_node(graph, inspect_node)
+                add_graph_edge(
+                    graph,
+                    source_node.id,
+                    inspect_node.id,
+                    output="stream",
+                    input_name="target",
+                )
+        self._insert_projections(sources.keys())
+
+    def add_joins(self, joins: dict[str, Any]) -> None:
+        graph = self.graph
+        for join_name, join_cfg in joins.items():
+            inputs_cfg = join_cfg["inputs"]
+            join_node = GraphNode(
+                id=f"join.{join_name}",
+                role="transform",
+                impl="hep.zip_join",
+                params={
+                    "inputs": [
+                        {"name": inp["source"], "prefix": inp["prefix"]}
+                        for inp in inputs_cfg
+                    ],
+                    "on_mismatch": join_cfg["on_mismatch"],
+                },
+                outputs={"stream": "event_stream"},
+                execution_scope="partition",
+                meta={"join_name": join_name},
+            )
+            add_graph_node(graph, join_node)
+            for inp in inputs_cfg:
+                add_graph_edge(
+                    graph,
+                    self.stream_effective_nodes[inp["source"]],
+                    join_node.id,
+                    output="stream",
+                    input_name=inp["source"],
+                )
+            self.stream_effective_nodes[join_name] = join_node.id
+        self._insert_projections(joins.keys())
+
+    def _insert_projections(self, stream_ids: Iterable[str]) -> None:
+        _insert_projection_nodes(
+            graph=self.graph,
+            workflow=self.workflow,
+            stream_effective_nodes=self.stream_effective_nodes,
+            stream_ids=stream_ids,
+        )
+
+    def add_stage(self, stage: dict[str, Any]) -> None:
         stage_id = stage["id"]
         op = stage["op"]
         role = str(stage.get("role") or "transform")
@@ -165,54 +190,71 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
                 "source nodes are not supported yet"
             )
         if role not in {"transform", "sink"}:
-            raise ValueError(
-                f"Stage '{stage_id}' declares unsupported role {role!r}"
-            )
+            raise ValueError(f"Stage '{stage_id}' declares unsupported role {role!r}")
 
         if role == "transform" and str(op).startswith("hep.render."):
-            for render_stage in _expand_render_variation_stages(stage):
-                render_node = _lower_render_stage(
-                    graph=graph,
-                    stage=render_stage,
-                    style_defs=style_defs,
-                    stage_nodes=stage_nodes,
-                    stream_effective_nodes=stream_effective_nodes,
-                )
-                stage_nodes[str(render_stage["id"])] = render_node.id
-                if "needs" in render_stage:
-                    for needed_stage_id in list(render_stage.get("needs") or []):
-                        pending_needs_edges.append(
-                            (
-                                str(needed_stage_id),
-                                render_node.id,
-                                str(render_stage["id"]),
-                                "dependency",
-                            )
-                        )
-            continue
+            self._add_render_stages(stage)
+            return
 
         if role == "sink":
-            stage_node = _make_sink_stage_node(stage, specs=specs)
+            stage_node = _make_sink_stage_node(stage, specs=self.specs)
         else:
-            stage_node = _make_stage_node(stage, specs=specs)
-        add_graph_node(graph, stage_node)
-        stage_nodes[stage_id] = stage_node.id
+            stage_node = _make_stage_node(stage, specs=self.specs)
+        add_graph_node(self.graph, stage_node)
+        self.stage_nodes[stage_id] = stage_node.id
 
-        has_explicit_needs = "needs" in stage
         needs = [str(needed) for needed in list(stage.get("needs") or [])]
-        if needs:
-            for needed_stage_id in needs:
-                pending_needs_edges.append(
-                    (needed_stage_id, stage_node.id, stage_id, "dependency")
+        for needed_stage_id in needs:
+            self.pending_needs_edges.append(
+                (needed_stage_id, stage_node.id, stage_id, "dependency")
+            )
+        self._bind_input(stage, stage_node, role=role, needs=needs)
+        if role == "sink":
+            return
+
+        if "stream" in stage_node.outputs:
+            self.previous_stage_stream_source = stage_node.id
+        self._attach_blocks(stage, stage_node)
+
+    def _add_render_stages(self, stage: dict[str, Any]) -> None:
+        for render_stage in _expand_render_variation_stages(stage):
+            render_node = _lower_render_stage(
+                graph=self.graph,
+                stage=render_stage,
+                style_defs=self.style_defs,
+                stage_nodes=self.stage_nodes,
+                stream_effective_nodes=self.stream_effective_nodes,
+            )
+            self.stage_nodes[str(render_stage["id"])] = render_node.id
+            for needed_stage_id in list(render_stage.get("needs") or []):
+                self.pending_needs_edges.append(
+                    (
+                        str(needed_stage_id),
+                        render_node.id,
+                        str(render_stage["id"]),
+                        "dependency",
+                    )
                 )
 
+    def _bind_input(
+        self,
+        stage: dict[str, Any],
+        stage_node: GraphNode,
+        *,
+        role: str,
+        needs: list[str],
+    ) -> None:
+        """Connect the stage to what it reads: explicit ``from``, its ``needs``, or the previous stream."""
+        graph = self.graph
+        stage_id = stage["id"]
+        op = stage["op"]
         explicit_from = stage.get("from", stage.get("in"))
         if isinstance(explicit_from, list):
             if (
                 not explicit_from
                 and not needs
                 and role == "transform"
-                and specs.stage_needs_stream(op)
+                and self.specs.stage_needs_stream(op)
             ):
                 raise ValueError(_needs_stream_message(stage_id, op, "has no input"))
             for item in explicit_from:
@@ -225,94 +267,99 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
                     raise ValueError(
                         f"Stage '{stage_id}' input is missing required 'node'"
                     )
-                upstream_stage_node = _resolve_stage_input_reference(
-                    reference=str(item["node"]),
-                    stage_nodes=stage_nodes,
-                    stream_effective_nodes=stream_effective_nodes,
-                )
                 add_graph_edge(
                     graph,
-                    upstream_stage_node,
+                    self._resolve_reference(str(item["node"])),
                     stage_node.id,
                     output=str(item.get("port", "stream")),
-                    input_name=_default_input_name(
-                        role=role,
-                        item=item,
-                    ),
+                    input_name=_default_input_name(role=role, item=item),
                 )
         elif explicit_from is not None:
-            upstream_stage_node = _resolve_stage_input_reference(
-                reference=str(explicit_from),
-                stage_nodes=stage_nodes,
-                stream_effective_nodes=stream_effective_nodes,
-            )
             add_graph_edge(
                 graph,
-                upstream_stage_node,
+                self._resolve_reference(str(explicit_from)),
                 stage_node.id,
                 output="stream",
                 input_name="target" if role == "sink" else "stream",
             )
+        elif "needs" in stage:
+            self._bind_needs_only(stage, stage_node, role=role, needs=needs)
         else:
-            if has_explicit_needs:
-                if role == "sink":
-                    if not needs:
-                        raise ValueError(
-                            f"Sink stage '{stage_id}' requires 'needs' or explicit "
-                            "'from' to bind its target input"
-                        )
-                    upstream_stage_node = _resolve_implicit_sink_target(
-                        graph=graph,
-                        stage_id=stage_id,
-                        needs=needs,
-                        stage_nodes=stage_nodes,
-                    )
-                    add_graph_edge(
-                        graph,
-                        upstream_stage_node,
-                        stage_node.id,
-                        output="stream",
-                        input_name="target",
-                    )
-                elif len(needs) == 1:
-                    pending_needs_edges[-1] = (
-                        needs[0],
-                        stage_node.id,
-                        stage_id,
-                        "stream",
-                    )
-            else:
-                if role == "sink":
-                    raise ValueError(
-                        f"Sink stage '{stage_id}' requires 'needs' or explicit 'from' "
-                        "to bind its target input"
-                    )
-                if previous_stage_stream_source is None and not stream_effective_nodes:
-                    if specs.stage_needs_stream(op):
-                        raise ValueError(
-                            _needs_stream_message(stage_id, op, "follows no stream")
-                        )
-                    # A stage that reads no stream needs no input edge.
-                else:
-                    if previous_stage_stream_source is None:
-                        previous_stage_stream_source = _resolve_initial_stage_stream(
-                            workflow=workflow,
-                            stream_effective_nodes=stream_effective_nodes,
-                        )
-                    add_graph_edge(
-                        graph,
-                        previous_stage_stream_source,
-                        stage_node.id,
-                        output="stream",
-                        input_name="stream",
-                    )
+            self._bind_previous_stream(stage, stage_node, role=role)
 
+    def _resolve_reference(self, reference: str) -> str:
+        return _resolve_stage_input_reference(
+            reference=reference,
+            stage_nodes=self.stage_nodes,
+            stream_effective_nodes=self.stream_effective_nodes,
+        )
+
+    def _bind_needs_only(
+        self,
+        stage: dict[str, Any],
+        stage_node: GraphNode,
+        *,
+        role: str,
+        needs: list[str],
+    ) -> None:
+        stage_id = stage["id"]
         if role == "sink":
-            continue
+            if not needs:
+                raise ValueError(
+                    f"Sink stage '{stage_id}' requires 'needs' or explicit "
+                    "'from' to bind its target input"
+                )
+            add_graph_edge(
+                self.graph,
+                _resolve_implicit_sink_target(
+                    graph=self.graph,
+                    stage_id=stage_id,
+                    needs=needs,
+                    stage_nodes=self.stage_nodes,
+                ),
+                stage_node.id,
+                output="stream",
+                input_name="target",
+            )
+        elif len(needs) == 1:
+            # The single need is also the stream input: replace its dependency edge.
+            self.pending_needs_edges[-1] = (needs[0], stage_node.id, stage_id, "stream")
 
-        if "stream" in stage_node.outputs:
-            previous_stage_stream_source = stage_node.id
+    def _bind_previous_stream(
+        self, stage: dict[str, Any], stage_node: GraphNode, *, role: str
+    ) -> None:
+        stage_id = stage["id"]
+        if role == "sink":
+            raise ValueError(
+                f"Sink stage '{stage_id}' requires 'needs' or explicit 'from' "
+                "to bind its target input"
+            )
+        if (
+            self.previous_stage_stream_source is None
+            and not self.stream_effective_nodes
+        ):
+            if self.specs.stage_needs_stream(stage["op"]):
+                raise ValueError(
+                    _needs_stream_message(stage_id, stage["op"], "follows no stream")
+                )
+            return  # A stage that reads no stream needs no input edge.
+        if self.previous_stage_stream_source is None:
+            self.previous_stage_stream_source = _resolve_initial_stage_stream(
+                workflow=self.workflow,
+                stream_effective_nodes=self.stream_effective_nodes,
+            )
+        add_graph_edge(
+            self.graph,
+            self.previous_stage_stream_source,
+            stage_node.id,
+            output="stream",
+            input_name="stream",
+        )
 
+    def _attach_blocks(self, stage: dict[str, Any], stage_node: GraphNode) -> None:
+        """Add the stage's ``inspect``, ``write`` and ``render`` blocks as nodes on it."""
+        graph = self.graph
+        stage_id = stage["id"]
         for idx, inspect_cfg in enumerate(_as_list(stage.get("inspect"))):
             inspect_node = _make_inspect_node(
                 node_id=f"inspect.{stage_id}.{idx}",
@@ -322,13 +369,11 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
             )
             _inherit_applicability(inspect_node, stage_node)
             add_graph_node(graph, inspect_node)
-
-            output_name = _default_attachment_output(stage_node.outputs)
             add_graph_edge(
                 graph,
                 stage_node.id,
                 inspect_node.id,
-                output=output_name,
+                output=_default_attachment_output(stage_node.outputs),
                 input_name="target",
             )
 
@@ -337,9 +382,9 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
                 node_id=f"write.{stage_id}.{idx}",
                 stage_id=stage_id,
                 write_cfg=write_cfg,
-                output_defs=output_defs,
+                output_defs=self.output_defs,
             )
-            write_node = _make_sink_stage_node(write_stage, specs=specs)
+            write_node = _make_sink_stage_node(write_stage, specs=self.specs)
             if "applies_to" not in write_stage:
                 _inherit_applicability(write_node, stage_node)
             add_graph_node(graph, write_node)
@@ -347,7 +392,7 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
             upstream_node_id, output_name = _resolve_attachment_source(
                 write_cfg=write_cfg,
                 current_stage_id=stage_id,
-                stage_nodes=stage_nodes,
+                stage_nodes=self.stage_nodes,
                 current_outputs=stage_node.outputs,
             )
             write_node.meta["input_node"] = upstream_node_id
@@ -364,7 +409,7 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
                 node_id=f"render.{stage_id}.{idx}",
                 stage_id=stage_id,
                 render_cfg=render_cfg,
-                style_defs=style_defs,
+                style_defs=self.style_defs,
                 attached_stage_impl=stage_node.impl,
                 attached_stage_params=stage_node.params,
             )
@@ -374,7 +419,7 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
             upstream_node_id, output_name = _resolve_attachment_source(
                 write_cfg=render_cfg,
                 current_stage_id=stage_id,
-                stage_nodes=stage_nodes,
+                stage_nodes=self.stage_nodes,
                 current_outputs=stage_node.outputs,
                 prefer_product=True,
             )
@@ -385,22 +430,6 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
                 output=output_name,
                 input_name="target",
             )
-
-    _add_needs_edges(
-        graph=graph,
-        pending_edges=pending_needs_edges,
-        stage_nodes=stage_nodes,
-    )
-
-    _attach_top_level_observers(
-        graph=graph,
-        observer_cfgs=list(workflow.get("observers") or []),
-    )
-
-    if not nx.is_directed_acyclic_graph(graph):
-        raise ValueError("Lowered graph contains a cycle")
-
-    return graph
 
 
 def _add_needs_edges(
@@ -454,6 +483,19 @@ def _make_source_node(
     )
 
 
+def _stage_meta(
+    stage: dict[str, Any], *, stage_id: str, head: dict[str, Any]
+) -> dict[str, Any]:
+    """Node meta of a stage: its id and ``head``, then its execution and applicability."""
+    meta: dict[str, Any] = {"stage_id": stage_id, **head}
+    execution = normalize_stage_execution(stage.get("execution"))
+    if execution is not None:
+        meta["execution"] = execution
+    if "applies_to" in stage:
+        meta["applies_to"] = deepcopy(stage["applies_to"])
+    return meta
+
+
 def _make_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> GraphNode:
     stage = deepcopy(stage)
 
@@ -463,16 +505,6 @@ def _make_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> GraphNode
     if op == "hep.hist":
         params = _canonicalize_hist_params(params)
 
-    meta: dict[str, Any] = {
-        "stage_id": stage_id,
-        "workflow_op": op,
-    }
-    execution = normalize_stage_execution(stage.get("execution"))
-    if execution is not None:
-        meta["execution"] = execution
-    if "applies_to" in stage:
-        meta["applies_to"] = deepcopy(stage["applies_to"])
-
     return GraphNode(
         id=f"stage.{stage_id}",
         role="transform",
@@ -480,7 +512,7 @@ def _make_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> GraphNode
         params=params,
         outputs=specs.stage_outputs(op),
         execution_scope=specs.stage_scope(op),
-        meta=meta,
+        meta=_stage_meta(stage, stage_id=stage_id, head={"workflow_op": op}),
     )
 
 
@@ -494,20 +526,11 @@ def _make_sink_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> Grap
         stage.get("when", params.get("when", "partition"))
     )
 
-    meta: dict[str, Any] = {
-        "stage_id": str(stage.get("_meta_stage_id") or stage_id),
-        "workflow_op": op,
-    }
+    head: dict[str, Any] = {"workflow_op": op}
     if "_meta_workflow_kind" in stage:
-        meta["workflow_kind"] = stage["_meta_workflow_kind"]
-        meta.pop("workflow_op", None)
+        head = {"workflow_kind": stage["_meta_workflow_kind"]}
     if "_meta_output_layout" in stage:
-        meta["output_layout"] = stage["_meta_output_layout"]
-    execution = normalize_stage_execution(stage.get("execution"))
-    if execution is not None:
-        meta["execution"] = execution
-    if "applies_to" in stage:
-        meta["applies_to"] = deepcopy(stage["applies_to"])
+        head["output_layout"] = stage["_meta_output_layout"]
 
     return GraphNode(
         id=str(stage.get("_graph_node_id") or f"stage.{stage_id}"),
@@ -515,7 +538,9 @@ def _make_sink_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> Grap
         impl=op,
         params=params,
         outputs=specs.sink_outputs(op),
-        meta=meta,
+        meta=_stage_meta(
+            stage, stage_id=str(stage.get("_meta_stage_id") or stage_id), head=head
+        ),
     )
 
 
@@ -643,23 +668,13 @@ def _make_render_stage_node(
     if "out" in stage:
         params["out"] = stage["out"]
 
-    meta: dict[str, Any] = {
-        "stage_id": stage_id,
-        "workflow_op": op,
-    }
-    execution = normalize_stage_execution(stage.get("execution"))
-    if execution is not None:
-        meta["execution"] = execution
-    if "applies_to" in stage:
-        meta["applies_to"] = deepcopy(stage["applies_to"])
-
     return GraphNode(
         id=node_id,
         role="sink",
         impl=op,
         params=params,
         outputs={"artifact": "artifact"},
-        meta=meta,
+        meta=_stage_meta(stage, stage_id=stage_id, head={"workflow_op": op}),
     )
 
 
@@ -856,7 +871,7 @@ def _attach_top_level_observers(
                 )
 
             target_payload = graph.nodes[target_node_id]["payload"]
-            output_name = _preferred_observer_output(target_payload.outputs)
+            output_name = _default_attachment_output(target_payload.outputs)
             safe_kind = _safe_graph_observer_name(kind)
             safe_target = _safe_graph_observer_name(target_node_id)
             observer_node_id = f"observe.{safe_kind}.{observer_index}.{safe_target}"
@@ -887,14 +902,6 @@ def _attach_top_level_observers(
                 output=output_name,
                 input_name="target",
             )
-
-
-def _preferred_observer_output(outputs: dict[str, str]) -> str:
-    if "stream" in outputs:
-        return "stream"
-    if "hist" in outputs:
-        return "hist"
-    return next(iter(outputs))
 
 
 def _safe_graph_observer_name(value: str) -> str:
@@ -1146,13 +1153,9 @@ def _as_list(value: Any) -> list[Any]:
 
 
 def _normalize_render(render: Any) -> list[dict[str, Any]]:
-    if render is None:
-        return []
-    if isinstance(render, list):
-        return [dict(item) for item in render]
-    if isinstance(render, dict):
-        return [dict(render)]
-    raise TypeError(f"Unsupported render block type: {type(render)!r}")
+    if render is not None and not isinstance(render, list | dict):
+        raise TypeError(f"Unsupported render block type: {type(render)!r}")
+    return [dict(item) for item in _as_list(render)]
 
 
 def _aliases_for_stream(workflow: dict[str, Any], stream_id: str) -> dict[str, str]:
@@ -1173,25 +1176,5 @@ def _aliases_for_stream(workflow: dict[str, Any], stream_id: str) -> dict[str, s
 
 
 def _branches_for_stream(workflow: dict[str, Any], stream_id: str) -> list[str]:
-    fields = dict(workflow.get("fields", {}) or {})
-    branches: list[str] = []
-
-    for _, spec in fields.items():
-        if not isinstance(spec, dict):
-            continue
-        if spec.get("stream") != stream_id:
-            continue
-
-        branch = spec.get("branch")
-        if isinstance(branch, str) and branch:
-            branches.append(branch)
-
-    # Stable unique order
-    seen: set[str] = set()
-    out: list[str] = []
-    for b in branches:
-        if b in seen:
-            continue
-        seen.add(b)
-        out.append(b)
-    return out
+    """The distinct branches the fields of a stream name, in declaration order."""
+    return list(dict.fromkeys(_aliases_for_stream(workflow, stream_id).values()))
