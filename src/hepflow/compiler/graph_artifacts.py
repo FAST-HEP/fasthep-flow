@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 import networkx as nx
 
 from hepflow.compiler.d2_graph import lowered_graph_to_d2
+from hepflow.utils import write_json
 
 
 def write_graph_artifacts(
@@ -36,10 +36,7 @@ def write_graph_artifacts(
     d2_path.write_text(lowered_graph_to_d2(graph), encoding="utf-8")
 
     json_path = out_path / "graph.json"
-    json_path.write_text(
-        json.dumps(_lowered_graph_to_json(graph), indent=2, sort_keys=True),
-        encoding="utf-8",
-    )
+    write_json(lowered_graph_to_json(graph), json_path)
 
     return {
         "graph_mermaid": str(mermaid_path),
@@ -49,7 +46,7 @@ def write_graph_artifacts(
     }
 
 
-def _lowered_graph_to_json(graph: nx.DiGraph) -> dict[str, Any]:
+def lowered_graph_to_json(graph: nx.DiGraph) -> dict[str, Any]:
     return {
         "nodes": [
             {

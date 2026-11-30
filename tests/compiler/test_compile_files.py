@@ -19,7 +19,7 @@ from hepflow.api import compile_workflow_file
 _VARYING = {"invocation.yaml", "inputs.manifest.yaml"}
 
 
-def _workflow(toy_registry: dict[str, Any], *, per_dataset: bool) -> dict[str, Any]:
+def _toy_workflow(toy_registry: dict[str, Any], *, per_dataset: bool) -> dict[str, Any]:
     stage: dict[str, Any] = {
         "id": "H",
         "op": "hep.hist",
@@ -65,11 +65,13 @@ def _workflow(toy_registry: dict[str, Any], *, per_dataset: bool) -> dict[str, A
     }
 
 
-def _compile(
+def _compile_toy(
     tmp_path: Path, toy_registry: dict[str, Any], *, per_dataset: bool
 ) -> Path:
     path = tmp_path / "workflow.yaml"
-    path.write_text(yaml.safe_dump(_workflow(toy_registry, per_dataset=per_dataset)))
+    path.write_text(
+        yaml.safe_dump(_toy_workflow(toy_registry, per_dataset=per_dataset))
+    )
     outdir = tmp_path / "out"
     compile_workflow_file(path, outdir=outdir, root=tmp_path)
     return outdir
@@ -90,7 +92,7 @@ def _json_bytes(value: Any) -> bytes:
 def test_single_mode_writes_these_files(
     tmp_path: Path, toy_registry: dict[str, Any]
 ) -> None:
-    outdir = _compile(tmp_path, toy_registry, per_dataset=False)
+    outdir = _compile_toy(tmp_path, toy_registry, per_dataset=False)
 
     assert _files(outdir) == [
         "compile/analysis.ir.yaml",
@@ -113,7 +115,7 @@ def test_single_mode_writes_these_files(
 def test_single_mode_json_files_have_no_trailing_newline_and_this_content(
     tmp_path: Path, toy_registry: dict[str, Any]
 ) -> None:
-    outdir = _compile(tmp_path, toy_registry, per_dataset=False)
+    outdir = _compile_toy(tmp_path, toy_registry, per_dataset=False)
     compile_dir = outdir / "compile"
 
     entries = {
@@ -155,7 +157,7 @@ def test_single_mode_json_files_have_no_trailing_newline_and_this_content(
 def test_per_dataset_mode_publishes_shared_files_and_one_unit_each(
     tmp_path: Path, toy_registry: dict[str, Any]
 ) -> None:
-    outdir = _compile(tmp_path, toy_registry, per_dataset=True)
+    outdir = _compile_toy(tmp_path, toy_registry, per_dataset=True)
 
     unit = [
         f"compile/datasets/{name}/{file}"
@@ -187,7 +189,7 @@ def test_per_dataset_mode_publishes_shared_files_and_one_unit_each(
 def test_a_unit_holds_only_its_dataset(
     tmp_path: Path, toy_registry: dict[str, Any]
 ) -> None:
-    outdir = _compile(tmp_path, toy_registry, per_dataset=True)
+    outdir = _compile_toy(tmp_path, toy_registry, per_dataset=True)
     unit = outdir / "compile" / "datasets" / "beta"
 
     entries_bytes = (unit / "dataset_entries.json").read_bytes()
@@ -206,9 +208,9 @@ def test_a_unit_holds_only_its_dataset(
 def test_compiling_twice_gives_the_same_files(
     tmp_path: Path, toy_registry: dict[str, Any], per_dataset: bool
 ) -> None:
-    first = _compile(tmp_path, toy_registry, per_dataset=per_dataset)
+    first = _compile_toy(tmp_path, toy_registry, per_dataset=per_dataset)
     snapshot = {name: (first / name).read_bytes() for name in _files(first)}
 
-    again = _compile(tmp_path, toy_registry, per_dataset=per_dataset)
+    again = _compile_toy(tmp_path, toy_registry, per_dataset=per_dataset)
 
     assert {name: (again / name).read_bytes() for name in _files(again)} == snapshot

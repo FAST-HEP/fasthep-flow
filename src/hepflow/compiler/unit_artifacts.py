@@ -19,10 +19,12 @@ import yaml
 from hepflow.backends.loaders import backend_build_directories
 from hepflow.build_layout import BuildPaths, ensure_build_layout
 from hepflow.compiler.artifacts import (
-    _dataset_entries_artifact,
     write_bundle_manifest,
     write_compile_hook_artifacts,
+    write_compile_report,
+    write_dataset_entries,
     write_render_artifacts,
+    write_worker_environment_artifact,
 )
 from hepflow.compiler.bundle import write_invocation
 from hepflow.compiler.compile_hooks import counting_hook_names
@@ -44,15 +46,14 @@ from hepflow.compiler.dataset_units import (
     write_manifest,
 )
 from hepflow.compiler.graph_artifacts import (
-    _lowered_graph_to_json,
+    lowered_graph_to_json,
     write_graph_artifacts,
 )
 from hepflow.compiler.hooks.registry import resolve_compile_hook
 from hepflow.compiler.partitioning import resolve_chunk_size
 from hepflow.compiler.per_dataset import stub_unselected_datasets
 from hepflow.model.plan import ExecutionPlan
-from hepflow.model.worker_environment import worker_environment_plan_from_execution
-from hepflow.utils import write_json, write_yaml
+from hepflow.utils import write_yaml
 
 # How long a compile waits for another compile that holds a unit before it treats it as stale.
 UNIT_WAIT_SECONDS = 10.0
@@ -147,19 +148,15 @@ def write_dataset_unit_artifacts(
             f"{error}{_version_hint(compile_path / 'plan.yaml', shared_plan)}"
         ) from None
     publish_if_absent(compile_path / "deps.yaml", _yaml_bytes(plan.data_flow))
-    spec = worker_environment_plan_from_execution(plan.execution)
-    if spec is not None:
-        with tempfile.TemporaryDirectory() as scratch:
-            write_json(spec.to_dict(), Path(scratch) / "worker_environment.json")
-            _publish_tree(Path(scratch), compile_path)
     with tempfile.TemporaryDirectory() as scratch:
-        write_graph_artifacts(
-            _metadata_only_graph(graph), Path(scratch) / "graph"
-        )
-        _publish_tree(Path(scratch) / "graph", paths.graph_dir())
-    with tempfile.TemporaryDirectory() as scratch:
-        write_render_artifacts(plan=plan, outdir=scratch, variation=paths.variation)
-        _publish_tree(Path(scratch) / "render", paths.root / "render")
+        # The shared files go through the single-mode writers, then are published if absent.
+        scratch_root = Path(scratch)
+        write_worker_environment_artifact(plan=plan, compile_path=scratch_root / "compile")
+        write_graph_artifacts(_metadata_only_graph(graph), scratch_root / "graph")
+        write_render_artifacts(plan=plan, outdir=scratch_root, variation=paths.variation)
+        _publish_tree(scratch_root / "compile", compile_path)
+        _publish_tree(scratch_root / "graph", paths.graph_dir())
+        _publish_tree(scratch_root / "render", paths.root / "render")
 
     records: list[dict[str, Any]] = []
     for name in datasets:
@@ -296,11 +293,8 @@ def _build_unit(
         )
     unit_normalized = stub_unselected_datasets(normalized, dataset)
     write_yaml(unit_normalized, str(directory / "normalized.yaml"))
-    write_yaml(_lowered_graph_to_json(graph), str(directory / "analysis.ir.yaml"))
-    entries = _dataset_entries_artifact({dataset: record})
-    (directory / "dataset_entries.json").write_text(
-        json.dumps(entries, indent=2, sort_keys=True), encoding="utf-8"
-    )
+    write_yaml(lowered_graph_to_json(graph), str(directory / "analysis.ir.yaml"))
+    entries = write_dataset_entries(directory, {dataset: record})
     # Hooks see the selected dataset only: the others are stubs without files, which a hook
     # that counts events would record as empty datasets.
     hook_plan = replace(
@@ -326,14 +320,8 @@ def _build_unit(
         require_counts=bool(counting),
         count_hint=_count_hint(plan.registry, counting),
     )
-    write_yaml(
-        {
-            "nodes": len(plan.nodes),
-            "partitions": len(partitions),
-            "datasets": [dataset],
-            "registry_sections": sorted(plan.registry.keys()),
-        },
-        str(directory / "report.compile.yaml"),
+    write_compile_report(
+        directory, plan=plan, partitions=len(partitions), datasets=[dataset]
     )
     records.extend(
         write_compile_hook_artifacts(
