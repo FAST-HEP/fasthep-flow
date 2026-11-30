@@ -1,0 +1,4 @@
+# Formatting-only commits; GitHub honours this file, locally run
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# style: format src and tests with ruff format
+a2246a79e316debb9676ec9433218293b6a97ea1
