@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -13,7 +12,7 @@ from hepflow.build_layout import BuildPaths, compile_dir, ensure_build_layout
 from hepflow.compiler.bundle import read_invocation
 from hepflow.compiler.compile_hooks import run_compile_hooks
 from hepflow.compiler.graph_artifacts import (
-    _lowered_graph_to_json,
+    lowered_graph_to_json,
     write_graph_artifacts,
 )
 from hepflow.compiler.hooks.registry import HookScope
@@ -172,19 +171,12 @@ def write_compile_artifacts(
     out_path = Path(outdir)
     build_paths = BuildPaths.from_plan(plan, outdir=out_path)
     compile_path = build_paths.compile_dir()
-    write_yaml(_lowered_graph_to_json(graph), str(compile_path / "analysis.ir.yaml"))
+    write_yaml(lowered_graph_to_json(graph), str(compile_path / "analysis.ir.yaml"))
     write_yaml(plan.data_flow, str(compile_path / "deps.yaml"))
-    artifacts: dict[str, Any] = {}
-    dataset_entries = _dataset_entries_artifact(plan.context.get("datasets") or {})
-    artifacts["dataset_entries"] = dataset_entries
-    (compile_path / "dataset_entries.json").write_text(
-        json.dumps(
-            dataset_entries,
-            indent=2,
-            sort_keys=True,
-        ),
-        encoding="utf-8",
+    dataset_entries = write_dataset_entries(
+        compile_path, plan.context.get("datasets") or {}
     )
+    artifacts: dict[str, Any] = {"dataset_entries": dataset_entries}
     records = write_compile_hook_artifacts(
         plan=plan,
         normalized=normalized,
@@ -192,14 +184,11 @@ def write_compile_artifacts(
         artifacts=artifacts,
         when="after_datasets",
     )
-    write_yaml(
-        {
-            "nodes": len(plan.nodes),
-            "partitions": len(plan.partitions),
-            "datasets": sorted((plan.context.get("datasets") or {}).keys()),
-            "registry_sections": sorted(plan.registry.keys()),
-        },
-        str(compile_path / "report.compile.yaml"),
+    write_compile_report(
+        compile_path,
+        plan=plan,
+        partitions=len(plan.partitions),
+        datasets=sorted((plan.context.get("datasets") or {}).keys()),
     )
     write_worker_environment_artifact(plan=plan, compile_path=compile_path)
     write_render_artifacts(plan=plan, outdir=out_path, variation=build_paths.variation)
@@ -238,10 +227,7 @@ def write_compile_hook_artifacts(
     hashes: dict[str, dict[str, str]] = {}
     for name, payload in hook_artifacts.items():
         path = compile_path / f"{name}.json"
-        path.write_text(
-            json.dumps(payload, indent=2, sort_keys=True),
-            encoding="utf-8",
-        )
+        write_json(payload, path)
         sha256, _size = file_fingerprint(path)
         hashes[name] = {"path": path.name, "sha256": sha256}
     return [
@@ -250,16 +236,38 @@ def write_compile_hook_artifacts(
     ]
 
 
-def _dataset_entries_artifact(datasets: dict[str, Any]) -> dict[str, Any]:
-    """Return public dataset-entry metadata without placeholder null values."""
+def dataset_entries_artifact(datasets: Mapping[str, Any]) -> dict[str, Any]:
+    """Public dataset-entry metadata, without placeholder null values."""
     return {
-        str(name): _drop_none_values(dict(dataset or {}))
+        str(name): {
+            key: item for key, item in dict(dataset or {}).items() if item is not None
+        }
         for name, dataset in dict(datasets or {}).items()
     }
 
 
-def _drop_none_values(value: dict[str, Any]) -> dict[str, Any]:
-    return {key: item for key, item in value.items() if item is not None}
+def write_dataset_entries(
+    directory: Path, datasets: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Write ``dataset_entries.json`` of ``datasets`` into ``directory``; return its content."""
+    entries = dataset_entries_artifact(datasets)
+    write_json(entries, directory / "dataset_entries.json")
+    return entries
+
+
+def write_compile_report(
+    directory: Path, *, plan: ExecutionPlan, partitions: int, datasets: list[str]
+) -> None:
+    """Write ``report.compile.yaml``: the counts a compile reports for ``datasets``."""
+    write_yaml(
+        {
+            "nodes": len(plan.nodes),
+            "partitions": partitions,
+            "datasets": datasets,
+            "registry_sections": sorted(plan.registry.keys()),
+        },
+        str(directory / "report.compile.yaml"),
+    )
 
 
 def write_worker_environment_artifact(
@@ -302,7 +310,4 @@ def write_render_artifacts(
     report_path = paths.render_dir() / "report.render.json"
     if variation:
         report_path = paths.render_spec("report.render.json")
-    report_path.write_text(
-        json.dumps({"renders": render_specs}, indent=2, sort_keys=True),
-        encoding="utf-8",
-    )
+    write_json({"renders": render_specs}, report_path)

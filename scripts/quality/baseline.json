@@ -20,7 +20,7 @@
     "lines::src/hepflow/compiler/normalize.py::_normalize_systematics": 110,
     "lines::src/hepflow/compiler/partitioning.py::derive_dataset_partitions": 90,
     "lines::src/hepflow/compiler/plan.py::build_execution_plan": 101,
-    "lines::src/hepflow/compiler/unit_artifacts.py::_build_unit": 92,
+    "lines::src/hepflow/compiler/unit_artifacts.py::_build_unit": 83,
     "lines::src/hepflow/model/workflow.py::__post_init__": 95,
     "lines::src/hepflow/runtime/engine.py::execute_dataset_sinks": 84,
     "lines::src/hepflow/runtime/engine.py::execute_plan_locally": 262,
