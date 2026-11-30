@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from typing import Any
+from itertools import chain
+from typing import Any, TypedDict, Unpack
 
 from hepflow.compiler.expr_symbols import data_symbols_in_expr
 from hepflow.model.component_spec import RuntimeComponentSpec
@@ -339,39 +341,29 @@ def apply_data_flow_to_sources(plan: ExecutionPlan) -> None:
     for node in plan.nodes:
         if node.role != "source":
             continue
-        source_name = str(node.meta.get("source_name") or node.id.removeprefix("read."))
+        source_name = node.source_name
 
         if required_by_dataset:
             branches_by_dataset: dict[str, list[str]] = {}
             for dataset_name, dataset_sources in dict(required_by_dataset).items():
                 if not isinstance(dataset_sources, dict):
                     continue
-                dataset_required = dataset_sources.get(source_name) or {}
-                dataset_branches = {
-                    str(branch)
-                    for branch in list(dict(dataset_required).get("branches") or [])
-                    if not _is_glob_pattern(str(branch))
-                }
+                dataset_branches = _required_source_branches(
+                    dataset_sources.get(source_name)
+                )
                 if dataset_branches:
-                    branches_by_dataset[str(dataset_name)] = sorted(dataset_branches)
+                    branches_by_dataset[str(dataset_name)] = sorted(
+                        set(dataset_branches)
+                    )
             if branches_by_dataset:
                 node.params["branches_by_dataset"] = branches_by_dataset
             continue
 
-        required = required_sources.get(source_name) or {}
-        branches = {
-            str(branch)
-            for branch in (required.get("branches") or [])
-            if not _is_glob_pattern(str(branch))
-        }
+        branches = set(_required_source_branches(required_sources.get(source_name)))
         if not branches:
             continue
 
-        existing = [
-            str(branch)
-            for branch in (node.params.get("branches") or [])
-            if not _is_glob_pattern(str(branch))
-        ]
+        existing = _literal_fields(_string_list(node.params.get("branches")))
         node.params["branches"] = _merge_ordered_fields(
             [existing, sorted(branches - set(existing))]
         )
@@ -456,7 +448,7 @@ def _source_stream_state(
     aliases_by_stream: dict[str, dict[str, str]],
 ) -> StreamState:
     fields = _source_output_fields(plan, node, dataset_name=dataset_name)
-    source_name = str(node.meta.get("source_name") or node.id.removeprefix("read."))
+    source_name = node.source_name
     origins = {
         field: {
             "kind": "source",
@@ -480,17 +472,36 @@ def _source_stream_state(
     )
 
 
-def _primary_input_stream_state(
+class _InputArgs(TypedDict):
+    plan: ExecutionPlan
+    node: ExecutionNode
+    active_ids: set[str]
+    dataset: dict[str, Any] | None
+    omit_inactive_inputs: bool
+
+
+def _active_stream_refs(
     *,
+    dependencies: bool,
     plan: ExecutionPlan,
     node: ExecutionNode,
     active_ids: set[str],
-    stream_states: dict[StreamRef, StreamState],
     dataset: dict[str, Any] | None,
     omit_inactive_inputs: bool,
-) -> StreamState | None:
-    event_stream_input_count = _event_stream_input_count(plan, node)
+) -> Iterator[StreamRef]:
+    """The event streams ``node`` reads for ``dataset``, in input order.
+
+    An input from an inactive node is skipped when ``omit_inactive_inputs`` is set; otherwise it is
+    bypassed to the active node behind it, or is an error when the node reads several event
+    streams. With ``dependencies`` only the ``dependency`` inputs are visited, otherwise only the
+    others.
+    """
+    event_stream_input_count = (
+        0 if dependencies else _event_stream_input_count(plan, node)
+    )
     for ref in node.inputs:
+        if dependencies and ref.input_name != "dependency":
+            continue
         if ref.node_id in active_ids:
             active_ref = ref
         else:
@@ -505,114 +516,72 @@ def _primary_input_stream_state(
             active_ref = resolve_active_input_ref(plan, ref, dataset=dataset)
         if active_ref.node_id not in active_ids:
             continue
-        if active_ref.input_name == "dependency":
+        if not dependencies and active_ref.input_name == "dependency":
             continue
         if active_ref.output_name != "stream":
             continue
-        return stream_states.get(_stream_ref(active_ref))
-    return None
+        yield _stream_ref(active_ref)
+
+
+def _primary_input_stream_state(
+    *,
+    stream_states: dict[StreamRef, StreamState],
+    **refs: Unpack[_InputArgs],
+) -> StreamState | None:
+    """The state of the first event stream the node reads (``None`` if it has none yet)."""
+    first = next(_active_stream_refs(dependencies=False, **refs), None)
+    return None if first is None else stream_states.get(first)
 
 
 def _event_stream_input_states(
     *,
-    plan: ExecutionPlan,
-    node: ExecutionNode,
-    active_ids: set[str],
     stream_states: dict[StreamRef, StreamState],
-    dataset: dict[str, Any] | None,
-    omit_inactive_inputs: bool,
+    **refs: Unpack[_InputArgs],
 ) -> list[StreamState]:
-    states: list[StreamState] = []
-    seen: set[StreamRef] = set()
-    event_stream_input_count = _event_stream_input_count(plan, node)
-    for ref in node.inputs:
-        if ref.node_id in active_ids:
-            active_ref = ref
-        else:
-            if omit_inactive_inputs:
-                continue
-            if event_stream_input_count > 1:
-                raise ValueError(
-                    f"node {node.id!r} has inactive required input "
-                    f"{ref.node_id!r}; declare input.inactive_inputs: omit "
-                    "to allow contextual omission"
-                )
-            active_ref = resolve_active_input_ref(plan, ref, dataset=dataset)
-        if active_ref.node_id not in active_ids:
-            continue
-        if active_ref.input_name == "dependency":
-            continue
-        if active_ref.output_name != "stream":
-            continue
-        stream_ref = _stream_ref(active_ref)
-        if stream_ref in seen:
-            continue
-        state = stream_states.get(stream_ref)
-        if state is None:
-            continue
-        states.append(state)
-        seen.add(stream_ref)
-    return states
+    return _states_of(_active_stream_refs(dependencies=False, **refs), stream_states)
 
 
 def _event_stream_dependency_states(
     *,
-    plan: ExecutionPlan,
-    node: ExecutionNode,
-    active_ids: set[str],
     stream_states: dict[StreamRef, StreamState],
-    dataset: dict[str, Any] | None,
-    omit_inactive_inputs: bool,
+    **refs: Unpack[_InputArgs],
 ) -> list[StreamState]:
-    states: list[StreamState] = []
-    seen: set[StreamRef] = set()
-    for ref in node.inputs:
-        if ref.input_name != "dependency":
-            continue
-        active_ref = ref
-        if ref.node_id not in active_ids:
-            if omit_inactive_inputs:
-                continue
-            active_ref = resolve_active_input_ref(plan, ref, dataset=dataset)
-        if active_ref.node_id not in active_ids or active_ref.output_name != "stream":
-            continue
-        stream_ref = _stream_ref(active_ref)
-        if stream_ref in seen:
-            continue
-        state = stream_states.get(stream_ref)
-        if state is None:
-            continue
-        states.append(state)
-        seen.add(stream_ref)
-    return states
+    return _states_of(_active_stream_refs(dependencies=True, **refs), stream_states)
+
+
+def _states_of(
+    refs: Iterable[StreamRef], stream_states: dict[StreamRef, StreamState]
+) -> list[StreamState]:
+    """The known states of ``refs``, each stream once, in order."""
+    unique = dict.fromkeys(refs)
+    return [stream_states[ref] for ref in unique if ref in stream_states]
+
+
+def _scoped_origin(origins: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """One origin when all agree, a ``stream_scoped`` record of the distinct ones, else ``None``."""
+    by_key: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for origin in origins:
+        by_key.setdefault(_origin_key(origin), origin)
+    unique = list(by_key.values())
+    if not unique:
+        return None
+    return (
+        unique[0] if len(unique) == 1 else {"kind": "stream_scoped", "origins": unique}
+    )
 
 
 def _dependency_origin(
     field: str,
     dependency_states: list[StreamState],
 ) -> dict[str, Any] | None:
-    origins = [
-        dict(state.origins[field])
-        for state in dependency_states
-        if field in state.origins
-        and state.origins[field].get("kind") not in {"source", "alias"}
-    ]
-    if not origins:
-        return None
-    unique: list[dict[str, Any]] = []
-    seen: set[tuple[Any, ...]] = set()
-    for origin in origins:
-        key = origin_key(origin)
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(origin)
-    if len(unique) == 1:
-        return unique[0]
-    return {
-        "kind": "stream_scoped",
-        "origins": unique,
-    }
+    return _scoped_origin(
+        [
+            dict(state.origins[field])
+            for state in dependency_states
+            if field in state.origins
+            and state.origins[field].get("kind") not in {"source", "alias"}
+        ]
+    )
 
 
 def _event_stream_input_count(plan: ExecutionPlan, node: ExecutionNode) -> int:
@@ -818,43 +787,26 @@ def _public_origins(
 
     public: dict[str, dict[str, Any]] = {}
     for field, origins in sorted(by_field.items()):
-        unique: list[dict[str, Any]] = []
-        seen: set[tuple[Any, ...]] = set()
-        for origin in origins:
-            key = origin_key(origin)
-            if key in seen:
-                continue
-            seen.add(key)
-            unique.append(origin)
-        if not unique:
-            continue
-        if len(unique) == 1:
-            public[field] = unique[0]
-            continue
-        public[field] = {
-            "kind": "stream_scoped",
-            "origins": unique,
-        }
+        scoped = _scoped_origin(origins)
+        if scoped is not None:
+            public[field] = scoped
     return public
 
 
-def origin_key(origin: dict[str, Any]) -> tuple[Any, ...]:
-    return _origin_value_key(origin)
-
-
-def _origin_value_key(value: Any) -> tuple[Any, ...]:
+def _origin_key(value: Any) -> tuple[Any, ...]:
+    """A hashable key of an origin record; equal records give equal keys."""
     if isinstance(value, dict):
         return (
             "dict",
             tuple(
-                (str(key), _origin_value_key(item))
+                (str(key), _origin_key(item))
                 for key, item in sorted(value.items(), key=lambda entry: str(entry[0]))
             ),
         )
     if isinstance(value, list):
-        return ("list", tuple(_origin_value_key(item) for item in value))
+        return ("list", tuple(_origin_key(item) for item in value))
     if isinstance(value, tuple):
-        return ("tuple", tuple(_origin_value_key(item) for item in value))
+        return ("tuple", tuple(_origin_key(item) for item in value))
     return ("scalar", type(value).__name__, value)
 
 
@@ -890,7 +842,7 @@ def _inferred_source_fields(
     node: ExecutionNode,
     dataset_name: str | None,
 ) -> list[str]:
-    source_name = str(node.meta.get("source_name") or node.id.removeprefix("read."))
+    source_name = node.source_name
     data_flow = plan.data_flow if isinstance(plan.data_flow, dict) else {}
     required_by_dataset = data_flow.get("required_sources_by_dataset")
     if dataset_name is not None and isinstance(required_by_dataset, dict):
@@ -1020,16 +972,8 @@ def _string_list(value: Any) -> list[str]:
     return []
 
 
-def _merge_ordered_fields(field_groups: Any) -> list[str]:
-    merged: list[str] = []
-    seen: set[str] = set()
-    for fields in field_groups:
-        for field in fields:
-            if field in seen:
-                continue
-            merged.append(field)
-            seen.add(field)
-    return merged
+def _merge_ordered_fields(field_groups: Iterable[Iterable[str]]) -> list[str]:
+    return list(dict.fromkeys(chain.from_iterable(field_groups)))
 
 
 def parse_component_data_dependencies(
@@ -1671,7 +1615,7 @@ def _cutflow_expressions(selection: Any) -> list[str]:
 def _primary_stream_id(plan: ExecutionPlan) -> str:
     for node in plan.nodes:
         if node.role == "source":
-            return str(node.meta.get("source_name") or node.id.removeprefix("read."))
+            return node.source_name
     return "events"
 
 

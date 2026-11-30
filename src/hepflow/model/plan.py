@@ -63,6 +63,11 @@ class ExecutionNode:
 
     meta: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def source_name(self) -> str:
+        """The name of the source a ``read.<name>`` node reads: ``meta["source_name"]`` or the id."""
+        return str(self.meta.get("source_name") or self.id.removeprefix("read."))
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
