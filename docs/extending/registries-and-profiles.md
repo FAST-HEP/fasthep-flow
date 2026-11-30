@@ -288,6 +288,12 @@ This can support:
 
 The replacement must still satisfy the contract Flow relies upon.
 
+`execution` layers the same way, in the order builtin defaults, each profile, the workflow. The mapping
+settings (`partitioning`, `resources`, `pools`, `environment`, `staging`, `config`) merge key by key; every other
+setting (`backend`, `strategy`, `profiles`, `file_access`, `persistence`) is replaced by the last layer that sets it.
+A layer that does not set a key leaves the earlier value alone. `execution_hooks` are collected in layer order, and a
+hook repeated with the same kind, events, params and match keeps its first position and the later layer's source.
+
 The workflow configuration forms the final layer of the resolved environment, allowing reusable profiles to provide defaults while individual workflows retain control over their final configuration.
 
 ```{note}

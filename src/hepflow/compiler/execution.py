@@ -330,13 +330,21 @@ def merge_workflow_execution_hooks(
 
 
 def _merge_execution_layers(layers: list[ConfigLayer]) -> dict[str, Any]:
+    """Merge the raw layer values, then normalise the result once.
+
+    Normalising a layer first would fill in its defaults, and a layer that does not set
+    ``backend`` would reset the backend of the layers before it.
+    """
     merged = deepcopy(_BUILTIN_EXECUTION)
     for layer in layers:
-        execution = normalize_global_execution(layer.value)
-        for key, value in execution.items():
+        for key, value in layer.value.items():
+            if value is None:
+                continue
             if key in _UNION_KEYS:
-                merged[key] = {**merged.get(key, {}), **value}
-            elif value is not None:
+                if not isinstance(value, dict):
+                    raise ValueError(f"execution.{key} must be a mapping")
+                merged[key] = {**merged[key], **value}
+            else:
                 merged[key] = value
     return normalize_global_execution(merged)
 

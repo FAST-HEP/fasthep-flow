@@ -168,3 +168,43 @@ def test_invalid_layers_are_rejected_with_a_message(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         _resolve(tmp_path, workflow, profiles)
+
+
+def test_a_profile_setting_survives_layers_that_do_not_set_it(tmp_path: Path) -> None:
+    profiles = {
+        "a": {
+            "execution": {
+                "backend": "dask",
+                "strategy": "s",
+                "staging": {"mode": "transfer"},
+                "profiles": ["p"],
+            }
+        },
+        "b": {"execution": {"config": {"y": 2}}},
+    }
+    workflow = {**_use("a", "b"), "execution": {"config": {"z": 3}}}
+
+    execution = _resolve(tmp_path, workflow, profiles).execution["execution"]
+
+    assert execution["backend"] == "dask"
+    assert execution["strategy"] == "s"
+    assert execution["staging"] == {"mode": "transfer"}
+    assert execution["profiles"] == ["p"]
+
+
+def test_a_later_layer_replaces_a_scalar_set_by_an_earlier_one(tmp_path: Path) -> None:
+    profiles = {
+        "a": {"execution": {"backend": "dask"}},
+        "b": {"execution": {"backend": "htcondor"}},
+    }
+
+    execution = _resolve(tmp_path, _use("a", "b"), profiles).execution["execution"]
+
+    assert execution["backend"] == "htcondor"
+
+
+def test_a_mapping_section_must_be_a_mapping_in_every_layer(tmp_path: Path) -> None:
+    profiles = {"a": {"execution": {"config": 5}}}
+
+    with pytest.raises(ValueError, match=r"execution\.config must be a mapping"):
+        _resolve(tmp_path, _use("a"), profiles)
