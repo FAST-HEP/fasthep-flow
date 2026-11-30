@@ -197,9 +197,7 @@ def _normalize_systematics(raw: Any) -> SystematicsConfig | None:
                         variation.get("mode"),
                         f"{where}.mode",
                     ),
-                    group=optional_string(
-                        variation.get("group"), f"{where}.group"
-                    ),
+                    group=optional_string(variation.get("group"), f"{where}.group"),
                     direction=optional_string(
                         variation.get("direction"),
                         f"{where}.direction",

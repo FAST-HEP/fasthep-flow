@@ -37,8 +37,7 @@ def test_same_visible_field_name_on_independent_streams_is_scoped(
     ]
     assert plan.data_flow["origins"]["Jet_pt"]["kind"] == "stream_scoped"
     assert {
-        item["node"]
-        for item in plan.data_flow["origins"]["Jet_pt"]["origins"]
+        item["node"] for item in plan.data_flow["origins"]["Jet_pt"]["origins"]
     } == {"stage.BranchA", "stage.BranchB"}
 
 
@@ -277,7 +276,9 @@ def test_field_names_do_not_determine_lineage(toy_registry: dict[str, Any]) -> N
     )
 
 
-def test_spec_can_request_new_event_stream_lineage(toy_registry: dict[str, Any]) -> None:
+def test_spec_can_request_new_event_stream_lineage(
+    toy_registry: dict[str, Any],
+) -> None:
     registry = deepcopy(toy_registry)
     registry["transforms"]["toy.new_lineage"] = {
         "spec": "tests.toy_components.transforms:TOY_NEW_LINEAGE_SPEC",

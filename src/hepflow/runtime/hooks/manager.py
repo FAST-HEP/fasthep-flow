@@ -100,8 +100,7 @@ class HookManager:
                 for event in list(hook_cfg.get("events") or [])
             }
             supported_events = {
-                _normalize_hook_event(event)
-                for event in hook_spec_events(hook_spec)
+                _normalize_hook_event(event) for event in hook_spec_events(hook_spec)
             }
             if not configured_events:
                 configured_events = supported_events
@@ -324,7 +323,9 @@ class HookManager:
             enabled.append(item)
         return {"enabled": enabled}
 
-    def _bindings_for_event(self, event: str, *, node: Any = None) -> list[dict[str, Any]]:
+    def _bindings_for_event(
+        self, event: str, *, node: Any = None
+    ) -> list[dict[str, Any]]:
         bindings = list(self.hooks)
         if node is not None and event in NODE_EVENTS:
             bindings.extend(self._node_modifier_bindings_for(node))

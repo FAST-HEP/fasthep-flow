@@ -78,12 +78,17 @@ def write_plan_artifacts(
         paths.root,
         variation=paths.variation,
         backend_directories=backend_build_directories(
-            plan.registry, plan.execution, provenance=plan.provenance,
+            plan.registry,
+            plan.execution,
+            provenance=plan.provenance,
         ),
     )
     write_yaml(normalized, str(paths.compile_file("normalized.yaml")))
     records = write_compile_artifacts(
-        plan=plan, graph=graph, outdir=paths.root, normalized=normalized,
+        plan=plan,
+        graph=graph,
+        outdir=paths.root,
+        normalized=normalized,
     )
     graph_artifacts = write_graph_artifacts(graph, paths.graph_dir())
     plan_file = paths.compile_file("plan.yaml")
@@ -139,21 +144,13 @@ def write_bundle_manifest(
     }
     produced = {name for record in records for name in record["artifacts"]}
     root = provenance.get("root") or view.project_root
-    copied = (
-        write_snapshot(target, collector.rows(), root)
-        if snapshot
-        else None
-    )
+    copied = write_snapshot(target, collector.rows(), root) if snapshot else None
     return write_inputs_manifest(
         target,
         root=root,
         inputs=collector.entries(),
         copied=copied,
-        software=(
-            target / "software.json"
-            if "software" in produced
-            else None
-        ),
+        software=(target / "software.json" if "software" in produced else None),
         invocation=invocation,
         hooks=records,
         plan=build_paths.compile_file("plan.yaml"),

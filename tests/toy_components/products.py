@@ -26,7 +26,9 @@ def materialize_toy_product(
     output_name: str,
     outdir: str | Path,
 ) -> dict[str, Any]:
-    product_id = str((node.meta or {}).get("stage_id") or node.id.removeprefix("stage."))
+    product_id = str(
+        (node.meta or {}).get("stage_id") or node.id.removeprefix("stage.")
+    )
     product_path = Path(outdir) / "artifacts" / "toy_products" / f"{product_id}.json"
     product_path.parent.mkdir(parents=True, exist_ok=True)
     write_json(value, product_path)

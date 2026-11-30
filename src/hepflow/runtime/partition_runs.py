@@ -63,7 +63,9 @@ def run_partition_records(
                 progress_sinks=progress_sinks,
             )
         )
-        runs.append(str(build_paths.partition_run_dir(partition.dataset, partition.part)))
+        runs.append(
+            str(build_paths.partition_run_dir(partition.dataset, partition.part))
+        )
     merged = _merge(results)
     merged.summary["partition_runs"] = runs
     return merged
@@ -96,15 +98,20 @@ def _run_one(
     progress_sinks: list[ProgressSink] | None,
 ) -> BackendResult:
     run_dir = build_paths.partition_run_dir(partition.dataset, partition.part)
-    attempt_id, attempt_dir = claim_attempt_dir(build_paths.attempts_dir(partition.dataset, partition.part))
+    attempt_id, attempt_dir = claim_attempt_dir(
+        build_paths.attempts_dir(partition.dataset, partition.part)
+    )
     (attempt_dir / "attempt.json").write_text(
-        json.dumps({"attempt": attempt_id, "started": datetime.now(UTC).isoformat()}) + "\n",
+        json.dumps({"attempt": attempt_id, "started": datetime.now(UTC).isoformat()})
+        + "\n",
         encoding="utf-8",
     )
     paths = replace(build_paths, run_dir=run_dir)
     ctx = {**run_ctx, "build_paths": paths, "attempt_id": attempt_id}
     one = replace(plan, partitions=[partition])
-    reporter = ProgressReporter([partition], sinks=progress_sinks) if progress_sinks else None
+    reporter = (
+        ProgressReporter([partition], sinks=progress_sinks) if progress_sinks else None
+    )
     result = backend.run(one, ctx=ctx, progress=reporter)
     write_partition_summary(
         paths,
@@ -135,7 +142,9 @@ def _merge(results: Sequence[BackendResult]) -> BackendResult:
             summary[key] = merged
     counts: dict[str, int] = {}
     for result in results:
-        for key, value in ((result.summary.get("progress") or {}).get("counts") or {}).items():
+        for key, value in (
+            (result.summary.get("progress") or {}).get("counts") or {}
+        ).items():
             counts[key] = counts.get(key, 0) + int(value)
     if counts:
         summary["progress"] = {**dict(summary.get("progress") or {}), "counts": counts}

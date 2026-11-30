@@ -30,7 +30,8 @@ class PartitionAccountingError(ValueError):
         self.run_root = run_root
         self.problems = problems
         super().__init__(
-            f"{run_root}: {len(problems)} problem(s):\n" + "\n".join(f"  - {p}" for p in problems)
+            f"{run_root}: {len(problems)} problem(s):\n"
+            + "\n".join(f"  - {p}" for p in problems)
         )
 
 
@@ -76,7 +77,9 @@ def read_partition_runs(
         binding_data = json.loads((root / "binding.json").read_text(encoding="utf-8"))
         binding = Binding(**{key: binding_data[key] for key in BINDING_FIELDS})
     except (OSError, ValueError, KeyError, TypeError) as error:
-        raise PartitionAccountingError(root, [f"binding.json is not usable: {error}"]) from None
+        raise PartitionAccountingError(
+            root, [f"binding.json is not usable: {error}"]
+        ) from None
 
     found: dict[int, dict[str, Any]] = {}
     for directory in sorted(p for p in root.iterdir() if p.is_dir()):
@@ -85,21 +88,29 @@ def read_partition_runs(
             continue
         summary_file = directory / "run_summary.yaml"
         if not summary_file.is_file():
-            problems.append(f"partition {directory.name} has no run_summary.yaml (incomplete)")
+            problems.append(
+                f"partition {directory.name} has no run_summary.yaml (incomplete)"
+            )
             continue
         try:
             summary = yaml.safe_load(summary_file.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as error:
             problems.append(f"partition {directory.name}: summary unreadable ({error})")
             continue
-        if not isinstance(summary, dict) or summary.get("partition") != int(directory.name):
-            problems.append(f"partition {directory.name}: summary names another partition")
+        if not isinstance(summary, dict) or summary.get("partition") != int(
+            directory.name
+        ):
+            problems.append(
+                f"partition {directory.name}: summary names another partition"
+            )
             continue
         found[int(directory.name)] = summary
 
     totals = {s.get("partitions") for s in found.values()}
     if len(totals) > 1:
-        problems.append(f"summaries disagree on the partition count: {sorted(map(str, totals))}")
+        problems.append(
+            f"summaries disagree on the partition count: {sorted(map(str, totals))}"
+        )
     total = _total(totals)
     for number, summary in sorted(found.items()):
         problems.extend(_check_summary(number, summary, binding, total, base, verify))
@@ -157,7 +168,9 @@ def _check_summary(
     return problems
 
 
-def _check_output(where: str, output: dict[str, Any], base: Path, verify: Verify) -> list[str]:
+def _check_output(
+    where: str, output: dict[str, Any], base: Path, verify: Verify
+) -> list[str]:
     if verify == "none" or output.get("path_type") == "uri":
         return []
     path = Path(str(output["path"]))
@@ -177,7 +190,9 @@ def _check_output(where: str, output: dict[str, Any], base: Path, verify: Verify
     elif verify == "adler32":
         found = _adler32(path)
         if output.get("adler32") is None:
-            problems.append(f"{where}: output {output['path']} has no adler32 in the summary")
+            problems.append(
+                f"{where}: output {output['path']} has no adler32 in the summary"
+            )
         elif found != output["adler32"]:
             problems.append(
                 f"{where}: output {output['path']} has adler32 {found}, "

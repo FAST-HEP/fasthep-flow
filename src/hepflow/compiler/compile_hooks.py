@@ -141,7 +141,9 @@ def _active_contexts(
                     )
                 },
             )
-            for dataset_name, dataset in sorted(dict(plan.context.get("datasets") or {}).items())
+            for dataset_name, dataset in sorted(
+                dict(plan.context.get("datasets") or {}).items()
+            )
         ]
     return [(None, None, {node.id for node in plan.nodes})]
 

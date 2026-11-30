@@ -18,7 +18,9 @@ from hepflow.compiler.input_paths import resolve_input_path
 
 
 def _load(tmp_path: Path, value: str) -> Any:
-    context = ParamCompileHookContext(workflow_dir=str(tmp_path), project_root=str(tmp_path))
+    context = ParamCompileHookContext(
+        workflow_dir=str(tmp_path), project_root=str(tmp_path)
+    )
     return load_mapping(value=value, options={"formats": ["yaml"]}, context=context)
 
 
@@ -32,7 +34,9 @@ def test_load_mapping_names_a_directory(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("uri", ["root://eos/x.yaml", "https://example.org/y.yaml"])
-def test_load_mapping_rejects_a_uri_with_its_own_message(tmp_path: Path, uri: str) -> None:
+def test_load_mapping_rejects_a_uri_with_its_own_message(
+    tmp_path: Path, uri: str
+) -> None:
     with pytest.raises(ValueError, match=r"is a URI .*local path"):
         _load(tmp_path, uri)
 
@@ -61,7 +65,9 @@ def test_an_unreadable_file_under_the_root_names_role_and_path(tmp_path: Path) -
     secret.chmod(0)
 
     try:
-        with pytest.raises(PermissionError, match=r"x: input 'secret.yaml' is not readable"):
+        with pytest.raises(
+            PermissionError, match=r"x: input 'secret.yaml' is not readable"
+        ):
             resolve_input_path("secret.yaml", role="x", root=tmp_path)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
@@ -83,7 +89,9 @@ def test_make_plan_file_rejects_an_old_normalized_file(
     compile_workflow_file(workflow, outdir=out)
     normalized = yaml.safe_load((out / "compile" / "normalized.yaml").read_text())
     old = tmp_path / "old.yaml"
-    old.write_text(yaml.safe_dump({k: v for k, v in normalized.items() if k != "registry"}))
+    old.write_text(
+        yaml.safe_dump({k: v for k, v in normalized.items() if k != "registry"})
+    )
     empty = tmp_path / "empty.yaml"
     empty.write_text("")
 

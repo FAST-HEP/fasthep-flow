@@ -51,10 +51,7 @@ def lowered_graph_to_json(graph: nx.DiGraph) -> dict[str, Any]:
         "nodes": [
             {
                 "id": node_id,
-                **{
-                    key: _json_safe_graph_value(value)
-                    for key, value in attrs.items()
-                },
+                **{key: _json_safe_graph_value(value) for key, value in attrs.items()},
             }
             for node_id, attrs in graph.nodes(data=True)
         ],
@@ -62,10 +59,7 @@ def lowered_graph_to_json(graph: nx.DiGraph) -> dict[str, Any]:
             {
                 "source": source,
                 "target": target,
-                **{
-                    key: _json_safe_graph_value(value)
-                    for key, value in attrs.items()
-                },
+                **{key: _json_safe_graph_value(value) for key, value in attrs.items()},
             }
             for source, target, attrs in graph.edges(data=True)
         ],
@@ -142,10 +136,7 @@ def _mermaid_id(node_id: str) -> str:
 
 def _escape_mermaid(value: str) -> str:
     return (
-        str(value)
-        .replace("\\", "\\\\")
-        .replace('"', "&quot;")
-        .replace("\n", "<br/>")
+        str(value).replace("\\", "\\\\").replace('"', "&quot;").replace("\n", "<br/>")
     )
 
 

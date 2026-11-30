@@ -69,19 +69,25 @@ class SpecResolver:
     def sink_outputs(self, op: str) -> dict[str, str]:
         return dict(self._outputs("sinks", op, SINK_DEFAULT))
 
-    def _outputs(self, category: str, op: str, default: dict[str, str]) -> dict[str, str]:
+    def _outputs(
+        self, category: str, op: str, default: dict[str, str]
+    ) -> dict[str, str]:
         key = (category, op)
         if key not in self._cache:
             self._cache[key] = self._resolve(category, op, default)
         return self._cache[key]
 
-    def _resolve(self, category: str, op: str, default: dict[str, str]) -> dict[str, str]:
+    def _resolve(
+        self, category: str, op: str, default: dict[str, str]
+    ) -> dict[str, str]:
         if op not in self._registries[category]:
             return dict(default)
         where = f"registry.{category}[{op!r}]"
         entry = self._registries[category][op]
         if not isinstance(entry, dict) or not isinstance(entry.get("spec"), str):
-            raise InvalidRegisteredSpec(f"{where} must be a mapping with a string 'spec'")
+            raise InvalidRegisteredSpec(
+                f"{where} must be a mapping with a string 'spec'"
+            )
         spec_ref = entry["spec"]
         spec = load_object(spec_ref)
         if not isinstance(spec, dict):
@@ -96,7 +102,9 @@ class SpecResolver:
                 self._scopes[op] = _scope_of(spec, outputs)
                 self._needs_stream[op] = spec.get("input", True) is not None
         except InvalidRegisteredSpec as error:
-            raise InvalidRegisteredSpec(f"{where}: spec {spec_ref!r}: {error}") from None
+            raise InvalidRegisteredSpec(
+                f"{where}: spec {spec_ref!r}: {error}"
+            ) from None
         return outputs
 
 
@@ -140,12 +148,18 @@ def _outputs_from_result(result: Any) -> dict[str, str]:
             return {"stream": kind}
         if kind == "artifact":
             return {"artifact": kind}
-        raise InvalidRegisteredSpec(f"single result kind {kind!r} needs an output 'port'")
+        raise InvalidRegisteredSpec(
+            f"single result kind {kind!r} needs an output 'port'"
+        )
     outputs: dict[str, str] = {}
     for name, value in result.items():
         if isinstance(value, str) and value:
             outputs[str(name)] = value
-        elif isinstance(value, dict) and isinstance(value.get("kind"), str) and value["kind"]:
+        elif (
+            isinstance(value, dict)
+            and isinstance(value.get("kind"), str)
+            and value["kind"]
+        ):
             outputs[str(name)] = str(value["kind"])
         else:
             raise InvalidRegisteredSpec(

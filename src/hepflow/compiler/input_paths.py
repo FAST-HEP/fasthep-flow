@@ -148,7 +148,13 @@ def _describe(
     special = _special_file_kind(resolved)
     if special is not None:
         return ResolvedInput(
-            role, declared, str(resolved), origin, None, None, f"not a regular file: {special}"
+            role,
+            declared,
+            str(resolved),
+            origin,
+            None,
+            None,
+            f"not a regular file: {special}",
         )
     try:
         digest, size = file_fingerprint(resolved)
@@ -194,4 +200,3 @@ def _special_file_kind(path: Path) -> str | None:
     if stat.S_ISSOCK(mode):
         return "socket"
     return None
-

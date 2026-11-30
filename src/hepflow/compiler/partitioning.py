@@ -83,8 +83,7 @@ def derive_dataset_partitions(
                 partitions.append(
                     ExecutionPartition(
                         id=(
-                            f"{source_name}__{dataset_name}__"
-                            f"{file_index}_{chunk_index}"
+                            f"{source_name}__{dataset_name}__{file_index}_{chunk_index}"
                         ),
                         dataset=dataset_name,
                         file=str(file_path),
@@ -148,9 +147,7 @@ def list_dataset_partitions(
         dataset_name = str(dataset_record.get("name"))
         if dataset is not None and dataset_name != dataset:
             continue
-        effective_chunk_size = resolve_chunk_size(
-            chunk_size, dataset_record, execution
-        )
+        effective_chunk_size = resolve_chunk_size(chunk_size, dataset_record, execution)
         partitions = derive_dataset_partitions(
             dataset_record,
             source_name="events",
@@ -182,7 +179,10 @@ def _file_event_counts(
 
 
 def _require_file_counts_for_chunking(
-    dataset_name: str, dataset: Mapping[str, Any], files: list[Any], count_hint: str = ""
+    dataset_name: str,
+    dataset: Mapping[str, Any],
+    files: list[Any],
+    count_hint: str = "",
 ) -> None:
     if len(files) > 1 and _coerce_nevents(dataset.get("nevents")) is not None:
         raise ValueError(

@@ -12,7 +12,9 @@ from tests.runtime.test_partition_records import _compile_with_writer
 from hepflow.api import PartitionAccountingError, read_partition_runs, run_plan_file
 
 
-def _run(tmp_path: Path, toy_workflow: dict[str, Any], numbers: list[int] | None = None) -> Path:
+def _run(
+    tmp_path: Path, toy_workflow: dict[str, Any], numbers: list[int] | None = None
+) -> Path:
     out, plan = _compile_with_writer(tmp_path, toy_workflow)
     run_plan_file(plan, outdir=out, dataset="beta", partition_numbers=numbers)
     return out
@@ -26,12 +28,16 @@ def _file(out: Path, number: int) -> Path:
     return out / "artifacts" / "files" / "skims" / "part" / "beta" / f"{number}.toy"
 
 
-def test_summaries_list_their_output_files(tmp_path: Path, toy_workflow: dict[str, Any]) -> None:
+def test_summaries_list_their_output_files(
+    tmp_path: Path, toy_workflow: dict[str, Any]
+) -> None:
     out = _run(tmp_path, toy_workflow)
 
     summary = yaml.safe_load(_summary_file(out, 2).read_text())
 
-    assert [o["path"] for o in summary["outputs"]] == ["artifacts/files/skims/part/beta/2.toy"]
+    assert [o["path"] for o in summary["outputs"]] == [
+        "artifacts/files/skims/part/beta/2.toy"
+    ]
     assert summary["outputs"][0]["size_bytes"] == _file(out, 2).stat().st_size
 
 
@@ -52,7 +58,9 @@ def test_a_removed_summary_reports_the_missing_number(
     out = _run(tmp_path, toy_workflow)
     _summary_file(out, 2).unlink()
 
-    with pytest.raises(PartitionAccountingError, match=r"partition 2 has no run_summary"):
+    with pytest.raises(
+        PartitionAccountingError, match=r"partition 2 has no run_summary"
+    ):
         read_partition_runs(out / "runs" / "beta")
 
 
@@ -61,7 +69,9 @@ def test_a_missing_number_is_returned_when_partial_is_allowed(
 ) -> None:
     out = _run(tmp_path, toy_workflow, [1, 3])
 
-    with pytest.raises(PartitionAccountingError, match=r"missing partitions: 2 of 1\.\.3"):
+    with pytest.raises(
+        PartitionAccountingError, match=r"missing partitions: 2 of 1\.\.3"
+    ):
         read_partition_runs(out / "runs" / "beta")
     runs = read_partition_runs(out / "runs" / "beta", allow_partial=True)
 
@@ -81,7 +91,9 @@ def test_an_extra_partition_fails_even_when_partial_is_allowed(
         read_partition_runs(out / "runs" / "beta", allow_partial=True)
 
 
-def test_a_summary_of_another_manifest_fails(tmp_path: Path, toy_workflow: dict[str, Any]) -> None:
+def test_a_summary_of_another_manifest_fails(
+    tmp_path: Path, toy_workflow: dict[str, Any]
+) -> None:
     out = _run(tmp_path, toy_workflow)
     path = _summary_file(out, 1)
     summary = yaml.safe_load(path.read_text())
@@ -97,7 +109,9 @@ def test_a_failed_partition_fails(tmp_path: Path, toy_workflow: dict[str, Any]) 
     path = _summary_file(out, 1)
     path.write_text(path.read_text().replace("success: true", "success: false"))
 
-    with pytest.raises(PartitionAccountingError, match="partition 1: the run did not succeed"):
+    with pytest.raises(
+        PartitionAccountingError, match="partition 1: the run did not succeed"
+    ):
         read_partition_runs(out / "runs" / "beta")
 
 
@@ -125,7 +139,9 @@ def test_adler32_catches_a_changed_file_of_the_same_size(
     for number in (1, 2, 3):
         path = _summary_file(out, number)
         summary = yaml.safe_load(path.read_text())
-        summary["outputs"][0]["adler32"] = f"{zlib.adler32(_file(out, number).read_bytes()):08x}"
+        summary["outputs"][0]["adler32"] = (
+            f"{zlib.adler32(_file(out, number).read_bytes()):08x}"
+        )
         path.write_text(yaml.safe_dump(summary))
     read_partition_runs(out / "runs" / "beta", verify="adler32")
     data = bytearray(_file(out, 1).read_bytes())
@@ -147,7 +163,9 @@ def test_a_leftover_temporary_file_is_reported(
         read_partition_runs(out / "runs" / "beta")
 
 
-def test_a_run_without_data_files_is_complete(tmp_path: Path, toy_workflow: dict[str, Any]) -> None:
+def test_a_run_without_data_files_is_complete(
+    tmp_path: Path, toy_workflow: dict[str, Any]
+) -> None:
     from tests.runtime.test_partition_records import _compile  # noqa: PLC0415
 
     out, plan = _compile(tmp_path, toy_workflow, "beta")

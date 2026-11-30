@@ -191,9 +191,7 @@ def test_compile_without_a_dataset_writes_a_unit_for_each_dataset(
 
 def _compile_in_process(args: tuple[str, str, str, int | None]) -> str:
     workflow, out, dataset, chunk_size = args
-    compile_workflow_file(
-        workflow, outdir=out, dataset=dataset, chunk_size=chunk_size
-    )
+    compile_workflow_file(workflow, outdir=out, dataset=dataset, chunk_size=chunk_size)
     return dataset
 
 
@@ -372,7 +370,9 @@ def _claim_unit_while_building(
         rival = _unit(out, "alpha")
         rival.mkdir()
         if with_manifest_of is not None:
-            shutil.copy(_unit(out, with_manifest_of) / "manifest.yaml", rival / "manifest.yaml")
+            shutil.copy(
+                _unit(out, with_manifest_of) / "manifest.yaml", rival / "manifest.yaml"
+            )
         return records
 
     monkeypatch.setattr(unit_artifacts, "_build_unit", build)
@@ -391,7 +391,9 @@ def test_a_rival_claiming_the_unit_never_gets_overwritten(
         _compile(workflow, out, "alpha", chunk_size=2)
 
     assert sorted(p.name for p in _unit(out, "alpha").iterdir()) == ["manifest.yaml"]
-    assert not [p for p in (out / "compile" / "datasets").iterdir() if ".tmp-" in p.name]
+    assert not [
+        p for p in (out / "compile" / "datasets").iterdir() if ".tmp-" in p.name
+    ]
 
 
 def test_a_compile_waits_for_a_rival_that_is_filling_the_same_unit(
@@ -408,12 +410,16 @@ def test_a_compile_waits_for_a_rival_that_is_filling_the_same_unit(
         records = real(directory, **kwargs)
         rival = _unit(out, "alpha")
         rival.mkdir()
-        threading.Timer(0.2, lambda: (rival / "manifest.yaml").write_bytes(manifest)).start()
+        threading.Timer(
+            0.2, lambda: (rival / "manifest.yaml").write_bytes(manifest)
+        ).start()
         return records
 
     monkeypatch.setattr(unit_artifacts, "_build_unit", build)
 
-    _compile(workflow, out, "alpha", chunk_size=2)  # same manifest: no conflict, nothing to do
+    _compile(
+        workflow, out, "alpha", chunk_size=2
+    )  # same manifest: no conflict, nothing to do
 
     assert (_unit(out, "alpha") / "manifest.yaml").read_bytes() == manifest
 
@@ -484,7 +490,9 @@ def test_run_plan_without_any_unit_names_the_missing_manifest(
     _compile(workflow, out, "alpha", chunk_size=2)
     shutil.rmtree(out / "compile" / "datasets")
 
-    with pytest.raises(ValueError, match=r"No compiled dataset unit.*compile --dataset"):
+    with pytest.raises(
+        ValueError, match=r"No compiled dataset unit.*compile --dataset"
+    ):
         run_plan_file(out / "compile" / "plan.yaml", outdir=out)
 
 
@@ -509,7 +517,9 @@ def test_provenance_points_at_the_normalized_workflow_of_the_unit(
     _compile(workflow, out, "alpha", chunk_size=2)
 
     plan = load_plan_file(out / "compile" / "plan.yaml", dataset="alpha")
-    ref = _workflow_references(BuildPaths.from_plan(plan, outdir=out), plan)["normalized"]
+    ref = _workflow_references(BuildPaths.from_plan(plan, outdir=out), plan)[
+        "normalized"
+    ]
 
     assert ref == "compile/datasets/alpha/normalized.yaml"
     assert (out / ref).is_file()

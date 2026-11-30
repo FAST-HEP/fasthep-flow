@@ -247,7 +247,9 @@ TOY_PATH_MAPPING_CONFIG_SPEC = {
             "type": "mapping",
             "kind": "path",
             "required": True,
-            "hooks": [{"name": "flow.load_mapping", "formats": ["yaml", "yml", "json"]}],
+            "hooks": [
+                {"name": "flow.load_mapping", "formats": ["yaml", "yml", "json"]}
+            ],
         },
     },
     "result": {"stream": "event_stream"},

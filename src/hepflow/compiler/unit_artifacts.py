@@ -85,8 +85,10 @@ def _version_hint(published: Path, candidate: dict[str, Any]) -> str:
     """Say so when the plans differ in the Flow version that compiled them."""
 
     def version(doc: Any) -> Any:
-        return ((doc or {}).get("provenance") or {}).get("compilation", {}).get(
-            "flow_version"
+        return (
+            ((doc or {}).get("provenance") or {})
+            .get("compilation", {})
+            .get("flow_version")
         )
 
     try:
@@ -151,9 +153,13 @@ def write_dataset_unit_artifacts(
     with tempfile.TemporaryDirectory() as scratch:
         # The shared files go through the single-mode writers, then are published if absent.
         scratch_root = Path(scratch)
-        write_worker_environment_artifact(plan=plan, compile_path=scratch_root / "compile")
+        write_worker_environment_artifact(
+            plan=plan, compile_path=scratch_root / "compile"
+        )
         write_graph_artifacts(_metadata_only_graph(graph), scratch_root / "graph")
-        write_render_artifacts(plan=plan, outdir=scratch_root, variation=paths.variation)
+        write_render_artifacts(
+            plan=plan, outdir=scratch_root, variation=paths.variation
+        )
         _publish_tree(scratch_root / "compile", compile_path)
         _publish_tree(scratch_root / "graph", paths.graph_dir())
         _publish_tree(scratch_root / "render", paths.root / "render")
@@ -297,9 +303,7 @@ def _build_unit(
     entries = write_dataset_entries(directory, {dataset: record})
     # Hooks see the selected dataset only: the others are stubs without files, which a hook
     # that counts events would record as empty datasets.
-    hook_plan = replace(
-        plan, context={**plan.context, "datasets": {dataset: record}}
-    )
+    hook_plan = replace(plan, context={**plan.context, "datasets": {dataset: record}})
     shared = {"plan": str(paths.compile_file("plan.yaml"))}
     records = write_compile_hook_artifacts(
         plan=hook_plan,
@@ -310,7 +314,9 @@ def _build_unit(
         directory=directory,
         scope="dataset",
     )
-    final_record, count_origin = with_hook_counts(record, _read_dataset_metadata(directory))
+    final_record, count_origin = with_hook_counts(
+        record, _read_dataset_metadata(directory)
+    )
     counting = counting_hook_names(plan.registry)
     partitions = derive_unit_partitions(
         plan,
@@ -349,7 +355,9 @@ def _build_unit(
         workflow_hash=workflow_hash,
         count_origin=count_origin,
     )
-    (directory / MANIFEST_NAME).write_bytes(manifest_bytes(manifest))  # last: unit complete
+    (directory / MANIFEST_NAME).write_bytes(
+        manifest_bytes(manifest)
+    )  # last: unit complete
     return records
 
 
@@ -384,7 +392,6 @@ def _count_hint(registry: dict[str, Any], hooks: list[str]) -> str:
             "counts for these files (files: {<path>: {entries: N}})."
         )
     return ""
-
 
 
 __all__ = ["PublishConflict", "write_dataset_unit_artifacts"]

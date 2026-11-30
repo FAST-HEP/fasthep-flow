@@ -23,7 +23,9 @@ class NormalizedView:
     analysis_globals: dict[str, Any] | None = None
     registry: dict[str, Any] | None = None
     provenance: dict[str, Any] | None = None
-    execution: Any = None  # normalized by normalize_global_execution, which owns its checks
+    execution: Any = (
+        None  # normalized by normalize_global_execution, which owns its checks
+    )
     execution_hooks: tuple[Any, ...] = ()
     reports: tuple[Any, ...] = ()
     systematics: Mapping[str, Any] | None = None
@@ -40,13 +42,19 @@ class NormalizedView:
         systematics = normalized.get("systematics")
         variation = normalized.get("variation")
         return cls(
-            datasets=tuple(dict(d) for d in _list(data.get("datasets"), "data.datasets")),
+            datasets=tuple(
+                dict(d) for d in _list(data.get("datasets"), "data.datasets")
+            ),
             stages=tuple(_list(analysis.get("stages"), "analysis.stages")),
-            analysis_globals=dict(_mapping(analysis.get("globals"), "analysis.globals")),
+            analysis_globals=dict(
+                _mapping(analysis.get("globals"), "analysis.globals")
+            ),
             registry=dict(_mapping(normalized.get("registry"), "registry")),
             provenance=dict(_mapping(normalized.get("provenance"), "provenance")),
             execution=normalized.get("execution"),
-            execution_hooks=tuple(_list(normalized.get("execution_hooks"), "execution_hooks")),
+            execution_hooks=tuple(
+                _list(normalized.get("execution_hooks"), "execution_hooks")
+            ),
             reports=tuple(_list(normalized.get("reports"), "reports")),
             systematics=systematics if isinstance(systematics, Mapping) else None,
             systematics_malformed=systematics is not None

@@ -104,7 +104,9 @@ def test_manifest_hash_ignores_its_own_hash_field() -> None:
     record = {"name": "alpha", "files": ["a.root"], "file_nevents": [3]}
     manifest = dataset_manifest(record, chunk_size=2)
 
-    assert manifest_hash({**manifest, "record_hash": "stale"}) == manifest["record_hash"]
+    assert (
+        manifest_hash({**manifest, "record_hash": "stale"}) == manifest["record_hash"]
+    )
     other = dataset_manifest(record, chunk_size=3)
     assert other["record_hash"] != manifest["record_hash"]
 
@@ -173,11 +175,17 @@ def test_workflow_hash_follows_the_workflow_content() -> None:
 
 
 def _hook_result(**files: int) -> dict:
-    return {"datasets": {"alpha": {"files": {k: {"entries": v} for k, v in files.items()}}}}
+    return {
+        "datasets": {"alpha": {"files": {k: {"entries": v} for k, v in files.items()}}}
+    }
 
 
 def test_hook_counts_fill_only_the_files_without_a_declared_count() -> None:
-    record = {"name": "alpha", "files": ["a0", "a1", "a2"], "file_nevents": [5, None, None]}
+    record = {
+        "name": "alpha",
+        "files": ["a0", "a1", "a2"],
+        "file_nevents": [5, None, None],
+    }
 
     filled, origin = with_hook_counts(record, _hook_result(a0=5, a1=7))
 
@@ -201,7 +209,9 @@ def test_without_per_file_hook_entries_nothing_is_filled() -> None:
 
     assert filled["file_nevents"] is None
     assert origin == [None]
-    assert with_hook_counts(record, {"datasets": ["alpha"]})[1] == [None]  # another shape
+    assert with_hook_counts(record, {"datasets": ["alpha"]})[1] == [
+        None
+    ]  # another shape
 
 
 def test_declared_view_drops_hook_counts_so_a_recompile_matches() -> None:
@@ -215,7 +225,11 @@ def test_declared_view_drops_hook_counts_so_a_recompile_matches() -> None:
 
 
 def test_declared_view_keeps_a_changed_declared_count_different() -> None:
-    old = dataset_manifest({"name": "alpha", "files": ["a0"], "file_nevents": [5]}, chunk_size=5)
-    new = dataset_manifest({"name": "alpha", "files": ["a0"], "file_nevents": [6]}, chunk_size=5)
+    old = dataset_manifest(
+        {"name": "alpha", "files": ["a0"], "file_nevents": [5]}, chunk_size=5
+    )
+    new = dataset_manifest(
+        {"name": "alpha", "files": ["a0"], "file_nevents": [6]}, chunk_size=5
+    )
 
     assert declared_view(old) != new

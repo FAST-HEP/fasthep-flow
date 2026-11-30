@@ -110,7 +110,11 @@ def expand_profile_names(
     entry_dir: Path | None = None,
 ) -> list[str]:
     """Expand profile includes while preserving explicit profile order."""
-    return ProfileLoader(project_root=project_root, entry_dir=entry_dir).expand(names).names
+    return (
+        ProfileLoader(project_root=project_root, entry_dir=entry_dir)
+        .expand(names)
+        .names
+    )
 
 
 def load_profile_config(
@@ -120,7 +124,9 @@ def load_profile_config(
     entry_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Load a selected profile from project-local profiles, then packaged profiles."""
-    return _load_profile_with_provenance(name, project_root=project_root, entry_dir=entry_dir)[0]
+    return _load_profile_with_provenance(
+        name, project_root=project_root, entry_dir=entry_dir
+    )[0]
 
 
 def load_profile_registry_layer(
@@ -129,7 +135,9 @@ def load_profile_registry_layer(
     project_root: Path,
     entry_dir: Path | None = None,
 ) -> RegistryLayer:
-    config, provenance = _load_profile_with_provenance(name, project_root=project_root, entry_dir=entry_dir)
+    config, provenance = _load_profile_with_provenance(
+        name, project_root=project_root, entry_dir=entry_dir
+    )
     return RegistryLayer(
         name=name,
         kind="profile",
@@ -151,7 +159,9 @@ def resolve_profile_source(
     if ":" in name:
         return _resolve_qualified_package_profile(name)
     if _looks_like_path(name):
-        return _resolve_local_profile_path(name, project_root=project_root, entry_dir=entry_dir)
+        return _resolve_local_profile_path(
+            name, project_root=project_root, entry_dir=entry_dir
+        )
 
     if "/" in name or "\\" in name or name in {".", ".."}:
         raise ValueError(f"Invalid profile name: {name!r}")
@@ -207,7 +217,9 @@ def _load_profile_with_provenance(
     project_root: Path,
     entry_dir: Path | None = None,
 ) -> tuple[dict[str, Any], dict[str, str]]:
-    profile = resolve_profile_source(name, project_root=project_root, entry_dir=entry_dir)
+    profile = resolve_profile_source(
+        name, project_root=project_root, entry_dir=entry_dir
+    )
     loaded = yaml.safe_load(profile.source.read_text(encoding="utf-8")) or {}
     if not isinstance(loaded, dict):
         raise ValueError(f"Profile {name!r} must contain a YAML mapping")

@@ -19,5 +19,3 @@ class ExprRegistry:
     def to_plan_dict(self) -> dict[str, Any]:
         # symbolic/serialisable form only; callables handled elsewhere
         raise NotImplementedError("Use resolved symbolic config for plan output")
-
-

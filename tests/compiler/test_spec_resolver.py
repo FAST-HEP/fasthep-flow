@@ -13,7 +13,10 @@ from hepflow.compiler.spec_resolver import InvalidRegisteredSpec, SpecResolver
 
 HERE = "tests.compiler.test_spec_resolver"
 
-GOOD = {"name": "good", "result": {"stream": "event_stream", "hist": {"kind": "histogram"}}}
+GOOD = {
+    "name": "good",
+    "result": {"stream": "event_stream", "hist": {"kind": "histogram"}},
+}
 SINGLE = {
     "name": "single",
     "result": {"kind": "histogram", "port": "hist"},
@@ -30,7 +33,11 @@ SCOPE_BAD = {
     "result": {"hist": "histogram"},
     "execution": {"scope": "everywhere"},
 }
-SCOPE_NOT_A_MAPPING = {"name": "scope_list", "result": {"hist": "histogram"}, "execution": "global"}
+SCOPE_NOT_A_MAPPING = {
+    "name": "scope_list",
+    "result": {"hist": "histogram"},
+    "execution": "global",
+}
 GLOBAL_STREAM = {
     "name": "global_stream",
     "result": {"stream": "event_stream"},
@@ -45,13 +52,18 @@ NOT_A_MAPPING = ["not", "a", "mapping"]
 
 
 def _resolver(**specs: str) -> SpecResolver:
-    return SpecResolver(transforms={op: {"spec": f"{HERE}:{name}"} for op, name in specs.items()})
+    return SpecResolver(
+        transforms={op: {"spec": f"{HERE}:{name}"} for op, name in specs.items()}
+    )
 
 
 def test_registered_specs_give_their_ports() -> None:
     resolver = _resolver(a="GOOD", b="SINGLE")
 
-    assert resolver.stage_outputs("a") == {"stream": "event_stream", "hist": "histogram"}
+    assert resolver.stage_outputs("a") == {
+        "stream": "event_stream",
+        "hist": "histogram",
+    }
     assert resolver.stage_outputs("b") == {"hist": "histogram"}
 
 
@@ -87,7 +99,9 @@ def test_a_transform_without_a_stream_takes_the_declared_scope() -> None:
         ("GLOBAL_STREAM", "runs per partition"),
     ],
 )
-def test_a_missing_or_invalid_scope_names_the_op_and_the_spec(name: str, reason: str) -> None:
+def test_a_missing_or_invalid_scope_names_the_op_and_the_spec(
+    name: str, reason: str
+) -> None:
     with pytest.raises(InvalidRegisteredSpec) as raised:
         _resolver(op=name).stage_scope("op")
 
@@ -107,7 +121,9 @@ def test_a_missing_or_invalid_scope_names_the_op_and_the_spec(name: str, reason:
         ("NOT_A_MAPPING", "must be a mapping"),
     ],
 )
-def test_an_unusable_spec_names_the_op_the_spec_and_the_reason(name: str, reason: str) -> None:
+def test_an_unusable_spec_names_the_op_the_spec_and_the_reason(
+    name: str, reason: str
+) -> None:
     with pytest.raises(InvalidRegisteredSpec) as raised:
         _resolver(op=name).stage_outputs("op")
 
@@ -140,10 +156,14 @@ def test_each_spec_is_loaded_once(monkeypatch: pytest.MonkeyPatch) -> None:
     assert loaded == [f"{HERE}:GOOD"]
 
 
-def test_lowering_fails_on_an_invalid_registered_spec(toy_workflow: dict[str, Any]) -> None:
+def test_lowering_fails_on_an_invalid_registered_spec(
+    toy_workflow: dict[str, Any],
+) -> None:
     toy_workflow["registry"]["transforms"]["toy.scale"]["spec"] = f"{HERE}:RESULT_LIST"
 
-    with pytest.raises(InvalidRegisteredSpec, match=r"registry.transforms\['toy.scale'\]"):
+    with pytest.raises(
+        InvalidRegisteredSpec, match=r"registry.transforms\['toy.scale'\]"
+    ):
         lower_workflow_to_graph(normalize_workflow(toy_workflow))
 
 

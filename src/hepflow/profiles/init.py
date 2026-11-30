@@ -9,8 +9,7 @@ from pathlib import Path
 from hepflow.compiler.profiles import resolve_profile_source
 
 HEP_PROFILE_PACKAGES = [
-    f"fasthep_{name}"
-    for name in ("curator", "carpenter", "render")
+    f"fasthep_{name}" for name in ("curator", "carpenter", "render")
 ]
 
 
@@ -80,7 +79,9 @@ def _copy_bundled_flow_profiles(
 ) -> None:
     for relative_path, source in _packaged_profile_files():
         destination = profile_dir / relative_path
-        _copy_resource(result=result, source=source, destination=destination, force=force)
+        _copy_resource(
+            result=result, source=source, destination=destination, force=force
+        )
 
 
 def _copy_includes(

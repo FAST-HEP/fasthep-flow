@@ -303,7 +303,9 @@ def test_run_end_sink_can_consume_data_and_mc_specific_products(
     assert plan.get_node("render.Compare.0").params["when"] == "run_end"
 
 
-def test_hist_variations_add_explicit_variation_axis(toy_workflow: dict[str, Any]) -> None:
+def test_hist_variations_add_explicit_variation_axis(
+    toy_workflow: dict[str, Any],
+) -> None:
     workflow = deepcopy(toy_workflow)
     workflow["analysis"]["stages"] = [
         {
@@ -573,9 +575,24 @@ def _group_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
     workflow["data"] = {
         "datasets": [
             {"name": "data", "eventtype": "data", "files": ["data.root"]},
-            {"name": "zjets", "eventtype": "mc", "group": "QCD_Zjet", "files": ["z.root"]},
-            {"name": "wjets", "eventtype": "mc", "group": "QCD_Wjet", "files": ["w.root"]},
-            {"name": "ttbar", "eventtype": "mc", "group": "TTbar", "files": ["tt.root"]},
+            {
+                "name": "zjets",
+                "eventtype": "mc",
+                "group": "QCD_Zjet",
+                "files": ["z.root"],
+            },
+            {
+                "name": "wjets",
+                "eventtype": "mc",
+                "group": "QCD_Wjet",
+                "files": ["w.root"],
+            },
+            {
+                "name": "ttbar",
+                "eventtype": "mc",
+                "group": "TTbar",
+                "files": ["tt.root"],
+            },
         ]
     }
     workflow["analysis"]["stages"] = [
@@ -605,7 +622,9 @@ def _group_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
     return workflow
 
 
-def test_active_plan_nodes_follow_the_dataset_group(toy_workflow: dict[str, Any]) -> None:
+def test_active_plan_nodes_follow_the_dataset_group(
+    toy_workflow: dict[str, Any],
+) -> None:
     _graph, plan = build_plan_from_normalized(
         normalize_workflow(_group_workflow(toy_workflow))
     )

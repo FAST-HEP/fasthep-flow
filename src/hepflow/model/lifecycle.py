@@ -23,8 +23,7 @@ def normalize_lifecycle_event(value: str) -> str:
     if event not in VALID_LIFECYCLE_EVENTS:
         expected = sorted(VALID_LIFECYCLE_EVENTS | set(WHEN_ALIASES))
         raise ValueError(
-            f"Unsupported lifecycle event {event!r}. "
-            f"Expected one of {expected}"
+            f"Unsupported lifecycle event {event!r}. Expected one of {expected}"
         )
 
     return event

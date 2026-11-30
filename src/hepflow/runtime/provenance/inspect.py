@@ -189,7 +189,9 @@ def operation_resource_records(execution: dict[str, Any]) -> dict[str, dict[str,
             if isinstance(item, dict)
             for operation in list(item.get("operations") or [])
             if isinstance(operation, dict)
-            for resource_id in list(dict(operation.get("inputs") or {}).get("resources") or [])
+            for resource_id in list(
+                dict(operation.get("inputs") or {}).get("resources") or []
+            )
         }
     )
     return {
@@ -206,7 +208,9 @@ def resolve_operation_resources(
     """Resolve one operation's input resource ids to run-level resource records."""
     resources = dict(execution.get("resources") or {})
     input_resources = list(dict(operation.get("inputs") or {}).get("resources") or [])
-    missing = [resource_id for resource_id in input_resources if resource_id not in resources]
+    missing = [
+        resource_id for resource_id in input_resources if resource_id not in resources
+    ]
     if missing:
         raise KeyError(
             "Operation references unresolved provenance resources: "
@@ -269,7 +273,9 @@ def _find_manifest_record(
 
 def _artifact_match_refs(root: Path, artifact_path: Path) -> set[str]:
     refs = {artifact_path.as_posix(), str(artifact_path)}
-    candidate = artifact_path.resolve() if artifact_path.exists() else artifact_path.absolute()
+    candidate = (
+        artifact_path.resolve() if artifact_path.exists() else artifact_path.absolute()
+    )
     refs.add(candidate.as_posix())
     with suppress(ValueError):
         refs.add(candidate.relative_to(root.resolve()).as_posix())
@@ -425,11 +431,7 @@ def _graph_node_label(node: dict[str, Any], *, html: bool) -> str:
     source_inputs = list(node.get("source_inputs") or [])
     if source_inputs:
         datasets = sorted(
-            {
-                str(item.get("dataset"))
-                for item in source_inputs
-                if item.get("dataset")
-            }
+            {str(item.get("dataset")) for item in source_inputs if item.get("dataset")}
         )
         if datasets:
             parts.append(f"inputs: {', '.join(datasets)}")

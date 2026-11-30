@@ -204,7 +204,9 @@ def require_identical_param_hook_outputs(
 ) -> tuple[Any, list[dict[str, Any]]]:
     values = list(context_outputs.items())
     if not values:
-        raise ValueError(f"No compile-hook contexts available for {node.id}.{param_name}")
+        raise ValueError(
+            f"No compile-hook contexts available for {node.id}.{param_name}"
+        )
     base_context, (base_value, base_provenance) = values[0]
     for context_name, (value, _provenance) in values[1:]:
         if value != base_value:

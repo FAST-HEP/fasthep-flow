@@ -33,8 +33,7 @@ class LocalBackend:
             )
         finally:
             warnings.extend(
-                {"kind": "progress_sink", **warning}
-                for warning in reporter.close()
+                {"kind": "progress_sink", **warning} for warning in reporter.close()
             )
         summary = _value_store_summary(value, plan=plan)
         summary["warnings"] = warnings

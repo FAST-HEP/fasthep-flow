@@ -43,7 +43,11 @@ def _plan(scope: str = "partition") -> ExecutionPlan:
 def test_a_binding_is_built_from_a_materialized_item() -> None:
     binding = ProductBinding.from_item(ITEM, scope="partition")
 
-    assert (binding.node_id, binding.port, binding.kind) == ("stage.Hist", "hist", "histogram")
+    assert (binding.node_id, binding.port, binding.kind) == (
+        "stage.Hist",
+        "hist",
+        "histogram",
+    )
     assert (binding.id, binding.path, binding.producer) == (
         "Hist",
         "artifacts/histograms/Hist.pkl",

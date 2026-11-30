@@ -113,7 +113,11 @@ FILE_COUNTS_HOOK_SPEC = {
 
 
 def file_counts_hook(
-    ctx: Any, *, counts: dict[str, int] | None = None, add_per_file: bool = False, **params: Any
+    ctx: Any,
+    *,
+    counts: dict[str, int] | None = None,
+    add_per_file: bool = False,
+    **params: Any,
 ) -> dict[str, Any]:
     """Like the curator hook: per-file entries only with ``add_per_file``.
 
@@ -136,7 +140,8 @@ def file_counts_hook(
                         else {}
                     ),
                     "total_entries": sum(
-                        (counts or {}).get(path, 0) for path in record.get("files") or []
+                        (counts or {}).get(path, 0)
+                        for path in record.get("files") or []
                     ),
                 }
                 for name, record in datasets.items()
@@ -157,7 +162,11 @@ PLAIN_COUNTS_HOOK_SPEC = {
 def plain_counts_hook(ctx: Any, **params: Any) -> dict[str, Any]:
     """A hook that produces ``dataset_metadata`` but has no per-file option."""
     del params
-    return {"dataset_metadata": {"datasets": {name: {} for name in ctx.plan_context["datasets"]}}}
+    return {
+        "dataset_metadata": {
+            "datasets": {name: {} for name in ctx.plan_context["datasets"]}
+        }
+    }
 
 
 SEEN_DATASETS_HOOK_SPEC = {
