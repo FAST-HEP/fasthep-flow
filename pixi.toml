@@ -53,6 +53,7 @@ sphinx-autobuild = "*"
 
 [tasks]
 format = "ruff format src tests"
+format-check = "ruff format --check src tests"
 lint = "ruff check src tests"
 lint-fix = "ruff check --fix src tests"
 typecheck = "mypy src tests"
@@ -65,7 +66,7 @@ repeated-helpers = "python scripts/quality/ratchet.py repeated-helpers"
 budgets = "python scripts/quality/ratchet.py budgets"
 quality = { depends-on = ["layers", "dead-code", "repeated-helpers", "budgets"] }
 quality-update = "python scripts/quality/ratchet.py all --update"
-check = { depends-on = ["lint", "typecheck", "test"] }
+check = { depends-on = ["format-check", "lint", "typecheck", "test"] }
 ci = { depends-on = ["check", "build"] }
 check-dist = "twine check dist/*"
 

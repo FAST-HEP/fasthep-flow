@@ -76,7 +76,7 @@ It does not own domain implementations:
 Use Pixi from the repository root.
 
 - Install/update the development environment: `pixi install`
-- Format: `pixi run format`
+- Format: `pixi run format`; check without changing: `pixi run format-check` (part of `check` and so of `ci`)
 - Lint: `pixi run lint`
 - Autofix lint: `pixi run lint-fix`
 - Type-check: `pixi run typecheck`
@@ -102,7 +102,7 @@ Current CI runs:
 - Matrix CI: `pixi run --environment py311 ci`,
   `pixi run --environment py313 ci` and
   `pixi run --environment py314 ci`.
-  `ruff check src tests`, `mypy src tests` and `pytest`.
+  `ruff format --check src tests`, `ruff check src tests`, `mypy src tests` and `pytest`.
 - CD on release tags: `pixi run build` followed by `pixi run check-dist`.
 
 ## Keeping The Code Small
