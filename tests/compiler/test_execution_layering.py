@@ -70,7 +70,11 @@ def test_workflow_settings_override_the_profiles(tmp_path: Path) -> None:
     profiles = {"a": {"execution": {"backend": "dask", "strategy": "s"}}}
     workflow = {
         **_use("a"),
-        "execution": {"backend": "local", "strategy": "t", "staging": {"mode": "transfer"}},
+        "execution": {
+            "backend": "local",
+            "strategy": "t",
+            "staging": {"mode": "transfer"},
+        },
     }
 
     execution = _resolve(tmp_path, workflow, profiles).execution["execution"]
@@ -79,7 +83,9 @@ def test_workflow_settings_override_the_profiles(tmp_path: Path) -> None:
     assert execution["staging"] == {"mode": "transfer"}
 
 
-def test_provenance_lists_the_layers_in_order_with_profile_paths(tmp_path: Path) -> None:
+def test_provenance_lists_the_layers_in_order_with_profile_paths(
+    tmp_path: Path,
+) -> None:
     profiles = {"a": {"execution": {}}, "b": {"execution": {}}}
 
     config = _resolve(tmp_path, _use("a", "b"), profiles)
@@ -110,7 +116,11 @@ def test_hooks_dedupe_on_kind_events_params_and_match_keeping_first_position(
                 {"kind": "j", "events": ["dataset"]},
             ]
         },
-        "b": {"execution_hooks": [{"kind": "k", "events": ["run_end"], "params": {"p": 1}}]},
+        "b": {
+            "execution_hooks": [
+                {"kind": "k", "events": ["run_end"], "params": {"p": 1}}
+            ]
+        },
     }
     workflow = {
         **_use("a", "b"),
@@ -138,8 +148,16 @@ def test_hooks_dedupe_on_kind_events_params_and_match_keeping_first_position(
         ({"execution": "x"}, None, "execution must be a mapping"),
         ({"execution_hooks": ["x"]}, None, "execution_hooks entries must be mappings"),
         ({"execution_hooks": [{"events": []}]}, None, "must define non-empty 'kind'"),
-        (_use("a"), {"a": {"execution_hooks": ["x"]}}, "execution_hooks entries must be mappings"),
-        (_use("a"), {"a": {"execution": {"backend": 1}}}, "execution.backend must be a string"),
+        (
+            _use("a"),
+            {"a": {"execution_hooks": ["x"]}},
+            "execution_hooks entries must be mappings",
+        ),
+        (
+            _use("a"),
+            {"a": {"execution": {"backend": 1}}},
+            "execution.backend must be a string",
+        ),
     ],
 )
 def test_invalid_layers_are_rejected_with_a_message(
