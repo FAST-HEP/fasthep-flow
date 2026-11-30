@@ -4,6 +4,7 @@ from typing import Any
 
 from hepflow.model.component_spec import RuntimeComponentSpec
 from hepflow.registry.loaders import load_object
+from hepflow.registry.refs import is_object_ref
 
 
 def load_hook_spec(
@@ -12,7 +13,7 @@ def load_hook_spec(
 ) -> RuntimeComponentSpec:
     entry = _hook_entry(registry_cfg, kind)
     spec_ref = entry.get("spec")
-    if not isinstance(spec_ref, str) or ":" not in spec_ref:
+    if not is_object_ref(spec_ref):
         raise TypeError(
             f"Execution hook '{kind}' must define string 'spec' as 'module:object'"
         )
@@ -52,7 +53,7 @@ def load_hook_impl(
 ) -> Any:
     entry = _hook_entry(registry_cfg, kind)
     impl_ref = entry.get("impl")
-    if not isinstance(impl_ref, str) or ":" not in impl_ref:
+    if not is_object_ref(impl_ref):
         raise TypeError(
             f"Execution hook '{kind}' must define string 'impl' as 'module:object'"
         )

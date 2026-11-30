@@ -9,6 +9,7 @@ from hepflow.registry.defaults import (
     merge_registry_config,
 )
 from hepflow.registry.loaders import load_object, load_runtime_entry
+from hepflow.registry.refs import is_object_ref
 from hepflow.runtime.hooks.loaders import (
     hook_spec_events,
     load_hook_impl,
@@ -386,7 +387,7 @@ class HookManager:
                 cause=RuntimeError(f"Execution modifier {name!r} is not registered"),
             ) from exc
         impl_ref = entry.get("impl")
-        if not isinstance(impl_ref, str) or ":" not in impl_ref:
+        if not is_object_ref(impl_ref):
             raise HookDispatchError(
                 kind=name,
                 event="resolve",

@@ -29,6 +29,7 @@ dependencies = [
     "networkx",
     "numpy",
     "pyyaml",
+    "typing_extensions>=4.10",
 ]
 
 [project.optional-dependencies]
