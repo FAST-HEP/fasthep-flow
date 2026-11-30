@@ -64,7 +64,7 @@ def _value_store_summary(value: Any, *, plan: ExecutionPlan) -> dict[str, Any]:
         }
     if isinstance(value, dict):
         return {
-            "outputs": _store_outputs_summary(value),
+            "outputs": store_outputs_summary(value),
         }
     return {
         "value_type": type(value).__name__,
@@ -100,11 +100,11 @@ def _partition_summary(
         "partition": plan.partitions[index].to_dict()
         if index < len(plan.partitions)
         else {"index": index},
-        "outputs": _store_outputs_summary(item),
+        "outputs": store_outputs_summary(item),
     }
 
 
-def _store_outputs_summary(store: dict[Any, Any]) -> list[dict[str, str]]:
+def store_outputs_summary(store: dict[Any, Any]) -> list[dict[str, str]]:
     return [
         {
             "node": str(node_id),

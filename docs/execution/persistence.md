@@ -129,6 +129,8 @@ reconstruct its pre-projection input. ROOT histogram storage is not part of this
 schema. It will use the same mechanism later. ROOT streams are exercised only through mocks in
 the first implementation.
 
+(storage-binding)=
+
 ## Storage binding
 
 `ArtifactReference.storage` is a typed `StorageBinding`. There is no

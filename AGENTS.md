@@ -31,6 +31,8 @@ It does not own domain implementations:
 
 - `src/hepflow/api.py` is the public facade. Keep it small: parse/delegate/return
   public objects rather than implementing compiler or runtime internals there.
+  The names sibling packages import beyond it (the backend and component contract) and the string
+  contract are listed in `docs/developer/sibling-contract.md`.
 - `src/hepflow/model/` contains typed workflow, graph, plan, data-flow,
   lifecycle, resource and extension-contract models.
 - `src/hepflow/compiler/` turns author workflow input into explicit,
@@ -117,7 +119,7 @@ and shrink the baseline with `pixi run quality-update`; growth is refused and ne
   In tests the shared builders and fixtures live in `tests/conftest.py`: do not add another
   `_write_workflow`, `_compile` or `_run`.
 - **No private names across packages.** A sibling that needs `_name` gets a public one, and the
-  public name is listed under Core Contracts.
+  public name is listed in `docs/developer/sibling-contract.md`.
 - **Layers point down.** api, backends, runtime, compiler, registry, model (`layers`). Do not add
   an import that the contract rejects, and do not add an `ignore_imports` entry.
 - **Budgets.** A file over 600 lines, a function over 80 lines or complexity over 15 is not

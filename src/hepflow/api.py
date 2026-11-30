@@ -87,8 +87,8 @@ from hepflow.provenance.compilation_info import compilation_provenance
 from hepflow.registry.loaders import resolve_runtime_registry
 from hepflow.registry.runtime import RuntimeRegistry
 from hepflow.runtime.config import (
-    _runtime_execution_with_overrides,
     default_run_outdir_for_plan,
+    runtime_execution_with_overrides,
 )
 from hepflow.runtime.partition_runs import run_partition_records
 from hepflow.runtime.partitions import (
@@ -163,10 +163,8 @@ __all__ = [
     "init_project",
     "list_workflow_partitions",
     "load_plan_file",
-    "load_workflow_yaml",
     "make_plan_file",
     "normalise_workflow_file",
-    "normalize_workflow_file",
     "provenance_artifact_text",
     "provenance_graph_text",
     "provenance_summary_text",
@@ -176,10 +174,6 @@ __all__ = [
     "run_plan_file",
     "run_workflow_file",
 ]
-
-
-def load_workflow_yaml(path: str | Path) -> dict[str, Any]:
-    return load_workflow_with_includes(str(path)).doc
 
 
 def list_workflow_partitions(
@@ -314,9 +308,6 @@ def normalise_workflow_file(
     )
     write_yaml(normalized, str(normalized_path(out_path)))
     return normalized
-
-
-normalize_workflow_file = normalise_workflow_file
 
 
 def make_plan_file(
@@ -659,7 +650,7 @@ def run_plan_file(
         Path(outdir) if outdir is not None else default_run_outdir_for_plan(plan_file)
     )
     build_paths = BuildPaths.from_plan(plan, outdir=out_path)
-    runtime_execution = _runtime_execution_with_overrides(
+    runtime_execution = runtime_execution_with_overrides(
         plan.execution,
         backend=backend,
         strategy=strategy,
