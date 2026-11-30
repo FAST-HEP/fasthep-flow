@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from itertools import product
-from string import Formatter
 from typing import Any
 
 from hepflow.compiler.hooks.model import CompileHookResult, ParamCompileHookContext
+from hepflow.compiler.matrix import matrix_combinations, substitute_templates
 
 
 def expand_mapping_matrix(
@@ -45,8 +44,8 @@ def expand_mapping_matrix(
             "flow.expand_mapping_matrix matrix.axes must be a non-empty mapping"
         )
 
-    axis_names = list(axes)
-    axis_values = [_axis_values(name, axes[name]) for name in axis_names]
+    axis_list = [(name, _axis_values(name, values)) for name, values in axes.items()]
+    axis_names = [name for name, _values in axis_list]
     templates = matrix.get("mappings", matrix.get("templates"))
     if not isinstance(templates, list) or not templates:
         raise ValueError(
@@ -55,8 +54,7 @@ def expand_mapping_matrix(
 
     out = dict(explicit)
     generated = 0
-    for values in product(*axis_values):
-        context_values = dict(zip(axis_names, values, strict=True))
+    for context_values in matrix_combinations(axis_list):
         for index, raw_template in enumerate(templates):
             if not isinstance(raw_template, dict):
                 raise TypeError(
@@ -114,10 +112,12 @@ def _expand_list_matrix(value: list[Any]) -> CompileHookResult:
         axes = _matrix_axes(matrix_raw, f"list entry {index}")
         entry_axis_names = [name for name, _values in axes]
         axis_names.extend(name for name in entry_axis_names if name not in axis_names)
-        template = {key: item_value for key, item_value in item.items() if key != "matrix"}
-        for values in product(*(values for _name, values in axes)):
-            context_values = dict(zip(entry_axis_names, values, strict=True))
-            out.append(_substitute_matrix_templates(template, context_values, index))
+        template = {
+            key: item_value for key, item_value in item.items() if key != "matrix"
+        }
+        where = f"flow.expand_mapping_matrix list entry {index}"
+        for context_values in matrix_combinations(axes):
+            out.append(substitute_templates(template, context_values, where))
             generated += 1
         expanded_entries += 1
 
@@ -182,57 +182,6 @@ def _range_values(name: str, raw: Any, *, where: str) -> list[str]:
             f"flow.expand_mapping_matrix {where}.{name}.range.step must not be zero"
         )
     return [str(item) for item in range(start, stop, step)]
-
-
-def _substitute_matrix_templates(
-    value: Any,
-    context_values: dict[str, str],
-    entry_index: int,
-) -> Any:
-    if isinstance(value, str):
-        return _format_value_template(value, context_values, entry_index)
-    if isinstance(value, list):
-        return [
-            _substitute_matrix_templates(item, context_values, entry_index)
-            for item in value
-        ]
-    if isinstance(value, dict):
-        return {
-            _substitute_matrix_templates(key, context_values, entry_index): (
-                _substitute_matrix_templates(item, context_values, entry_index)
-            )
-            for key, item in value.items()
-        }
-    return deepcopy(value)
-
-
-def _format_value_template(
-    raw: str,
-    context_values: dict[str, str],
-    entry_index: int,
-) -> str:
-    formatter = Formatter()
-    for _literal, field_name, format_spec, conversion in formatter.parse(raw):
-        if field_name is None:
-            continue
-        if not field_name.isidentifier():
-            raise ValueError(
-                "flow.expand_mapping_matrix list entry "
-                f"{entry_index} template reference {field_name!r} "
-                "must be a matrix axis name"
-            )
-        if field_name not in context_values:
-            raise ValueError(
-                "flow.expand_mapping_matrix list entry "
-                f"{entry_index} template references unknown axis {field_name!r}"
-            )
-        if format_spec or conversion is not None:
-            raise ValueError(
-                "flow.expand_mapping_matrix list entry "
-                f"{entry_index} template reference {field_name!r} "
-                "must not use format specs"
-            )
-    return raw.format(**context_values)
 
 
 def _format_template(raw: Any, context_values: dict[str, str]) -> str:

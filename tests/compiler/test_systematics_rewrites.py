@@ -188,7 +188,7 @@ def test_matrix_templates_in_a_variation_keep_whole_value_objects(
     [
         (
             {"name": "x_{missing}", "matrix": {"i": ["a"]}},
-            "list entry 1 template references unknown axis 'missing'",
+            "list entry 1 template references unknown matrix axis 'missing'",
         ),
         (
             {"name": "x_{i!r}", "matrix": {"i": ["a"]}},

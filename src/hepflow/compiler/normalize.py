@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import fields
-from itertools import product
-from string import Formatter
 from typing import Any
 
 from hepflow.compiler._validate import ensure_mapping, list_of_strings, optional_string
@@ -13,6 +11,7 @@ from hepflow.compiler.execution import (
     normalize_stage_execution,
     validate_stage_execution_resource_references,
 )
+from hepflow.compiler.matrix import matrix_combinations, substitute_templates
 from hepflow.compiler.profiles import normalize_profile_names
 from hepflow.model.applicability import normalize_node_applicability
 from hepflow.model.defaults import (
@@ -323,9 +322,7 @@ def _expand_variation_matrix(
         raise ValueError(f"{where}.matrix expands to zero variations")
 
     out: list[dict[str, Any]] = []
-    axis_names = [axis for axis, _values in axes]
-    for combo in product(*(values for _axis, values in axes)):
-        matrix_values = dict(zip(axis_names, combo, strict=True))
+    for matrix_values in matrix_combinations(axes):
         concrete = _template_variation_fields(
             variation,
             matrix_values,
@@ -351,59 +348,12 @@ def _template_variation_fields(
         if key == "matrix":
             concrete[key] = deepcopy(value)
         elif key in _MATRIX_TEMPLATE_FIELDS:
-            concrete[key] = _substitute_matrix_templates(value, matrix_values, where)
+            concrete[key] = substitute_templates(
+                value, matrix_values, where, keep_objects=True
+            )
         else:
             concrete[key] = deepcopy(value)
     return concrete
-
-
-def _substitute_matrix_templates(
-    value: Any,
-    matrix_values: dict[str, Any],
-    where: str,
-) -> Any:
-    if isinstance(value, str):
-        return _substitute_matrix_string(value, matrix_values, where)
-    if isinstance(value, list):
-        return [
-            _substitute_matrix_templates(item, matrix_values, where)
-            for item in value
-        ]
-    if isinstance(value, dict):
-        return {
-            _substitute_matrix_templates(key, matrix_values, where): (
-                _substitute_matrix_templates(item, matrix_values, where)
-            )
-            for key, item in value.items()
-        }
-    return deepcopy(value)
-
-
-def _substitute_matrix_string(
-    value: str,
-    matrix_values: dict[str, Any],
-    where: str,
-) -> Any:
-    formatter = Formatter()
-    for _literal, field_name, format_spec, conversion in formatter.parse(value):
-        if field_name is None:
-            continue
-        if not field_name.isidentifier():
-            raise ValueError(
-                f"{where} template reference {field_name!r} must be a matrix axis name"
-            )
-        if field_name not in matrix_values:
-            raise ValueError(
-                f"{where} template references unknown matrix axis {field_name!r}"
-            )
-        if format_spec or conversion is not None:
-            raise ValueError(
-                f"{where} template reference {field_name!r} must not use format specs"
-            )
-    for axis, axis_value in matrix_values.items():
-        if value == "{" + axis + "}":
-            return deepcopy(axis_value)
-    return value.format(**matrix_values)
 
 
 def _normalize_inline_patch(variation: dict[str, Any], where: str) -> dict[str, Any]:
