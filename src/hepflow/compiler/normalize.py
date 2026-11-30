@@ -34,10 +34,9 @@ from hepflow.model.workflow import (
     inject_default_events_source,
 )
 from hepflow.registry.defaults import (
-    default_expr_registry_config,
-    default_runtime_registry_config,
-    merge_registry_config,
+    builtin_registry,
 )
+from hepflow.registry.refs import is_object_ref
 
 
 def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
@@ -84,13 +83,7 @@ def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
     systematics = normalize_systematics(doc.get("systematics"))
 
     registry_cfg = normalize_registry(doc.get("registry"))
-    merged_registry_cfg = merge_registry_config(
-        {
-            **default_expr_registry_config(),
-            **default_runtime_registry_config(),
-        },
-        registry_cfg,
-    )
+    merged_registry_cfg = builtin_registry(registry_cfg)
 
     norm = NormalizedWorkflow(
         version=version,
@@ -852,171 +845,117 @@ def _optional_string(raw: Any, where: str) -> str | None:
     return raw.strip()
 
 
+# Registry sections whose entries are mappings of `module:object` references:
+# section -> (what the mapping must hold, ((field, required), ...) in checking order).
+_REF_SECTIONS: dict[str, tuple[str, tuple[tuple[str, bool], ...]]] = {
+    "sinks": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
+    "sources": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
+    "transforms": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
+    "observers": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
+    "render": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
+    "progress_sinks": (" with 'impl'", (("impl", True),)),
+    "backends": (" with 'impl'", (("impl", True), ("spec", False))),
+    "hooks": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
+}
+# The order in which a registry is validated, so the first error reported is stable.
+_REGISTRY_CHECK_ORDER = (
+    "functions",
+    "constants",
+    "sinks",
+    "sources",
+    "transforms",
+    "observers",
+    "render",
+    "progress_sinks",
+    "compile_hooks",
+    "resource_kinds",
+    "report_templates",
+    "backends",
+    "hooks",
+)
+# The order of the normalised registry that is returned.
+_REGISTRY_SECTIONS = (
+    "functions",
+    "constants",
+    "sinks",
+    "sources",
+    "transforms",
+    "observers",
+    "backends",
+    "hooks",
+    "compile_hooks",
+    "render",
+    "progress_sinks",
+    "report_templates",
+    "resource_kinds",
+)
+
+
 def normalize_registry(raw: dict[str, Any] | None) -> dict[str, Any]:
     raw = _ensure_mapping(raw or {}, "registry")
+    sections = {
+        name: _ensure_mapping(raw.get(name) or {}, f"registry.{name}")
+        for name in _REGISTRY_SECTIONS
+    }
 
-    functions = _ensure_mapping(raw.get("functions") or {}, "registry.functions")
-    constants = _ensure_mapping(raw.get("constants") or {}, "registry.constants")
-    sinks = _ensure_mapping(raw.get("sinks") or {}, "registry.sinks")
-    sources = _ensure_mapping(raw.get("sources") or {}, "registry.sources")
-    transforms = _ensure_mapping(raw.get("transforms") or {}, "registry.transforms")
-    observers = _ensure_mapping(raw.get("observers") or {}, "registry.observers")
-    backends = _ensure_mapping(raw.get("backends") or {}, "registry.backends")
-    hooks = _ensure_mapping(raw.get("hooks") or {}, "registry.hooks")
-    compile_hooks = _ensure_mapping(
-        raw.get("compile_hooks") or {},
-        "registry.compile_hooks",
-    )
-    render = _ensure_mapping(raw.get("render") or {}, "registry.render")
-    progress_sinks = _ensure_mapping(
-        raw.get("progress_sinks") or {},
-        "registry.progress_sinks",
-    )
-    report_templates = _ensure_mapping(
-        raw.get("report_templates") or {},
-        "registry.report_templates",
-    )
-    resource_kinds = _ensure_mapping(
-        raw.get("resource_kinds") or {},
-        "registry.resource_kinds",
-    )
-
-    for group_name, group in [
-        ("registry.functions", functions),
-        ("registry.constants", constants),
-    ]:
-        for name, spec in group.items():
-            if not isinstance(name, str) or not name.strip():
+    for name in _REGISTRY_CHECK_ORDER:
+        group_name = f"registry.{name}"
+        group = sections[name]
+        for key, entry in group.items():
+            if not isinstance(key, str) or not key.strip():
                 raise ValueError(f"{group_name} keys must be non-empty strings")
-            if not isinstance(spec, str) or ":" not in spec:
-                raise ValueError(f"{group_name}[{name!r}] must be 'module:object'")
+            where = f"{group_name}[{key!r}]"
+            if name in ("functions", "constants"):
+                if not is_object_ref(entry):
+                    raise ValueError(f"{where} must be 'module:object'")
+            elif name in _REF_SECTIONS:
+                what, refs = _REF_SECTIONS[name]
+                if not isinstance(entry, dict):
+                    raise ValueError(f"{where} must be a mapping{what}")
+                for field, required in refs:
+                    value = entry.get(field)
+                    if (required or value is not None) and not is_object_ref(value):
+                        raise ValueError(f"{where}.{field} must be 'module:object'")
+            else:
+                _check_special_registry_entry(name, where, entry)
 
-    for group_name, group in [
-        ("registry.sinks", sinks),
-        ("registry.sources", sources),
-        ("registry.transforms", transforms),
-        ("registry.observers", observers),
-        ("registry.render", render),
-    ]:
-        for name, entry in group.items():
-            if not isinstance(name, str) or not name.strip():
-                raise ValueError(f"{group_name} keys must be non-empty strings")
-            if not isinstance(entry, dict):
-                raise ValueError(
-                    f"{group_name}[{name!r}] must be a mapping with 'spec' and 'impl'"
-                )
-            spec_ref = entry.get("spec")
-            impl_ref = entry.get("impl")
-            if not isinstance(spec_ref, str) or ":" not in spec_ref:
-                raise ValueError(f"{group_name}[{name!r}].spec must be 'module:object'")
-            if not isinstance(impl_ref, str) or ":" not in impl_ref:
-                raise ValueError(f"{group_name}[{name!r}].impl must be 'module:object'")
+    out: dict[str, Any] = {}
+    for name in _REGISTRY_SECTIONS:
+        group = sections[name]
+        if name in ("functions", "constants"):
+            out[name] = dict(group)
+        elif name == "resource_kinds":
+            out[name] = {
+                k: {**v, "path_fields": [str(f).strip() for f in v["path_fields"]]}
+                for k, v in group.items()
+            }
+        else:
+            out[name] = {k: dict(v) for k, v in group.items()}
+    return out
 
-    for name, entry in progress_sinks.items():
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("registry.progress_sinks keys must be non-empty strings")
-        if not isinstance(entry, dict):
-            raise ValueError(
-                f"registry.progress_sinks[{name!r}] must be a mapping with 'impl'"
-            )
-        impl_ref = entry.get("impl")
-        if not isinstance(impl_ref, str) or ":" not in impl_ref:
-            raise ValueError(
-                f"registry.progress_sinks[{name!r}].impl must be 'module:object'"
-            )
 
-    for name, entry in compile_hooks.items():
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("registry.compile_hooks keys must be non-empty strings")
-        if not isinstance(entry, dict):
-            raise ValueError(
-                f"registry.compile_hooks[{name!r}] must be a mapping with 'impl'"
-            )
+def _check_special_registry_entry(section: str, where: str, entry: Any) -> None:
+    """The three sections whose entries are not plain reference mappings."""
+    if not isinstance(entry, dict):
+        what = " with 'impl'" if section == "compile_hooks" else ""
+        raise ValueError(f"{where} must be a mapping{what}")
+    if section == "compile_hooks":
         if entry.get("enabled") is False:
             # A switched-off hook needs no spec or impl: a workflow can disable a profile's hook.
-            continue
-        impl_ref = entry.get("impl")
-        if not isinstance(impl_ref, str) or ":" not in impl_ref:
-            raise ValueError(f"registry.compile_hooks[{name!r}].impl must be 'module:object'")
+            return
+        if not is_object_ref(entry.get("impl")):
+            raise ValueError(f"{where}.impl must be 'module:object'")
         if entry.get("kind") == "parameter":
-            continue
-        spec_ref = entry.get("spec")
-        if not isinstance(spec_ref, str) or ":" not in spec_ref:
-            raise ValueError(f"registry.compile_hooks[{name!r}].spec must be 'module:object'")
-
-    for name, entry in resource_kinds.items():
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("registry.resource_kinds keys must be non-empty strings")
-        if not isinstance(entry, dict):
-            raise ValueError(f"registry.resource_kinds[{name!r}] must be a mapping")
+            return
+        if not is_object_ref(entry.get("spec")):
+            raise ValueError(f"{where}.spec must be 'module:object'")
+    elif section == "resource_kinds":
         path_fields = entry.get("path_fields")
         if not isinstance(path_fields, list) or not all(
             isinstance(item, str) and item.strip() for item in path_fields
         ):
-            raise ValueError(
-                f"registry.resource_kinds[{name!r}].path_fields must be a list of strings"
-            )
-
-    for name, entry in report_templates.items():
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("registry.report_templates keys must be non-empty strings")
-        if not isinstance(entry, dict):
-            raise ValueError(f"registry.report_templates[{name!r}] must be a mapping")
+            raise ValueError(f"{where}.path_fields must be a list of strings")
+    else:  # report_templates
         path = entry.get("path")
         if not isinstance(path, str) or not path.strip():
-            raise ValueError(
-                f"registry.report_templates[{name!r}].path must be a non-empty string"
-            )
-
-    for name, entry in backends.items():
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("registry.backends keys must be non-empty strings")
-        if not isinstance(entry, dict):
-            raise ValueError(
-                f"registry.backends[{name!r}] must be a mapping with 'impl'"
-            )
-        impl_ref = entry.get("impl")
-        if not isinstance(impl_ref, str) or ":" not in impl_ref:
-            raise ValueError(
-                f"registry.backends[{name!r}].impl must be 'module:object'"
-            )
-        spec_ref = entry.get("spec")
-        if spec_ref is not None and (
-            not isinstance(spec_ref, str) or ":" not in spec_ref
-        ):
-            raise ValueError(
-                f"registry.backends[{name!r}].spec must be 'module:object'"
-            )
-
-    for name, entry in hooks.items():
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("registry.hooks keys must be non-empty strings")
-        if not isinstance(entry, dict):
-            raise ValueError(
-                f"registry.hooks[{name!r}] must be a mapping with 'spec' and 'impl'"
-            )
-        spec_ref = entry.get("spec")
-        if not isinstance(spec_ref, str) or ":" not in spec_ref:
-            raise ValueError(f"registry.hooks[{name!r}].spec must be 'module:object'")
-        impl_ref = entry.get("impl")
-        if not isinstance(impl_ref, str) or ":" not in impl_ref:
-            raise ValueError(f"registry.hooks[{name!r}].impl must be 'module:object'")
-
-    return {
-        "functions": dict(functions),
-        "constants": dict(constants),
-        "sinks": {k: dict(v) for k, v in sinks.items()},
-        "sources": {k: dict(v) for k, v in sources.items()},
-        "transforms": {k: dict(v) for k, v in transforms.items()},
-        "observers": {k: dict(v) for k, v in observers.items()},
-        "backends": {k: dict(v) for k, v in backends.items()},
-        "hooks": {k: dict(v) for k, v in hooks.items()},
-        "compile_hooks": {k: dict(v) for k, v in compile_hooks.items()},
-        "render": {k: dict(v) for k, v in render.items()},
-        "progress_sinks": {k: dict(v) for k, v in progress_sinks.items()},
-        "report_templates": {k: dict(v) for k, v in report_templates.items()},
-        "resource_kinds": {
-            k: {**v, "path_fields": [str(f).strip() for f in v["path_fields"]]}
-            for k, v in resource_kinds.items()
-        },
-    }
+            raise ValueError(f"{where}.path must be a non-empty string")

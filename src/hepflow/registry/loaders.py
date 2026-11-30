@@ -11,11 +11,10 @@ from hepflow.model.products import (
 )
 from hepflow.progress import ProgressSink
 from hepflow.registry.defaults import (
-    default_expr_registry_config,
-    default_runtime_registry_config,
-    merge_registry_config,
+    builtin_registry,
 )
 from hepflow.registry.expr import ExprRegistry
+from hepflow.registry.refs import is_object_ref
 from hepflow.registry.runtime import RuntimeRegistry
 
 
@@ -23,7 +22,7 @@ def load_object(spec: str) -> Any:
     """
     Load 'module.submodule:object_name'.
     """
-    if not isinstance(spec, str) or ":" not in spec:
+    if not is_object_ref(spec):
         raise ValueError(
             f"Invalid object spec '{spec}'. Expected format 'module.submodule:object'"
         )
@@ -200,13 +199,7 @@ def _product_boundary_policy(
 def resolve_runtime_registry(
     registry_cfg: dict[str, Any] | None = None,
 ) -> RuntimeRegistry:
-    merged = merge_registry_config(
-        {
-            **default_expr_registry_config(),
-            **default_runtime_registry_config(),
-        },
-        registry_cfg or {},
-    )
+    merged = builtin_registry(registry_cfg or {})
     return runtime_registry_from_config(merged)
 
 
@@ -218,16 +211,7 @@ def load_runtime_entry(
     """
     Resolve a symbolic runtime registry entry from config, e.g. sinks/root_tree.
     """
-    if registry_cfg:
-        merged = registry_cfg
-    else:
-        merged = merge_registry_config(
-            {
-                **default_expr_registry_config(),
-                **default_runtime_registry_config(),
-            },
-            {},
-        )
+    merged = registry_cfg or builtin_registry()
     category_cfg = merged.get(category)
     if not isinstance(category_cfg, dict):
         raise KeyError(f"Unknown runtime registry category '{category}'")
