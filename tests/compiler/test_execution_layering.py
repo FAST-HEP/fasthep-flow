@@ -15,7 +15,7 @@ from hepflow.compiler.workflow_config import WorkflowConfig, resolve_workflow_co
 def _resolve(
     tmp_path: Path,
     workflow: dict[str, Any],
-    profiles: dict[str, dict[str, Any]] | None = None,
+    profiles: dict[str, Any] | None = None,
 ) -> WorkflowConfig:
     directory = tmp_path / ".hepflow" / "profiles"
     directory.mkdir(parents=True)
@@ -86,7 +86,7 @@ def test_workflow_settings_override_the_profiles(tmp_path: Path) -> None:
 def test_provenance_lists_the_layers_in_order_with_profile_paths(
     tmp_path: Path,
 ) -> None:
-    profiles = {"a": {"execution": {}}, "b": {"execution": {}}}
+    profiles: dict[str, Any] = {"a": {"execution": {}}, "b": {"execution": {}}}
 
     config = _resolve(tmp_path, _use("a", "b"), profiles)
 
