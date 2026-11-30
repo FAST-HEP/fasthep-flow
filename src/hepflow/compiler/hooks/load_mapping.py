@@ -38,8 +38,12 @@ def load_mapping(
     declared_path = Path(source).expanduser()
     if declared_path.is_absolute():
         if not declared_path.exists():
-            raise FileNotFoundError(f"flow.load_mapping file not found: {declared_path}")
-        root = Path(context.project_root or context.workflow_dir or declared_path.parent)
+            raise FileNotFoundError(
+                f"flow.load_mapping file not found: {declared_path}"
+            )
+        root = Path(
+            context.project_root or context.workflow_dir or declared_path.parent
+        )
         entry_dir = None
     else:
         base = context.project_root or context.workflow_dir
@@ -67,7 +71,9 @@ def load_mapping(
         )
     path = Path(resolved.resolved)
     if path.is_dir():
-        raise ValueError(f"flow.load_mapping expected a file, but {source!r} is a directory")
+        raise ValueError(
+            f"flow.load_mapping expected a file, but {source!r} is a directory"
+        )
 
     suffix = path.suffix.lower().lstrip(".")
     formats = _declared_formats(options)
@@ -96,7 +102,9 @@ def load_mapping(
             "origin": resolved.origin,
             "sha256": resolved.sha256,
             "size": resolved.size,
-            "output_kind": "mapping" if isinstance(loaded, dict) else type(loaded).__name__,
+            "output_kind": "mapping"
+            if isinstance(loaded, dict)
+            else type(loaded).__name__,
         },
     )
 

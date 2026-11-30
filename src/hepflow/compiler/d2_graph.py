@@ -86,7 +86,9 @@ def _node_short_title(payload: GraphNode, graph: nx.DiGraph | None = None) -> st
         return _first_nonempty(meta.get("stage_id"), payload.id)
     if payload.role == "sink":
         if payload.id.startswith("render."):
-            return _first_nonempty(meta.get("render_id"), payload.id.removeprefix("render."))
+            return _first_nonempty(
+                meta.get("render_id"), payload.id.removeprefix("render.")
+            )
         return _first_nonempty(meta.get("stage_id"), payload.id)
     if payload.role == "observer":
         title = _observer_title(payload)

@@ -48,11 +48,7 @@ def test_init_project_includes_package_profile(tmp_path: Path) -> None:
     )
 
     destination = (
-        tmp_path
-        / ".fasthep"
-        / "profiles"
-        / "tests.toy_components"
-        / "registry.yaml"
+        tmp_path / ".fasthep" / "profiles" / "tests.toy_components" / "registry.yaml"
     )
     assert destination in result.written
     assert destination.exists()

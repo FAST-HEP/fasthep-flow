@@ -25,9 +25,7 @@ def _project(tmp_path: Path) -> Path:
         )
     )
     (profiles / "outer.yaml").write_text(
-        yaml.safe_dump(
-            {"includes": ["base", {"profile": "missing", "optional": True}]}
-        )
+        yaml.safe_dump({"includes": ["base", {"profile": "missing", "optional": True}]})
     )
     return tmp_path
 
@@ -62,7 +60,11 @@ def test_every_profile_is_read_once_per_compile(
         ("execution_layers", config.execution["provenance"]),
         ("execution_hook_layers", config.execution_hooks["provenance"]),
     ):
-        assert [layer["name"] for layer in layers[key]] == ["builtin", "base", "workflow"]
+        assert [layer["name"] for layer in layers[key]] == [
+            "builtin",
+            "base",
+            "workflow",
+        ]
 
 
 def test_use_must_be_a_mapping(tmp_path: Path) -> None:

@@ -186,7 +186,9 @@ def list_workflow_partitions(
     context = CompileContext.for_workflow(workflow_path, root=None)
     loaded = load_workflow_with_includes(str(context.workflow_path))
     normalized = normalize_workflow(loaded.doc)
-    execution = resolve_workflow_config(loaded.doc, context=context).execution["execution"]
+    execution = resolve_workflow_config(loaded.doc, context=context).execution[
+        "execution"
+    ]
     datasets = list((normalized.get("data") or {}).get("datasets") or [])
     return list_dataset_partitions(
         datasets,
@@ -522,9 +524,7 @@ def compile_from_bundle(
     return compare_bundle(bundle, outdir, checks)
 
 
-def load_plan_file(
-    plan_path: str | Path, dataset: str | None = None
-) -> ExecutionPlan:
+def load_plan_file(plan_path: str | Path, dataset: str | None = None) -> ExecutionPlan:
     """Load an ``ExecutionPlan`` from a compiled ``plan.yaml`` file.
 
     A per-dataset plan is shared: its partitions come from the manifests of the compiled

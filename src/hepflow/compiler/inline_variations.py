@@ -63,7 +63,9 @@ def apply_inline_variation_branches_to_graph(
                 ),
             ),
         )
-        object.__setattr__(result, "export_fields", dict(raw_variation.get("export") or {}))
+        object.__setattr__(
+            result, "export_fields", dict(raw_variation.get("export") or {})
+        )
         results.append(result)
 
     if results:
@@ -98,7 +100,9 @@ def add_inline_variation_branch_to_graph(
 
     suffix = _variation_suffix(requested_variation)
     clone_ids = {node_id: f"{node_id}@{suffix}" for node_id in clone_order}
-    collisions = sorted(clone_id for clone_id in clone_ids.values() if clone_id in graph)
+    collisions = sorted(
+        clone_id for clone_id in clone_ids.values() if clone_id in graph
+    )
     if collisions:
         raise ValueError(f"Inline variation clone id already exists: {collisions[0]!r}")
 
@@ -181,7 +185,10 @@ def _insert_variation_collection_boundaries_in_graph(
         boundary = get_graph_node(graph, str(boundary_id))
         if boundary.role not in {"transform", "sink"}:
             continue
-        if boundary.id in cloned_originals or _graph_node_variation(boundary) is not None:
+        if (
+            boundary.id in cloned_originals
+            or _graph_node_variation(boundary) is not None
+        ):
             continue
         boundary_results = [
             result for result in exported if boundary.id not in result.bypassed_nodes
@@ -389,8 +396,7 @@ def _has_cloned_event_stream_graph_input(
     cloned: set[str],
 ) -> bool:
     return any(
-        str(upstream) in cloned
-        and _is_stream_edge(edge_data)
+        str(upstream) in cloned and _is_stream_edge(edge_data)
         for upstream, _, edge_data in graph.in_edges(node_id, data=True)
     )
 
@@ -484,10 +490,7 @@ def _merge_patch(
 ) -> dict[str, Any]:
     merged = deepcopy(params)
     for key, value in patch.items():
-        if (
-            isinstance(value, Mapping)
-            and isinstance(merged.get(str(key)), dict)
-        ):
+        if isinstance(value, Mapping) and isinstance(merged.get(str(key)), dict):
             merged[str(key)] = _merge_patch(dict(merged[str(key)]), value)
             continue
         merged[str(key)] = deepcopy(value)

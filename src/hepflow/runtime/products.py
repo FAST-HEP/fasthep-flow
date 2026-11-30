@@ -21,7 +21,15 @@ from hepflow.model.plan import ExecutionPlan, Scope
 
 PRODUCT_BINDINGS_KEY = "product_bindings"
 
-_ITEM_FIELDS = {"node_id", "output_name", "product_kind", "path", "id", "producer", "reference"}
+_ITEM_FIELDS = {
+    "node_id",
+    "output_name",
+    "product_kind",
+    "path",
+    "id",
+    "producer",
+    "reference",
+}
 
 
 @dataclass(frozen=True, slots=True)

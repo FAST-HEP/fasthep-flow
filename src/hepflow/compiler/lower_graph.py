@@ -809,7 +809,11 @@ def _stage_input_names(stage: dict[str, Any]) -> list[str]:
     """Names a stage takes its input from through ``from`` or ``in``."""
     explicit = stage.get("from", stage.get("in"))
     if isinstance(explicit, list):
-        return [str(item["node"]) for item in explicit if isinstance(item, dict) and "node" in item]
+        return [
+            str(item["node"])
+            for item in explicit
+            if isinstance(item, dict) and "node" in item
+        ]
     return [] if explicit is None else [str(explicit)]
 
 

@@ -93,9 +93,7 @@ def test_derivation_warns_when_requested_chunking_has_no_counts() -> None:
         (2421, 485),
     ],
 )
-def test_zmumu_chunk_sizes_make_five_partitions(
-    nevents: int, chunk_size: int
-) -> None:
+def test_zmumu_chunk_sizes_make_five_partitions(nevents: int, chunk_size: int) -> None:
     partitions = derive_dataset_partitions(
         {"name": "sample", "files": ["sample.root"], "nevents": str(nevents)},
         source_name="events",

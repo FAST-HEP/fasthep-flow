@@ -10,7 +10,9 @@ TOY_SOURCE_SPEC = {
 }
 
 
-def run_toy_source(*, ctx: dict[str, Any] | None = None, **params: Any) -> dict[str, Any]:
+def run_toy_source(
+    *, ctx: dict[str, Any] | None = None, **params: Any
+) -> dict[str, Any]:
     partition = dict((ctx or {}).get("partition") or {})
     start = partition.get("start")
     stop = partition.get("stop")

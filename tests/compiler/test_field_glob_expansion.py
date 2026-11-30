@@ -310,7 +310,9 @@ def test_field_glob_runtime_params_have_no_wildcards(
     plan = _plan(toy_registry, [_glob_stage(["Foo_*"])], fields=["Foo_a", "Foo_b"])
 
     assert plan.get_node("stage.Glob").params["fields"] == ["Foo_a", "Foo_b"]
-    assert not any("*" in field for field in plan.get_node("stage.Glob").params["fields"])
+    assert not any(
+        "*" in field for field in plan.get_node("stage.Glob").params["fields"]
+    )
 
 
 def test_plain_list_string_params_without_expand_are_untouched(
@@ -387,7 +389,11 @@ def test_unknown_param_compile_hook_fails_clearly(
     )
 
     with pytest.raises(KeyError, match=r"toy\.missing_param_hook"):
-        _plan(registry, [_glob_stage(["Foo_*"], op="toy.unknown_param_hook")], fields=["Foo_a"])
+        _plan(
+            registry,
+            [_glob_stage(["Foo_*"], op="toy.unknown_param_hook")],
+            fields=["Foo_a"],
+        )
 
 
 def test_malformed_param_compile_hook_declaration_fails_clearly(
@@ -400,7 +406,11 @@ def test_malformed_param_compile_hook_declaration_fails_clearly(
     )
 
     with pytest.raises(TypeError, match="hooks must be a list"):
-        _plan(registry, [_glob_stage(["Foo_*"], op="toy.malformed_param_hook")], fields=["Foo_a"])
+        _plan(
+            registry,
+            [_glob_stage(["Foo_*"], op="toy.malformed_param_hook")],
+            fields=["Foo_a"],
+        )
 
 
 def test_multiple_param_compile_hooks_run_left_to_right(
@@ -411,7 +421,9 @@ def test_multiple_param_compile_hooks_run_left_to_right(
         "toy.double_field_glob",
         "tests.toy_components.transforms:TOY_DOUBLE_FIELD_GLOB_SPEC",
     )
-    plan = _plan(registry, [_glob_stage(["Foo_*"], op="toy.double_field_glob")], fields=["Foo_a"])
+    plan = _plan(
+        registry, [_glob_stage(["Foo_*"], op="toy.double_field_glob")], fields=["Foo_a"]
+    )
 
     assert _glob_node(plan).params["fields"] == ["Foo_a"]
     assert [

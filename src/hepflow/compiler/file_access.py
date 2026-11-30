@@ -26,7 +26,9 @@ def normalize_file_access(raw: Any) -> list[dict[str, str]]:
     if raw is None:
         return []
     if not isinstance(raw, list):
-        raise ValueError("execution.file_access must be a list of {match, prefix} rules")
+        raise ValueError(
+            "execution.file_access must be a list of {match, prefix} rules"
+        )
     rules: list[dict[str, str]] = []
     for index, rule in enumerate(raw):
         where = f"execution.file_access[{index}]"

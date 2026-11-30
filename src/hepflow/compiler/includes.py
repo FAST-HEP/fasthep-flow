@@ -66,12 +66,11 @@ def load_workflow_with_includes(
     def _load_one(path_abs: Path, depth: int) -> dict[str, Any]:
         if depth > max_depth:
             raise ValueError(
-                f"include recursion exceeded max_depth={max_depth}. "
-                f"Stack: {visiting}"
+                f"include recursion exceeded max_depth={max_depth}. Stack: {visiting}"
             )
 
         if path_abs in visiting:
-            cycle = [*visiting[visiting.index(path_abs):], path_abs]
+            cycle = [*visiting[visiting.index(path_abs) :], path_abs]
             raise ValueError(f"include cycle detected: {cycle}")
 
         visiting.append(path_abs)
@@ -80,8 +79,7 @@ def load_workflow_with_includes(
         if raw is None:
             raw = {}
         if not isinstance(raw, dict):
-            raise TypeError(
-                f"Included YAML must be a mapping/dict: {path_abs}")
+            raise TypeError(f"Included YAML must be a mapping/dict: {path_abs}")
 
         base_dir = path_abs.parent
 
@@ -103,7 +101,8 @@ def load_workflow_with_includes(
         for rel in inc_list:
             if not isinstance(rel, str) or not rel.strip():
                 raise TypeError(
-                    f"include entries must be non-empty strings in {path_abs}")
+                    f"include entries must be non-empty strings in {path_abs}"
+                )
             child_abs = _as_abs(rel, base_dir=base_dir)
             child_doc = _load_one(child_abs, depth + 1)
             merged = _deep_merge(merged, child_doc)

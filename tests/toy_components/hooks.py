@@ -25,6 +25,7 @@ TOY_ORDER_HOOK_SPEC = {
     "result": {"context": []},
 }
 
+
 class ToyContextHook:
     def __init__(self, value: str = "ready") -> None:
         self.value = value
@@ -39,7 +40,9 @@ class ToyContextHook:
         self.events.append(f"around:{node.id}")
         yield
 
-    def before_node(self, *, node: Any, inputs: dict[str, Any], ctx: dict[str, Any]) -> None:
+    def before_node(
+        self, *, node: Any, inputs: dict[str, Any], ctx: dict[str, Any]
+    ) -> None:
         self.events.append(f"before:{node.id}")
 
     def after_node(
@@ -52,7 +55,9 @@ class ToyContextHook:
     ) -> None:
         self.events.append(f"after:{node.id}")
 
-    def run_end(self, *, plan: Any, ctx: dict[str, Any], summary: dict[str, Any]) -> None:
+    def run_end(
+        self, *, plan: Any, ctx: dict[str, Any], summary: dict[str, Any]
+    ) -> None:
         self.events.append("run_end")
         summary["toy_hook_events"] = list(self.events)
 

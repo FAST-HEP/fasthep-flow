@@ -32,7 +32,12 @@ def test_the_view_reads_the_sections_of_a_normalized_workflow(
 def test_missing_sections_are_empty_not_errors() -> None:
     view = NormalizedView.from_mapping({})
 
-    assert (view.datasets, view.stages, view.reports, view.execution_hooks) == ((), (), (), ())
+    assert (view.datasets, view.stages, view.reports, view.execution_hooks) == (
+        (),
+        (),
+        (),
+        (),
+    )
     assert (view.registry, view.provenance, view.analysis_globals) == ({}, {}, {})
     assert view.dataset_names == []
 

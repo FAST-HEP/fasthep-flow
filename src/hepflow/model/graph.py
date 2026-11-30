@@ -8,6 +8,7 @@ import networkx as nx
 Role = Literal["source", "transform", "observer", "sink"]
 ExecutionScope = Literal["partition", "global"]
 
+
 @dataclass(slots=True)
 class GraphNode:
     """

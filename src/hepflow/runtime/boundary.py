@@ -326,8 +326,7 @@ def boundary_products_to_value_store(
     products: list[BoundaryProduct],
 ) -> dict[tuple[str, str], Any]:
     return {
-        (product.node_id, product.output_name): product.value
-        for product in products
+        (product.node_id, product.output_name): product.value for product in products
     }
 
 

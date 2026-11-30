@@ -197,9 +197,7 @@ def test_run_end_sink_is_rejected_in_per_dataset_mode(
                 "id": "Scale",
                 "op": "toy.scale",
                 "params": {"factor": 2},
-                "write": [
-                    {"kind": "toy.write", "path": "out.json", "when": "run_end"}
-                ],
+                "write": [{"kind": "toy.write", "path": "out.json", "when": "run_end"}],
             }
         ],
     )

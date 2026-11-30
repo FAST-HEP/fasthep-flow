@@ -66,7 +66,9 @@ class ProgressReporter:
             for item in (_partition_like(partition) for partition in partitions)
         }
         self._sinks = [
-            sink if isinstance(sink, BufferedProgressSink) else BufferedProgressSink(sink)
+            sink
+            if isinstance(sink, BufferedProgressSink)
+            else BufferedProgressSink(sink)
             for sink in sinks
         ]
 
@@ -212,7 +214,9 @@ class ProgressReporter:
         detail: dict[str, Any] | None = None,
         now_monotonic: float | None = None,
     ) -> ProgressUpdate:
-        now_monotonic = self._monotonic_clock() if now_monotonic is None else now_monotonic
+        now_monotonic = (
+            self._monotonic_clock() if now_monotonic is None else now_monotonic
+        )
         elapsed = now_monotonic - self._run_started_monotonic
         self._sequence += 1
         event = ProgressEvent(
@@ -254,7 +258,9 @@ class ProgressReporter:
             sink.enqueue(update)
 
 
-def _partition_like(value: ExecutionPartition | dict[str, Any] | str) -> _PartitionProgress:
+def _partition_like(
+    value: ExecutionPartition | dict[str, Any] | str,
+) -> _PartitionProgress:
     if isinstance(value, ExecutionPartition):
         return _PartitionProgress(id=value.id, dataset=value.dataset)
     if isinstance(value, dict):

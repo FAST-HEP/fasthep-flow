@@ -104,7 +104,9 @@ class ResolvedResourceRecord:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_obj(cls, resource_id: str, value: dict[str, Any]) -> ResolvedResourceRecord:
+    def from_obj(
+        cls, resource_id: str, value: dict[str, Any]
+    ) -> ResolvedResourceRecord:
         selected = dict(value.get("selected") or {})
         selected_metadata = {
             key: item
@@ -193,7 +195,9 @@ class ProvenanceDocument:
             },
             executions={
                 str(execution_id): ExecutionRecord.from_obj(dict(execution))
-                for execution_id, execution in dict(value.get("executions") or {}).items()
+                for execution_id, execution in dict(
+                    value.get("executions") or {}
+                ).items()
                 if isinstance(execution, dict)
             },
         )

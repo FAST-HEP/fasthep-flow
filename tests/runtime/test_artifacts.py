@@ -113,8 +113,7 @@ def test_artifact_global_merge_preserves_dataset_identity() -> None:
     assert [manifest.dataset_name for manifest in manifests] == ["data", "mc"]
 
 
-def test_artifact_merge_rejects_incompatible_sets(
-) -> None:
+def test_artifact_merge_rejects_incompatible_sets() -> None:
     cases = [
         (
             _reference(dataset="data", partition_index=0),
@@ -187,7 +186,7 @@ def test_writer_manifest_accepts_dataset_artifact_manifest(tmp_path) -> None:
         outdir=tmp_path,
     )
 
-    published = (tmp_path / "artifacts" / "files" / "selected" / "manifest.json")
+    published = tmp_path / "artifacts" / "files" / "selected" / "manifest.json"
     assert published.exists()
     payload = json.loads(published.read_text(encoding="utf-8"))
     assert [item["partition"] for item in payload["datasets"]["data"]["files"]] == [

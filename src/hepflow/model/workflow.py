@@ -301,7 +301,9 @@ class SystematicVariation:
             object.__setattr__(
                 self,
                 "anchor",
-                _nonempty_str(self.anchor, f"systematics.variations[{self.name}].anchor"),
+                _nonempty_str(
+                    self.anchor, f"systematics.variations[{self.name}].anchor"
+                ),
             )
         if self.mode == "inline" and self.anchor is None:
             raise ValueError(

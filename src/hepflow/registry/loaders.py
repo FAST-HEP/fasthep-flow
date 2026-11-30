@@ -120,9 +120,7 @@ def runtime_registry_from_config(cfg: dict[str, Any] | None) -> RuntimeRegistry:
 _REQUIRED_DESCRIPTOR_FIELDS = ("version", "container", "payload_roles", "fidelity")
 
 
-def _persistence_capabilities(
-    kind: str, cfg: Any
-) -> dict[str, PersistenceCapability]:
+def _persistence_capabilities(kind: str, cfg: Any) -> dict[str, PersistenceCapability]:
     """Parse ``product_handlers.<kind>.persistence.formats`` into capabilities."""
     if cfg is None:
         return {}
@@ -130,7 +128,9 @@ def _persistence_capabilities(
         raise TypeError(f"Product handler '{kind}'.persistence must be a mapping")
     formats = cfg.get("formats") or {}
     if not isinstance(formats, dict):
-        raise TypeError(f"Product handler '{kind}'.persistence.formats must be a mapping")
+        raise TypeError(
+            f"Product handler '{kind}'.persistence.formats must be a mapping"
+        )
 
     capabilities: dict[str, PersistenceCapability] = {}
     for name, entry in formats.items():

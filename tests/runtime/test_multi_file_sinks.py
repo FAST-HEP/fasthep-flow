@@ -250,7 +250,9 @@ def test_merge_keeps_size_checksum_and_delivery_of_a_writer_file() -> None:
         size_bytes=2571,
         adler32="0a0b0c0d",
         delivery="ok",
-        metadata={"writer_manifest": {"kind": "root_tree", "partition": 0, "dataset": "ds"}},
+        metadata={
+            "writer_manifest": {"kind": "root_tree", "partition": 0, "dataset": "ds"}
+        },
     )
 
     merged = merge_artifact_products([reference], node=_node(), output_name="artifact")

@@ -26,9 +26,13 @@ def run_workflow_reports(
     for report in reports:
         report_id = str(report["id"])
         source_name = str(report["source"])
-        context = resolve_report_source(source_name, plan=plan, paths=paths, summary=summary)
+        context = resolve_report_source(
+            source_name, plan=plan, paths=paths, summary=summary
+        )
         outputs = _resolve_report_outputs(report, paths)
-        _spec, impl = load_runtime_spec_and_impl(plan.registry, "sinks", str(report["op"]))
+        _spec, impl = load_runtime_spec_and_impl(
+            plan.registry, "sinks", str(report["op"])
+        )
         rendered = impl(
             report_context=context,
             source=source_name,
@@ -69,7 +73,9 @@ def provenance_report_context(
     if not manifest_path.exists():
         raise FileNotFoundError(f"Provenance manifest not found: {manifest_path}")
     if not execution_path.exists():
-        raise FileNotFoundError(f"Provenance execution index not found: {execution_path}")
+        raise FileNotFoundError(
+            f"Provenance execution index not found: {execution_path}"
+        )
 
     manifest = _read_json(manifest_path)
     execution = _read_json(execution_path)

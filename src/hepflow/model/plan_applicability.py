@@ -168,7 +168,9 @@ def _bypass_inactive_node(
             "because its input is not an event_stream"
         )
     if upstream.id in seen:
-        raise ValueError(f"cycle detected while bypassing inactive node {upstream.id!r}")
+        raise ValueError(
+            f"cycle detected while bypassing inactive node {upstream.id!r}"
+        )
 
     if node_applies_to_plan_dataset(upstream, dataset=dataset):
         return PlanInputRef(

@@ -68,7 +68,11 @@ def partition_writer_roots(plan: ExecutionPlan) -> list[str]:
                 f"first path component {first!r} depends on the partition. Start "
                 "the path with a directory name or {dataset}."
             )
-        names = [first.replace("{dataset}", name) for name in datasets] if tokens else [first]
+        names = (
+            [first.replace("{dataset}", name) for name in datasets]
+            if tokens
+            else [first]
+        )
         roots.extend(name for name in names if name not in roots)
     return roots
 

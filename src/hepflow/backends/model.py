@@ -34,5 +34,4 @@ class Backend(Protocol):
         *,
         ctx: dict[str, Any] | None = None,
         progress: ProgressReporter | None = None,
-    ) -> BackendResult:
-        ...
+    ) -> BackendResult: ...

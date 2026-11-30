@@ -155,7 +155,7 @@ def with_hook_counts(
     entry = datasets.get(str(record["name"])) if isinstance(datasets, Mapping) else None
     hook_files = entry.get("files") if isinstance(entry, Mapping) else None
     from_hook: dict[str, int] = {}
-    for path, item in (hook_files.items() if isinstance(hook_files, Mapping) else []):
+    for path, item in hook_files.items() if isinstance(hook_files, Mapping) else []:
         entries = item.get("entries") if isinstance(item, Mapping) else None
         if isinstance(entries, int) and not isinstance(entries, bool) and entries >= 0:
             from_hook[str(path)] = entries
@@ -180,7 +180,10 @@ def with_hook_counts(
         else:
             counts.append(None)
             origin.append(None)
-    filled = {**record, "file_nevents": counts if any(c is not None for c in counts) else None}
+    filled = {
+        **record,
+        "file_nevents": counts if any(c is not None for c in counts) else None,
+    }
     return filled, origin
 
 
@@ -273,9 +276,7 @@ def workflow_content_hash(normalized: Mapping[str, Any]) -> str:
 def _without_location(provenance: Mapping[str, Any]) -> dict[str, Any]:
     """Provenance of a shared plan: layer names and kinds, no host paths or input files."""
     result = {
-        key: value
-        for key, value in provenance.items()
-        if key not in {"root", "inputs"}
+        key: value for key, value in provenance.items() if key not in {"root", "inputs"}
     }
     for key, value in list(result.items()):
         if key.endswith("_layers") and isinstance(value, list):
@@ -361,9 +362,7 @@ def apply_unit_manifests(
             "files": manifest["files"],
             "nevents": manifest["nevents"],
             "file_nevents": (
-                None
-                if not any(manifest["counted"])
-                else manifest["file_nevents"]
+                None if not any(manifest["counted"]) else manifest["file_nevents"]
             ),
         }
         datasets[name] = record
@@ -397,7 +396,9 @@ def assemble_unit_partitions(
     for name in [*names, *([dataset] if dataset is not None else [])]:
         unit_dir(plan_dir, name)  # a name that cannot be a unit directory is never read
     present = [
-        name for name in names if (Path(plan_dir) / template.format(dataset=name)).is_file()
+        name
+        for name in names
+        if (Path(plan_dir) / template.format(dataset=name)).is_file()
     ]
     if dataset is not None and dataset not in present:
         compiled = ", ".join(present) or "none"

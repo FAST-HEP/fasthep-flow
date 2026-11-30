@@ -9,13 +9,11 @@ from hepflow.progress.model import ProgressUpdate
 
 
 class ProgressSink(Protocol):
-    def handle(self, update: ProgressUpdate) -> None:
-        ...
+    def handle(self, update: ProgressUpdate) -> None: ...
 
 
 class CloseableProgressSink(ProgressSink, Protocol):
-    def close(self) -> None:
-        ...
+    def close(self) -> None: ...
 
 
 class NullProgressSink:

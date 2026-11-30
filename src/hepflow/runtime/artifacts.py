@@ -260,7 +260,7 @@ def merge_artifact_products(
     if not parts:
         return ArtifactManifest(
             product_kind="artifact",
-                producer_node=node.id,
+            producer_node=node.id,
             output_name=output_name,
             dataset_name=dataset_name,
             parts=(),
@@ -311,7 +311,9 @@ def _flatten_artifact_values(values: Iterable[Any]) -> list[ArtifactReference]:
         if isinstance(value, ArtifactReference):
             parts.append(_with_reference_defaults(value))
             continue
-        validate_artifact_reference_like(value, context="artifact merge")  # [] writes no file
+        validate_artifact_reference_like(
+            value, context="artifact merge"
+        )  # [] writes no file
     return parts
 
 

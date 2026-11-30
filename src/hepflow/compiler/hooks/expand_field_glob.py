@@ -14,7 +14,9 @@ def expand_field_glob(
 ) -> CompileHookResult:
     against = str(options.get("against") or "")
     if against != "input.stream":
-        raise ValueError("flow.expand_field_glob currently supports against='input.stream'")
+        raise ValueError(
+            "flow.expand_field_glob currently supports against='input.stream'"
+        )
     patterns = _string_list_param(
         value,
         param_name=str(options.get("_param_name") or "value"),
@@ -50,7 +52,9 @@ def _expand_field_glob_patterns(
                 expanded.append(pattern)
                 seen.add(pattern)
             continue
-        matches = [field for field in available_fields if fnmatch.fnmatchcase(field, pattern)]
+        matches = [
+            field for field in available_fields if fnmatch.fnmatchcase(field, pattern)
+        ]
         if not matches:
             unmatched.append(pattern)
             continue
@@ -72,7 +76,11 @@ def _string_list_param(value: Any, *, param_name: str, spec_name: str) -> list[s
     elif isinstance(value, list):
         values = value
     else:
-        raise TypeError(f"{spec_name} parameter {param_name!r} must be a list of strings")
+        raise TypeError(
+            f"{spec_name} parameter {param_name!r} must be a list of strings"
+        )
     if not all(isinstance(item, str) and item.strip() for item in values):
-        raise ValueError(f"{spec_name} parameter {param_name!r} contains an invalid field")
+        raise ValueError(
+            f"{spec_name} parameter {param_name!r} contains an invalid field"
+        )
     return [str(item).strip() for item in values]

@@ -26,7 +26,9 @@ class WorkflowConfig:
     """The three resolved sections with the provenance of their layers."""
 
     registry: RegistryMergeResult
-    execution: dict[str, Any]  # {"execution": ..., "provenance": {"execution_layers": ...}}
+    execution: dict[
+        str, Any
+    ]  # {"execution": ..., "provenance": {"execution_layers": ...}}
     execution_hooks: dict[str, Any]  # {"execution_hooks": ..., "provenance": {...}}
 
 
@@ -37,7 +39,9 @@ def resolve_workflow_config(
     use_block = workflow.get("use") or {}
     if not isinstance(use_block, dict):
         raise ValueError("use must be a mapping")
-    loader = ProfileLoader(project_root=context.project_root, entry_dir=context.entry_dir)
+    loader = ProfileLoader(
+        project_root=context.project_root, entry_dir=context.entry_dir
+    )
     expansion = loader.expand(normalize_profile_names(use_block.get("profiles")))
     return WorkflowConfig(
         registry=merge_workflow_registry(
