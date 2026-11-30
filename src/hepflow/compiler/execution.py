@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from hepflow.compiler._validate import list_of_strings, optional_string
 from hepflow.compiler.context import CompileContext
 from hepflow.compiler.file_access import normalize_file_access
 from hepflow.compiler.profiles import ProfileExpansion, ProfileLoader
@@ -33,7 +34,7 @@ def normalize_global_execution(raw: Any) -> dict[str, Any]:
     profiles_raw = raw.get("profiles", [])
     if not isinstance(profiles_raw, list):
         raise ValueError("execution.profiles must be a list of strings")
-    profiles = _list_of_strings(profiles_raw, "execution.profiles")
+    profiles = list_of_strings(profiles_raw, "execution.profiles")
 
     resources_raw = raw.get("resources", {})
     if not isinstance(resources_raw, dict):
@@ -101,11 +102,11 @@ def normalize_stage_execution(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         raise ValueError("stage execution must be a mapping")
 
-    require = _optional_string(raw.get("require"), "stage execution.require")
-    prefer = _optional_string(raw.get("prefer"), "stage execution.prefer")
+    require = optional_string(raw.get("require"), "stage execution.require")
+    prefer = optional_string(raw.get("prefer"), "stage execution.prefer")
     if require is not None and prefer is not None:
         raise ValueError("stage execution cannot define both require and prefer")
-    fallback = _optional_string(raw.get("fallback"), "stage execution.fallback")
+    fallback = optional_string(raw.get("fallback"), "stage execution.fallback")
 
     timeout = raw.get("timeout")
     if timeout is not None and not isinstance(timeout, str | int):
@@ -467,23 +468,6 @@ def _freeze_for_key(value: Any) -> Any:
     if isinstance(value, list):
         return tuple(_freeze_for_key(item) for item in value)
     return value
-
-
-def _list_of_strings(raw: list[Any], where: str) -> list[str]:
-    out: list[str] = []
-    for idx, item in enumerate(raw):
-        if not isinstance(item, str) or not item.strip():
-            raise ValueError(f"{where}[{idx}] must be a non-empty string")
-        out.append(item.strip())
-    return out
-
-
-def _optional_string(raw: Any, where: str) -> str | None:
-    if raw is None:
-        return None
-    if not isinstance(raw, str) or not raw.strip():
-        raise ValueError(f"{where} must be a non-empty string")
-    return raw.strip()
 
 
 def _is_resource_value(value: Any) -> bool:

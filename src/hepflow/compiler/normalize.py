@@ -7,6 +7,7 @@ from itertools import product
 from string import Formatter
 from typing import Any
 
+from hepflow.compiler._validate import ensure_mapping, list_of_strings, optional_string
 from hepflow.compiler.execution import (
     normalize_global_execution,
     normalize_stage_execution,
@@ -40,17 +41,17 @@ from hepflow.registry.refs import is_object_ref
 
 
 def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
-    doc = _ensure_mapping(doc, "document")
+    doc = ensure_mapping(doc, "document")
     if "sinks" in doc:
         raise ValueError(
             "Top-level 'sinks' is not supported. Attach a writer to an "
             "analysis stage with 'analysis.stages[].write' instead."
         )
     version = str(doc.get("version", "1.0"))
-    data = normalize_data(doc.get("data") or {}, doc.get("datasets"))
+    data = _normalize_data(doc.get("data") or {}, doc.get("datasets"))
 
     sources_raw = doc.get("sources")
-    sources = normalize_sources(sources_raw)
+    sources = _normalize_sources(sources_raw)
 
     if not sources and sources_raw is None:
         # Implicit: lowering drops it when no stage needs an event stream (source-less workflows).
@@ -59,20 +60,24 @@ def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
             "implicit": True,
         }
 
-    joins = normalize_joins(doc.get("joins"))
-    fields = normalize_fields(doc.get("fields"))
-    styles = normalize_styles(doc.get("styles"))
-    outputs = normalize_outputs(doc.get("outputs"))
-    observers = normalize_top_level_observers(doc.get("observers"))
-    reports = normalize_reports(doc.get("reports"))
+    joins = _normalize_joins(doc.get("joins"))
+    fields = _normalize_fields(doc.get("fields"))
+    styles = _normalize_styles(doc.get("styles"))
+    outputs = _normalize_outputs(doc.get("outputs"))
+    observers = _normalize_top_level_observers(doc.get("observers"))
+    reports = _normalize_reports(doc.get("reports"))
 
     analysis = doc.get("analysis") or {}
-    analysis = _ensure_mapping(analysis, "analysis")
+    analysis = ensure_mapping(analysis, "analysis")
 
     primary = doc.get("primary_stream")
     primary_stream = str(primary) if primary is not None else None
 
-    use = normalize_use(doc.get("use"))
+    use = {
+        "profiles": normalize_profile_names(
+            ensure_mapping(doc.get("use") or {}, "use").get("profiles")
+        )
+    }
     execution = normalize_global_execution(doc.get("execution"))
     analysis = _normalize_analysis_execution(analysis)
     validate_stage_execution_resource_references(
@@ -105,14 +110,7 @@ def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
     return norm.to_dict()
 
 
-def normalize_use(raw: Any) -> dict[str, Any]:
-    raw = _ensure_mapping(raw or {}, "use")
-    return {
-        "profiles": normalize_profile_names(raw.get("profiles")),
-    }
-
-
-def normalize_reports(raw: Any) -> list[dict[str, Any]]:
+def _normalize_reports(raw: Any) -> list[dict[str, Any]]:
     if raw is None:
         return []
     if not isinstance(raw, list):
@@ -120,7 +118,7 @@ def normalize_reports(raw: Any) -> list[dict[str, Any]]:
 
     reports: list[dict[str, Any]] = []
     for idx, item_raw in enumerate(raw):
-        item = _ensure_mapping(item_raw, f"reports[{idx}]")
+        item = ensure_mapping(item_raw, f"reports[{idx}]")
         report_id = _required_string(item.get("id"), f"reports[{idx}].id")
         op = _required_string(item.get("op"), f"reports[{idx}].op")
         source = _required_string(item.get("source"), f"reports[{idx}].source")
@@ -132,7 +130,7 @@ def normalize_reports(raw: Any) -> list[dict[str, Any]]:
             raise ValueError(f"reports[{idx}].outputs must be a non-empty list")
         outputs: list[dict[str, str]] = []
         for output_idx, output_raw in enumerate(outputs_raw):
-            output = _ensure_mapping(output_raw, f"reports[{idx}].outputs[{output_idx}]")
+            output = ensure_mapping(output_raw, f"reports[{idx}].outputs[{output_idx}]")
             outputs.append(
                 {
                     "path": _required_string(
@@ -160,7 +158,7 @@ def normalize_reports(raw: Any) -> list[dict[str, Any]]:
 def normalize_systematics(raw: Any) -> SystematicsConfig | None:
     if raw is None:
         return None
-    raw = _ensure_mapping(raw, "systematics")
+    raw = ensure_mapping(raw, "systematics")
 
     variations_raw = raw.get("variations", [])
     if not isinstance(variations_raw, list):
@@ -169,12 +167,12 @@ def normalize_systematics(raw: Any) -> SystematicsConfig | None:
     profiles_raw = raw.get("profiles", [])
     if not isinstance(profiles_raw, list):
         raise ValueError("systematics.profiles must be a list")
-    profiles = _list_of_strings(profiles_raw, "systematics.profiles")
+    profiles = list_of_strings(profiles_raw, "systematics.profiles")
 
     variations: list[SystematicVariation] = []
     seen: set[str] = set()
     for idx, variation_raw in enumerate(variations_raw):
-        variation_template = _ensure_mapping(
+        variation_template = ensure_mapping(
             variation_raw, f"systematics.variations[{idx}]"
         )
         concrete_variations = _expand_variation_matrix(
@@ -200,10 +198,10 @@ def normalize_systematics(raw: Any) -> SystematicsConfig | None:
                         variation.get("mode"),
                         f"{where}.mode",
                     ),
-                    group=_optional_string(
+                    group=optional_string(
                         variation.get("group"), f"{where}.group"
                     ),
-                    direction=_optional_string(
+                    direction=optional_string(
                         variation.get("direction"),
                         f"{where}.direction",
                     ),
@@ -231,7 +229,7 @@ def normalize_systematics(raw: Any) -> SystematicsConfig | None:
                         variation.get("datasets"),
                         f"{where}.datasets",
                     ),
-                    anchor=_optional_string(
+                    anchor=optional_string(
                         variation.get("anchor", variation.get("stage")),
                         f"{where}.anchor",
                     ),
@@ -307,7 +305,7 @@ def _expand_variation_matrix(
         concrete = dict(variation)
         concrete.pop("matrix", None)
         return [concrete]
-    matrix = _ensure_mapping(matrix_raw, f"{where}.matrix")
+    matrix = ensure_mapping(matrix_raw, f"{where}.matrix")
     if not matrix:
         raise ValueError(f"{where}.matrix must define at least one axis")
 
@@ -410,13 +408,13 @@ def _substitute_matrix_string(
 
 def _normalize_inline_patch(variation: dict[str, Any], where: str) -> dict[str, Any]:
     if "patch" in variation:
-        patch = _ensure_mapping(variation.get("patch"), f"{where}.patch")
+        patch = ensure_mapping(variation.get("patch"), f"{where}.patch")
         params = patch.get("params")
         if isinstance(params, dict) and set(patch) == {"params"}:
             return dict(params)
         return dict(patch)
     if "params" in variation:
-        return _ensure_mapping(variation.get("params"), f"{where}.params")
+        return ensure_mapping(variation.get("params"), f"{where}.params")
     return {}
 
 
@@ -426,18 +424,14 @@ def _export_fields(raw: Any) -> Any:
     return raw
 
 
-def normalize_data(data: dict[str, Any], datasets_include: Any = None) -> DataBlock:
-    data = _ensure_mapping(data, "data")
-    defaults = _ensure_mapping(data.get("defaults") or {}, "data.defaults")
-    datasets_raw = _merge_included_datasets(data.get("datasets"), datasets_include)
-    datasets = normalize_datasets(datasets_raw, data_defaults=defaults)
+def _normalize_data(data: dict[str, Any], datasets_include: Any = None) -> DataBlock:
+    data = ensure_mapping(data, "data")
+    defaults = ensure_mapping(data.get("defaults") or {}, "data.defaults")
+    datasets_raw = _normalize_dataset_collection(
+        datasets_include, "datasets"
+    ) + _normalize_dataset_collection(data.get("datasets"), "data.datasets")
+    datasets = _normalize_datasets(datasets_raw, data_defaults=defaults)
     return DataBlock(defaults=defaults, datasets=datasets)
-
-
-def _merge_included_datasets(data_datasets: Any, included: Any) -> Any:
-    included_list = _normalize_dataset_collection(included, "datasets")
-    data_list = _normalize_dataset_collection(data_datasets, "data.datasets")
-    return included_list + data_list
 
 
 def _normalize_dataset_collection(raw: Any, where: str) -> list[dict[str, Any]]:
@@ -448,7 +442,7 @@ def _normalize_dataset_collection(raw: Any, where: str) -> list[dict[str, Any]]:
     if isinstance(raw, dict):
         out: list[dict[str, Any]] = []
         for name, spec_raw in raw.items():
-            spec = _ensure_mapping(spec_raw, f"{where}.{name}")
+            spec = ensure_mapping(spec_raw, f"{where}.{name}")
             item = dict(spec)
             item.setdefault("name", str(name))
             out.append(item)
@@ -456,18 +450,15 @@ def _normalize_dataset_collection(raw: Any, where: str) -> list[dict[str, Any]]:
     raise ValueError(f"{where} must be a list or mapping")
 
 
-def normalize_datasets(
+def _normalize_datasets(
     datasets: Any, data_defaults: dict[str, Any]
 ) -> list[DatasetSpec]:
     if not isinstance(datasets, list):
         raise ValueError("data.datasets must be a list")
     norm_datasets: list[DatasetSpec] = []
     known = {f.name for f in fields(DatasetSpec)} - {"meta"}
-
-    if not isinstance(datasets, list):
-        raise ValueError("data.datasets must be a list")
     for i, ds_raw in enumerate(datasets):
-        ds = _ensure_mapping(ds_raw, f"data.datasets[{i}]")
+        ds = ensure_mapping(ds_raw, f"data.datasets[{i}]")
         name = ds.get("name")
         files = ds.get("files")
         if not isinstance(files, list):
@@ -493,15 +484,15 @@ def normalize_datasets(
     return norm_datasets
 
 
-def normalize_sources(sources: Any) -> dict[str, dict[str, Any]]:
+def _normalize_sources(sources: Any) -> dict[str, dict[str, Any]]:
     # If sources are provided explicitly, preserve them.
     if sources is None:
         sources = {}
-    sources = _ensure_mapping(sources, "sources")
+    sources = ensure_mapping(sources, "sources")
 
     out: dict[str, dict[str, Any]] = {}
     for sid, spec_raw in sources.items():
-        spec = _ensure_mapping(spec_raw, f"sources.{sid}")
+        spec = ensure_mapping(spec_raw, f"sources.{sid}")
         kind = str(spec.get("kind", "root_tree")).strip()
         if not kind:
             raise ValueError(f"sources.{sid}.kind must be a non-empty string")
@@ -529,13 +520,13 @@ def normalize_sources(sources: Any) -> dict[str, dict[str, Any]]:
     return out
 
 
-def normalize_joins(joins_raw: Any) -> dict[str, ZipJoinSpec]:
+def _normalize_joins(joins_raw: Any) -> dict[str, ZipJoinSpec]:
     if joins_raw is None:
         return {}
-    joins_raw = _ensure_mapping(joins_raw, "joins")
+    joins_raw = ensure_mapping(joins_raw, "joins")
     joins: dict[str, ZipJoinSpec] = {}
     for jid, join_raw in joins_raw.items():
-        join = _ensure_mapping(join_raw, f"joins.{jid}")
+        join = ensure_mapping(join_raw, f"joins.{jid}")
         kind = join.get("kind", "zip")
         if kind != "zip":
             raise ValueError(f"joins.{jid}.kind must be zip (v2.1)")
@@ -547,7 +538,7 @@ def normalize_joins(joins_raw: Any) -> dict[str, ZipJoinSpec]:
             if isinstance(item_raw, str):
                 inputs.append(JoinInputSpec(source=item_raw, prefix=item_raw))
             else:
-                item = _ensure_mapping(item_raw, f"joins.{jid}.inputs[]")
+                item = ensure_mapping(item_raw, f"joins.{jid}.inputs[]")
                 src = item.get("source")
                 if not src:
                     raise ValueError(f"joins.{jid}.inputs[] missing source")
@@ -560,48 +551,48 @@ def normalize_joins(joins_raw: Any) -> dict[str, ZipJoinSpec]:
     return joins
 
 
-def normalize_fields(fields_raw: Any) -> dict[str, FieldSpec]:
+def _normalize_fields(fields_raw: Any) -> dict[str, FieldSpec]:
     if fields_raw is None:
         return {}
-    fields_raw = _ensure_mapping(fields_raw, "fields")
+    fields_raw = ensure_mapping(fields_raw, "fields")
     fields: dict[str, FieldSpec] = {}
     for alias, field_raw in fields_raw.items():
-        field = _ensure_mapping(field_raw, f"fields.{alias}")
+        field = ensure_mapping(field_raw, f"fields.{alias}")
         fields[str(alias)] = FieldSpec(
             stream=field.get("stream", ""), branch=field.get("branch", "")
         )
     return fields
 
 
-def normalize_styles(styles: Any) -> dict[str, dict[str, Any]]:
+def _normalize_styles(styles: Any) -> dict[str, dict[str, Any]]:
     if styles is None:
         return {}
-    styles = _ensure_mapping(styles, "styles")
+    styles = ensure_mapping(styles, "styles")
     out: dict[str, dict[str, Any]] = {}
     for name, spec_raw in styles.items():
         if not isinstance(name, str) or not name:
             raise ValueError("styles keys must be non-empty strings")
-        spec = _ensure_mapping(spec_raw, f"styles.{name}")
+        spec = ensure_mapping(spec_raw, f"styles.{name}")
         out[name] = dict(spec)
     return out
 
 
-def normalize_outputs(outputs: Any) -> dict[str, dict[str, Any]]:
+def _normalize_outputs(outputs: Any) -> dict[str, dict[str, Any]]:
     if outputs is None:
         return {}
-    outputs = _ensure_mapping(outputs, "outputs")
+    outputs = ensure_mapping(outputs, "outputs")
     normalized: dict[str, dict[str, Any]] = {}
     for name, spec_raw in outputs.items():
         if not isinstance(name, str) or not name.strip():
             raise ValueError("outputs keys must be non-empty strings")
-        spec = _ensure_mapping(spec_raw, f"outputs.{name}")
+        spec = ensure_mapping(spec_raw, f"outputs.{name}")
         tree = spec.get("tree")
         if not isinstance(tree, str) or not tree.strip():
             raise ValueError(f"outputs.{name}.tree must be a non-empty string")
         keep = spec.get("keep")
         if not isinstance(keep, list) or not keep:
             raise ValueError(f"outputs.{name}.keep must be a non-empty list")
-        normalized_keep = _list_of_strings(
+        normalized_keep = list_of_strings(
             keep,
             f"outputs.{name}.keep",
         )
@@ -612,7 +603,7 @@ def normalize_outputs(outputs: Any) -> dict[str, dict[str, Any]]:
     return normalized
 
 
-def normalize_top_level_observers(observers_raw: Any) -> list[dict[str, Any]]:
+def _normalize_top_level_observers(observers_raw: Any) -> list[dict[str, Any]]:
     if observers_raw is None:
         return []
     if not isinstance(observers_raw, list):
@@ -620,7 +611,7 @@ def normalize_top_level_observers(observers_raw: Any) -> list[dict[str, Any]]:
 
     out: list[dict[str, Any]] = []
     for idx, observer_raw in enumerate(observers_raw):
-        observer = _ensure_mapping(observer_raw, f"observers[{idx}]")
+        observer = ensure_mapping(observer_raw, f"observers[{idx}]")
         kind = observer.get("kind")
         if not isinstance(kind, str) or not kind.strip():
             raise ValueError(f"observers[{idx}].kind must be a non-empty string")
@@ -744,12 +735,6 @@ def _validate_stage_needs(stages: list[Any]) -> None:
                 )
 
 
-def _ensure_mapping(x: Any, where: str) -> dict[str, Any]:
-    if not isinstance(x, dict):
-        raise ValueError(f"{where} must be a mapping")
-    return x
-
-
 def _required_string(x: Any, where: str) -> str:
     if not isinstance(x, str) or not x.strip():
         raise ValueError(f"{where} must be a non-empty string")
@@ -780,7 +765,7 @@ def _normalize_systematic_applicability(
 def _normalize_systematic_weight(raw: Any, where: str) -> SystematicWeightRule:
     if raw is None:
         return SystematicWeightRule()
-    raw = _ensure_mapping(raw, where)
+    raw = ensure_mapping(raw, where)
     multiply = _normalize_optional_string_or_list(
         raw.get("multiply"), f"{where}.multiply"
     )
@@ -790,14 +775,14 @@ def _normalize_systematic_weight(raw: Any, where: str) -> SystematicWeightRule:
 def _normalize_mapping_or_empty(raw: Any, where: str) -> dict[str, Any]:
     if raw is None:
         return {}
-    raw = _ensure_mapping(raw, where)
+    raw = ensure_mapping(raw, where)
     return dict(raw)
 
 
 def _normalize_string_mapping(raw: Any, where: str) -> dict[str, str]:
     if raw is None:
         return {}
-    raw = _ensure_mapping(raw, where)
+    raw = ensure_mapping(raw, where)
     out: dict[str, str] = {}
     for key, value in raw.items():
         if not isinstance(key, str) or not key.strip():
@@ -813,7 +798,7 @@ def _normalize_optional_string_list(raw: Any, where: str) -> list[str]:
         return []
     if not isinstance(raw, list):
         raise ValueError(f"{where} must be a list")
-    return _list_of_strings(raw, where)
+    return list_of_strings(raw, where)
 
 
 def _normalize_optional_string_or_list(raw: Any, where: str) -> list[str]:
@@ -825,24 +810,7 @@ def _normalize_optional_string_or_list(raw: Any, where: str) -> list[str]:
         return [raw.strip()]
     if not isinstance(raw, list):
         raise ValueError(f"{where} must be a string or list")
-    return _list_of_strings(raw, where)
-
-
-def _list_of_strings(raw: list[Any], where: str) -> list[str]:
-    out: list[str] = []
-    for idx, item in enumerate(raw):
-        if not isinstance(item, str) or not item.strip():
-            raise ValueError(f"{where}[{idx}] must be a non-empty string")
-        out.append(item.strip())
-    return out
-
-
-def _optional_string(raw: Any, where: str) -> str | None:
-    if raw is None:
-        return None
-    if not isinstance(raw, str) or not raw.strip():
-        raise ValueError(f"{where} must be a non-empty string")
-    return raw.strip()
+    return list_of_strings(raw, where)
 
 
 # Registry sections whose entries are mappings of `module:object` references:
@@ -892,9 +860,9 @@ _REGISTRY_SECTIONS = (
 
 
 def normalize_registry(raw: dict[str, Any] | None) -> dict[str, Any]:
-    raw = _ensure_mapping(raw or {}, "registry")
+    raw = ensure_mapping(raw or {}, "registry")
     sections = {
-        name: _ensure_mapping(raw.get(name) or {}, f"registry.{name}")
+        name: ensure_mapping(raw.get(name) or {}, f"registry.{name}")
         for name in _REGISTRY_SECTIONS
     }
 
