@@ -70,9 +70,9 @@ def expand_systematics(normalized: dict[str, Any]) -> list[ExpandedWorkflow]:
         variation = _variation_context(raw_variation)
         workflow = deepcopy(normalized)
         workflow["variation"] = variation.to_dict()
-        apply_dataset_replacements(workflow, variation)
-        apply_field_replacements(workflow, variation)
-        apply_weight_variation(workflow, variation)
+        _apply_dataset_replacements(workflow, variation)
+        _apply_field_replacements(workflow, variation)
+        _apply_weight_variation(workflow, variation)
         expanded.append(ExpandedWorkflow(variation=variation, workflow=workflow))
 
     return expanded
@@ -89,36 +89,44 @@ def has_separate_plan_systematics(normalized: dict[str, Any]) -> bool:
     )
 
 
-def apply_weight_variation(
-    workflow: dict[str, Any], variation: VariationContext
-) -> dict[str, Any]:
-    if variation.is_nominal:
-        return workflow
-
-    multipliers = _weight_multipliers(variation)
-    if not multipliers:
-        return workflow
-
-    rewrites: list[dict[str, Any]] = []
+def _stages(workflow: dict[str, Any]) -> list[dict[str, Any]]:
+    """The mapping entries of ``analysis.stages``; empty when the block is absent or malformed."""
     analysis = workflow.get("analysis") or {}
     if not isinstance(analysis, dict):
-        return workflow
-
+        return []
     stages = analysis.get("stages") or []
     if not isinstance(stages, list):
-        return workflow
+        return []
+    return [stage for stage in stages if isinstance(stage, dict)]
 
-    for stage in stages:
-        if not isinstance(stage, dict):
-            continue
+
+def _record_rewrites(
+    workflow: dict[str, Any],
+    variation: VariationContext,
+    kind: str,
+    rewrites: list[dict[str, Any]],
+) -> None:
+    """Add ``rewrites`` to ``variation.rewrites[kind]`` of the workflow; nothing when empty."""
+    if not rewrites:
+        return
+    variation_block = workflow.setdefault("variation", variation.to_dict())
+    if isinstance(variation_block, dict):
+        variation_block.setdefault("rewrites", {})[kind] = rewrites
+
+
+def _apply_weight_variation(
+    workflow: dict[str, Any], variation: VariationContext
+) -> None:
+    multipliers = _weight_multipliers(variation)
+    if not multipliers:
+        return
+
+    rewrites: list[dict[str, Any]] = []
+    for stage in _stages(workflow):
         params = stage.get("params")
-        if not isinstance(params, dict) or "weight_expr" not in params:
+        if not isinstance(params, dict) or params.get("weight_expr") is None:
             continue
-
-        original = params.get("weight_expr")
-        if original is None:
-            continue
-
+        original = params["weight_expr"]
         rewritten = _multiply_weight_expr(str(original), multipliers)
         params["weight_expr"] = rewritten
         rewrites.append(
@@ -129,31 +137,22 @@ def apply_weight_variation(
                 "multipliers": list(multipliers),
             }
         )
-
-    if rewrites:
-        variation_block = workflow.setdefault("variation", variation.to_dict())
-        if isinstance(variation_block, dict):
-            variation_block.setdefault("rewrites", {})["weight_expr"] = rewrites
-
-    return workflow
+    _record_rewrites(workflow, variation, "weight_expr", rewrites)
 
 
-def apply_dataset_replacements(
+def _apply_dataset_replacements(
     workflow: dict[str, Any], variation: VariationContext
-) -> dict[str, Any]:
-    if variation.is_nominal:
-        return workflow
-
+) -> None:
     replacements = _dataset_replacements(variation)
     if not replacements:
-        return workflow
+        return
 
     data = workflow.get("data") or {}
     if not isinstance(data, dict):
-        return workflow
+        return
     datasets = data.get("datasets") or []
     if not isinstance(datasets, list):
-        return workflow
+        return
 
     datasets_by_name = {
         dataset.get("name"): dataset
@@ -165,11 +164,7 @@ def apply_dataset_replacements(
     rewritten_datasets: list[dict[str, Any]] = []
 
     for dataset in datasets:
-        if not isinstance(dataset, dict):
-            rewritten_datasets.append(dataset)
-            continue
-
-        name = dataset.get("name")
+        name = dataset.get("name") if isinstance(dataset, dict) else None
         if not isinstance(name, str):
             rewritten_datasets.append(dataset)
             continue
@@ -202,80 +197,28 @@ def apply_dataset_replacements(
         rewrites.append({"dataset": name, "replacement": replacement_name})
 
     data["datasets"] = rewritten_datasets
-    if rewrites:
-        variation_block = workflow.setdefault("variation", variation.to_dict())
-        if isinstance(variation_block, dict):
-            variation_block.setdefault("rewrites", {})["datasets"] = rewrites
-
-    return workflow
+    _record_rewrites(workflow, variation, "datasets", rewrites)
 
 
-def apply_field_replacements(
+def _apply_field_replacements(
     workflow: dict[str, Any], variation: VariationContext
-) -> dict[str, Any]:
-    if variation.is_nominal:
-        return workflow
-
-    replacements = _field_replacements(variation)
+) -> None:
+    replacements = _str_map(variation.metadata.get("replace"))
     if not replacements:
-        return workflow
+        return
 
-    rewrites: list[dict[str, Any]] = []
-    analysis = workflow.get("analysis") or {}
-    if not isinstance(analysis, dict):
-        return workflow
-
-    stages = analysis.get("stages") or []
-    if not isinstance(stages, list):
-        return workflow
-
-    for stage in stages:
-        if not isinstance(stage, dict):
-            continue
+    rewriter = _FieldRewriter(replacements)
+    for stage in _stages(workflow):
         params = stage.get("params")
         if not isinstance(params, dict):
             continue
-
-        stage_id = str(stage.get("id") or "")
-        _rewrite_expression_param(
-            params,
-            "weight_expr",
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
-        )
-        _rewrite_selection_param(
-            params,
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
-        )
-        _rewrite_variables_param(
-            params,
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
-        )
-        _rewrite_axes_param(
-            params,
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
-        )
-        _rewrite_exact_param(
-            params,
-            "source",
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
-        )
-
-    if rewrites:
-        variation_block = workflow.setdefault("variation", variation.to_dict())
-        if isinstance(variation_block, dict):
-            variation_block.setdefault("rewrites", {})["fields"] = rewrites
-
-    return workflow
+        rewriter.stage_id = str(stage.get("id") or "")
+        rewriter.expression(params, "weight_expr")
+        rewriter.selection(params)
+        rewriter.variables(params)
+        rewriter.axes(params)
+        rewriter.exact(params, "source")
+    _record_rewrites(workflow, variation, "fields", rewriter.rewrites)
 
 
 def make_systematic_plan_files(
@@ -394,13 +337,13 @@ def _multiply_weight_expr(weight_expr: str, multipliers: list[str]) -> str:
     return " * ".join(pieces)
 
 
-def _field_replacements(variation: VariationContext) -> dict[str, str]:
-    replace = variation.metadata.get("replace")
-    if not isinstance(replace, dict):
+def _str_map(raw: Any) -> dict[str, str]:
+    """The entries of ``raw`` that map a non-empty string to a non-empty string."""
+    if not isinstance(raw, dict):
         return {}
     return {
         key: value
-        for key, value in replace.items()
+        for key, value in raw.items()
         if isinstance(key, str)
         and key.strip()
         and isinstance(value, str)
@@ -410,152 +353,69 @@ def _field_replacements(variation: VariationContext) -> dict[str, str]:
 
 def _dataset_replacements(variation: VariationContext) -> dict[str, str]:
     datasets = variation.metadata.get("datasets")
-    if not isinstance(datasets, dict):
-        return {}
-    replace = datasets.get("replace")
-    if not isinstance(replace, dict):
-        return {}
-    return {
-        key: value
-        for key, value in replace.items()
-        if isinstance(key, str)
-        and key.strip()
-        and isinstance(value, str)
-        and value.strip()
-    }
+    return _str_map(datasets.get("replace")) if isinstance(datasets, dict) else {}
 
 
-def _rewrite_expression_param(
-    params: dict[str, Any],
-    key: str,
-    replacements: dict[str, str],
-    *,
-    rewrites: list[dict[str, Any]],
-    stage_id: str,
-) -> None:
-    original = params.get(key)
-    if not isinstance(original, str):
-        return
-    rewritten, used = _replace_expression_tokens(original, replacements)
-    if rewritten == original:
-        return
-    params[key] = rewritten
-    _append_field_rewrite(
-        rewrites,
-        stage_id=stage_id,
-        original=original,
-        rewritten=rewritten,
-        replacements=used,
-    )
+@dataclass(slots=True)
+class _FieldRewriter:
+    """Rewrites field names in the params of one stage at a time and records each change."""
 
+    replacements: dict[str, str]
+    rewrites: list[dict[str, Any]] = field(default_factory=list)
+    stage_id: str = ""
 
-def _rewrite_selection_param(
-    params: dict[str, Any],
-    replacements: dict[str, str],
-    *,
-    rewrites: list[dict[str, Any]],
-    stage_id: str,
-) -> None:
-    selection = params.get("selection")
-    if isinstance(selection, str):
-        _rewrite_expression_param(
-            params,
-            "selection",
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
+    def expression(self, params: dict[str, Any], key: str) -> None:
+        original = params.get(key)
+        if isinstance(original, str):
+            params[key] = self._text(original)
+
+    def selection(self, params: dict[str, Any]) -> None:
+        selection = params.get("selection")
+        if isinstance(selection, str):
+            self.expression(params, "selection")
+        elif isinstance(selection, list):
+            params["selection"] = [
+                self._text(item) if isinstance(item, str) else item
+                for item in selection
+            ]
+
+    def variables(self, params: dict[str, Any]) -> None:
+        variables = params.get("variables")
+        for variable in variables if isinstance(variables, list) else []:
+            if isinstance(variable, dict):
+                self.expression(variable, "expr")
+
+    def axes(self, params: dict[str, Any]) -> None:
+        axes = params.get("axes")
+        for axis in axes if isinstance(axes, list) else []:
+            if isinstance(axis, dict):
+                self.exact(axis, "source")
+
+    def exact(self, params: dict[str, Any], key: str) -> None:
+        original = params.get(key)
+        if not isinstance(original, str):
+            return
+        rewritten = self.replacements.get(original)
+        if rewritten is None:
+            return
+        params[key] = rewritten
+        self._append(original, rewritten, {original: rewritten})
+
+    def _text(self, original: str) -> str:
+        rewritten, used = _replace_expression_tokens(original, self.replacements)
+        if rewritten != original:
+            self._append(original, rewritten, used)
+        return rewritten
+
+    def _append(self, original: str, rewritten: str, used: dict[str, str]) -> None:
+        self.rewrites.append(
+            {
+                "stage": self.stage_id,
+                "original": original,
+                "rewritten": rewritten,
+                "replacements": dict(used),
+            }
         )
-        return
-    if not isinstance(selection, list):
-        return
-
-    updated: list[Any] = []
-    changed = False
-    for item in selection:
-        if not isinstance(item, str):
-            updated.append(item)
-            continue
-        rewritten, used = _replace_expression_tokens(item, replacements)
-        updated.append(rewritten)
-        if rewritten != item:
-            changed = True
-            _append_field_rewrite(
-                rewrites,
-                stage_id=stage_id,
-                original=item,
-                rewritten=rewritten,
-                replacements=used,
-            )
-    if changed:
-        params["selection"] = updated
-
-
-def _rewrite_variables_param(
-    params: dict[str, Any],
-    replacements: dict[str, str],
-    *,
-    rewrites: list[dict[str, Any]],
-    stage_id: str,
-) -> None:
-    variables = params.get("variables")
-    if not isinstance(variables, list):
-        return
-    for variable in variables:
-        if not isinstance(variable, dict):
-            continue
-        _rewrite_expression_param(
-            variable,
-            "expr",
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
-        )
-
-
-def _rewrite_axes_param(
-    params: dict[str, Any],
-    replacements: dict[str, str],
-    *,
-    rewrites: list[dict[str, Any]],
-    stage_id: str,
-) -> None:
-    axes = params.get("axes")
-    if not isinstance(axes, list):
-        return
-    for axis in axes:
-        if not isinstance(axis, dict):
-            continue
-        _rewrite_exact_param(
-            axis,
-            "source",
-            replacements,
-            rewrites=rewrites,
-            stage_id=stage_id,
-        )
-
-
-def _rewrite_exact_param(
-    params: dict[str, Any],
-    key: str,
-    replacements: dict[str, str],
-    *,
-    rewrites: list[dict[str, Any]],
-    stage_id: str,
-) -> None:
-    original = params.get(key)
-    if not isinstance(original, str):
-        return
-    rewritten = replacements.get(original)
-    if rewritten is None:
-        return
-    params[key] = rewritten
-    _append_field_rewrite(
-        rewrites,
-        stage_id=stage_id,
-        original=original,
-        rewritten=rewritten,
-        replacements={original: rewritten},
-    )
 
 
 def _replace_expression_tokens(
@@ -569,21 +429,3 @@ def _replace_expression_tokens(
         if count:
             used[source] = target
     return rewritten, used
-
-
-def _append_field_rewrite(
-    rewrites: list[dict[str, Any]],
-    *,
-    stage_id: str,
-    original: str,
-    rewritten: str,
-    replacements: dict[str, str],
-) -> None:
-    rewrites.append(
-        {
-            "stage": stage_id,
-            "original": original,
-            "rewritten": rewritten,
-            "replacements": dict(replacements),
-        }
-    )
