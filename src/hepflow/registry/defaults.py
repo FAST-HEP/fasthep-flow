@@ -120,3 +120,13 @@ def default_runtime_registry_config() -> dict[str, Any]:
             },
         },
     }
+
+
+def builtin_registry_config() -> dict[str, Any]:
+    """The expression and runtime built-ins as one registry config (the base layer)."""
+    return {**default_expr_registry_config(), **default_runtime_registry_config()}
+
+
+def builtin_registry(override: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The built-in registry with `override` merged on top."""
+    return merge_registry_config(builtin_registry_config(), override or {})

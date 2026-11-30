@@ -21,9 +21,7 @@ from hepflow.compiler.hooks.runner import (
 from hepflow.model.plan import ExecutionPlan
 from hepflow.model.plan_applicability import active_plan_nodes_for_dataset
 from hepflow.registry.defaults import (
-    default_expr_registry_config,
-    default_runtime_registry_config,
-    merge_registry_config,
+    builtin_registry,
 )
 
 
@@ -79,13 +77,7 @@ def run_param_compile_hooks(
     registry_cfg: dict[str, Any] | None = None,
     warn: bool = True,
 ) -> None:
-    registry = merge_registry_config(
-        {
-            **default_expr_registry_config(),
-            **default_runtime_registry_config(),
-        },
-        registry_cfg or plan.registry or {},
-    )
+    registry = builtin_registry(registry_cfg or plan.registry or {})
     known_functions, known_constants = expression_registry_symbol_names(registry)
     context_symbols = context_symbols_from_plan(plan, registry)
     dep_ctx = DependencyContext(

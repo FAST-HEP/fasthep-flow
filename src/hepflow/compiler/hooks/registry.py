@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from hepflow.model.component_spec import RuntimeComponentSpec
 from hepflow.registry.loaders import load_object
+from hepflow.registry.refs import is_object_ref
 
 HookScope = Literal["plan", "dataset"]
 
@@ -76,7 +77,7 @@ def phase_compile_hook_entries(
             continue
         resolved = resolve_compile_hook(registry, str(name), kind="phase")
         spec_ref = entry.get("spec")
-        if not isinstance(spec_ref, str) or ":" not in spec_ref:
+        if not is_object_ref(spec_ref):
             raise TypeError(
                 f"Compile hook registry entry {name!r} must define string 'spec' "
                 "as 'module:object'"

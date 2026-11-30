@@ -5,8 +5,7 @@ from typing import Any
 from hepflow.compiler.context import CompileContext
 from hepflow.compiler.profiles import ProfileExpansion, ProfileLoader
 from hepflow.registry.defaults import (
-    default_expr_registry_config,
-    default_runtime_registry_config,
+    builtin_registry_config,
 )
 from hepflow.registry.merge import (
     RegistryLayer,
@@ -23,10 +22,7 @@ def merge_workflow_registry(
     expansion: ProfileExpansion,
 ) -> RegistryMergeResult:
     """Merge builtin, profile and workflow registries (the profiles are already expanded)."""
-    builtin_registry = {
-        **default_expr_registry_config(),
-        **default_runtime_registry_config(),
-    }
+    base_registry = builtin_registry_config()
     profile_layers = []
     for name in expansion.names:
         config, provenance = loader.load(name)
@@ -39,7 +35,7 @@ def merge_workflow_registry(
             )
         )
     layers = [
-        RegistryLayer(name="builtin", kind="builtin", registry=builtin_registry),
+        RegistryLayer(name="builtin", kind="builtin", registry=base_registry),
         *profile_layers,
         RegistryLayer(
             name="workflow",

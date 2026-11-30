@@ -15,9 +15,7 @@ from hepflow.model.plan_applicability import (
     resolve_active_input_ref,
 )
 from hepflow.registry.defaults import (
-    default_expr_registry_config,
-    default_runtime_registry_config,
-    merge_registry_config,
+    builtin_registry,
 )
 from hepflow.registry.loaders import load_object
 from hepflow.runtime.hooks.loaders import hook_spec_context_symbols, load_hook_spec
@@ -38,13 +36,7 @@ def context_symbols_from_plan(
     registry_cfg: dict[str, Any] | None = None,
 ) -> set[str]:
     if registry_cfg is None:
-        registry = merge_registry_config(
-            {
-                **default_expr_registry_config(),
-                **default_runtime_registry_config(),
-            },
-            plan.registry or {},
-        )
+        registry = builtin_registry(plan.registry or {})
     else:
         registry = registry_cfg
     symbols = {str(name) for name in (plan.context.get("globals") or {})}
@@ -67,13 +59,7 @@ def infer_data_flow(
     registry_cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     # TODO: rename this module once the public data-flow model stabilizes.
-    registry = merge_registry_config(
-        {
-            **default_expr_registry_config(),
-            **default_runtime_registry_config(),
-        },
-        registry_cfg or plan.registry or {},
-    )
+    registry = builtin_registry(registry_cfg or plan.registry or {})
 
     known_functions, known_constants = expression_registry_symbol_names(registry)
     context_symbols = context_symbols_from_plan(plan, registry)
