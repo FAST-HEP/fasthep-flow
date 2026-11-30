@@ -221,7 +221,7 @@ def test_lowered_graph_projects_fields_and_attaches_a_render_to_a_histogram(
     assert nodes["render.H.0"]["outputs"] == _ARTIFACT
 
 
-def _node(
+def _stream_node(
     node_id: str,
     *inputs: tuple[str, str],
     role: str = "transform",
@@ -238,7 +238,7 @@ def _node(
     )
 
 
-def _plan(*nodes: ExecutionNode) -> ExecutionPlan:
+def _stream_plan(*nodes: ExecutionNode) -> ExecutionPlan:
     plan = ExecutionPlan()
     for node in nodes:
         plan.add_node(node)
@@ -266,10 +266,10 @@ def _kwargs(
 
 
 def test_primary_state_is_the_first_stream_input_even_when_it_has_no_state() -> None:
-    plan = _plan(
-        _node("a", role="source"),
-        _node("b", role="source"),
-        _node("c", ("a", "stream"), ("b", "other")),
+    plan = _stream_plan(
+        _stream_node("a", role="source"),
+        _stream_node("b", role="source"),
+        _stream_node("c", ("a", "stream"), ("b", "other")),
     )
     kwargs = _kwargs(plan, "c", {"a", "b", "c"}, _states("b"))
 
@@ -278,10 +278,10 @@ def test_primary_state_is_the_first_stream_input_even_when_it_has_no_state() -> 
 
 
 def test_input_states_keep_order_and_drop_repeated_streams() -> None:
-    plan = _plan(
-        _node("a", role="source"),
-        _node("b", role="source"),
-        _node("c", ("b", "x"), ("a", "y"), ("b", "z")),
+    plan = _stream_plan(
+        _stream_node("a", role="source"),
+        _stream_node("b", role="source"),
+        _stream_node("c", ("b", "x"), ("a", "y"), ("b", "z")),
     )
     kwargs = _kwargs(plan, "c", {"a", "b", "c"}, _states("a", "b"))
 
@@ -296,10 +296,10 @@ def test_input_states_keep_order_and_drop_repeated_streams() -> None:
 
 
 def test_dependency_inputs_are_not_stream_inputs_and_the_reverse() -> None:
-    plan = _plan(
-        _node("a", role="source"),
-        _node("b", role="source"),
-        _node("c", ("a", "dependency"), ("b", "stream")),
+    plan = _stream_plan(
+        _stream_node("a", role="source"),
+        _stream_node("b", role="source"),
+        _stream_node("c", ("a", "dependency"), ("b", "stream")),
     )
     kwargs = _kwargs(plan, "c", {"a", "b", "c"}, _states("a", "b"))
 
@@ -314,11 +314,11 @@ def test_dependency_inputs_are_not_stream_inputs_and_the_reverse() -> None:
 
 
 def test_an_inactive_input_is_omitted_or_an_error_when_there_is_more_than_one() -> None:
-    plan = _plan(
-        _node("a", role="source"),
-        _node("b", role="source"),
-        _node("c", ("a", "x"), ("b", "y")),
-        _node("d", ("a", "dependency"), ("b", "dependency")),
+    plan = _stream_plan(
+        _stream_node("a", role="source"),
+        _stream_node("b", role="source"),
+        _stream_node("c", ("a", "x"), ("b", "y")),
+        _stream_node("d", ("a", "dependency"), ("b", "dependency")),
     )
     active = {"b", "c", "d"}
 
@@ -387,9 +387,9 @@ def test_public_origins_are_sorted_unique_and_scoped_when_they_differ() -> None:
 def test_a_source_is_named_by_its_meta_or_its_node_id(
     node_id: str, meta: dict[str, Any], name: str
 ) -> None:
-    source = _node(node_id, role="source", **meta)
+    source = _stream_node(node_id, role="source", **meta)
     source.params["branches"] = ["keep", "g*"]
-    plan = _plan(source)
+    plan = _stream_plan(source)
     plan.data_flow = {
         "required_sources": {name: {"branches": ["keep", "extra", "glob*"]}}
     }

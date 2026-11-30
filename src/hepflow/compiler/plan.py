@@ -347,9 +347,7 @@ def build_execution_partitions(
     datasets_by_name = dict(plan.context.get("datasets") or {})
 
     for source_node in source_nodes:
-        source_name = str(
-            source_node.meta.get("source_name") or source_node.id.removeprefix("read.")
-        )
+        source_name = source_node.source_name
         if not datasets_by_name:
             continue
 

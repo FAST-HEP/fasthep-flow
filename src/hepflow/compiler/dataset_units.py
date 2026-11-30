@@ -185,11 +185,7 @@ def with_hook_counts(
 
 
 def source_names(plan: ExecutionPlan) -> list[str]:
-    return [
-        str(node.meta.get("source_name") or node.id.removeprefix("read."))
-        for node in plan.nodes
-        if node.role == "source"
-    ]
+    return [node.source_name for node in plan.nodes if node.role == "source"]
 
 
 def derive_unit_partitions(
