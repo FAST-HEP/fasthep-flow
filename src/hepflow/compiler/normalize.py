@@ -85,7 +85,7 @@ def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
         execution["resources"],
         execution["pools"],
     )
-    systematics = normalize_systematics(doc.get("systematics"))
+    systematics = _normalize_systematics(doc.get("systematics"))
 
     registry_cfg = normalize_registry(doc.get("registry"))
     merged_registry_cfg = builtin_registry(registry_cfg)
@@ -155,7 +155,7 @@ def _normalize_reports(raw: Any) -> list[dict[str, Any]]:
     return reports
 
 
-def normalize_systematics(raw: Any) -> SystematicsConfig | None:
+def _normalize_systematics(raw: Any) -> SystematicsConfig | None:
     if raw is None:
         return None
     raw = ensure_mapping(raw, "systematics")
