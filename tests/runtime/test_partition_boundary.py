@@ -30,7 +30,6 @@ from hepflow.runtime.boundary import (
     PartitionBoundaryResult,
     PartitionExecutionSummary,
     ProductAccumulator,
-    boundary_products_to_value_store,
     extract_boundary_products,
     plan_partition_boundary,
 )
@@ -294,7 +293,7 @@ def test_extract_boundary_products_wraps_only_selected_values() -> None:
     assert ("stage.MainSelection", "stream") in value_store
 
 
-def test_boundary_products_to_value_store_contains_only_boundary_values() -> None:
+def test_boundary_extraction_keeps_only_boundary_values() -> None:
     plan = _histogram_plan()
     registry = _boundary_registry()
     boundary = plan_partition_boundary(plan, runtime_registry=registry)
@@ -313,7 +312,7 @@ def test_boundary_products_to_value_store_contains_only_boundary_values() -> Non
         boundary=boundary,
         runtime_registry=registry,
     )
-    compact_store = boundary_products_to_value_store(products)
+    compact_store = {product.key(): product.value for product in products}
 
     assert compact_store == {
         ("stage.RecoilHist", "hist"): "recoil",
@@ -921,7 +920,7 @@ def test_partition_writer_manifest_uses_boundary_artifact_references(
         boundary=boundary,
         runtime_registry=registry,
     )
-    compact_store = boundary_products_to_value_store(products)
+    compact_store = {product.key(): product.value for product in products}
 
     from hepflow.runtime.writer_manifests import write_writer_manifests  # noqa: PLC0415
 
@@ -954,7 +953,6 @@ def test_execute_plan_locally_returns_partition_boundary_results(
 
     results = execute_plan_locally(
         plan,
-        registry_cfg=plan.registry,
         ctx={"outdir": str(tmp_path / "build")},
         partitions=plan.partitions,
     )

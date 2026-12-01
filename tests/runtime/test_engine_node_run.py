@@ -248,18 +248,19 @@ def test_partition_skips_other_sink_timings_and_rejects_unsupported_ones(
         engine.execute_plan_partition(bad, ctx={}, hook_manager=_hooks([]))
 
 
-def test_skip_roles_and_initial_values_are_honoured(operations: dict[str, Any]) -> None:
-    events: list[str] = []
+def test_global_node_with_initial_value_is_not_run_again(
+    operations: dict[str, Any],
+) -> None:
+    plan = _toy_plan(_toy_node("hist", "transform", global_transform=True))
     store = engine.execute_plan_partition(
-        _chain(),
+        plan,
         ctx={},
-        hook_manager=_hooks(events),
-        skip_roles={"source"},
-        initial_values={("src", "out"): {"given": 1}},
+        hook_manager=_hooks([]),
+        initial_values={("hist", "out"): {"given": 1}},
     )
 
-    assert operations["calls"] == ["toy.transform", "toy.observer", "toy.sink"]
-    assert store[("src", "out")] == {"given": 1}
+    assert operations["calls"] == []
+    assert store[("hist", "out")] == {"given": 1}
 
 
 def test_global_side_products_run_in_the_same_sequence(

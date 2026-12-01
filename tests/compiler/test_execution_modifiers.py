@@ -77,9 +77,7 @@ def test_modifier_lifecycle_order_and_mutation(toy_registry: dict[str, Any]) -> 
     value_store = execute_plan_partition(
         plan,
         ctx=ctx,
-        registry_cfg=registry,
         initial_values={("source.Events", "stream"): {"pt": [1, 2]}},
-        skip_roles={"source"},
     )
 
     assert ctx["_modifier_events"] == [
@@ -127,9 +125,7 @@ def test_global_hook_wraps_node_modifier_lifecycle(
     execute_plan_partition(
         plan,
         ctx=ctx,
-        registry_cfg=registry,
         initial_values={("source.Events", "stream"): {"pt": [1]}},
-        skip_roles={"source"},
     )
 
     assert ctx["_modifier_events"] == [
@@ -173,9 +169,7 @@ def test_modifier_hook_failures_use_hook_dispatch_error(
         execute_plan_partition(
             plan,
             ctx={},
-            registry_cfg=registry,
             initial_values={("source.Events", "stream"): {"pt": [1, 2]}},
-            skip_roles={"source"},
         )
 
 

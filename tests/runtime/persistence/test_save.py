@@ -106,7 +106,6 @@ def _run(
     plan = compile_workflow_file(path, outdir=tmp_path / "build", chunk_size=2)
     results = execute_plan_locally(
         plan,
-        registry_cfg=plan.registry,
         ctx={"outdir": str(tmp_path / "build")},
         partitions=plan.partitions,
     )

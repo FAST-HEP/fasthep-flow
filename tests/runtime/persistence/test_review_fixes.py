@@ -140,7 +140,6 @@ def _run(workflow: Path, build: Path, monkeypatch: pytest.MonkeyPatch) -> list[s
     plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
     engine.execute_plan_locally(
         plan,
-        registry_cfg=plan.registry,
         ctx={"outdir": str(build)},
         partitions=plan.partitions,
     )
@@ -265,9 +264,7 @@ def test_reuse_reports_the_consumption_in_the_run_context(
     plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
     ctx: dict[str, Any] = {"outdir": str(build)}
 
-    engine.execute_plan_locally(
-        plan, registry_cfg=plan.registry, ctx=ctx, partitions=plan.partitions
-    )
+    engine.execute_plan_locally(plan, ctx=ctx, partitions=plan.partitions)
 
     consumed = ctx["_persistence"]["consumed"]
     assert len(consumed) == 2

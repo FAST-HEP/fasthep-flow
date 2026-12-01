@@ -17,12 +17,11 @@ from hepflow.model.plan import (
 )
 from hepflow.model.products import OperationResult, ProductHandlerEntry, ProductRef
 from hepflow.registry.runtime import RuntimeRegistry
+from hepflow.runtime.boundary import ProductAccumulator
 from hepflow.runtime.engine import (
     _reset_final_product_manifests,
     _store_node_outputs,
     execute_final_nodes,
-    merge_partition_value_stores,
-    merge_partition_value_stores_for_dataset,
 )
 from hepflow.runtime.materialize import materialize_final_products
 from hepflow.runtime.products import register_product_bindings
@@ -611,6 +610,21 @@ def test_provenance_record_supports_multiple_input_partitions(tmp_path: Path) ->
     ]
 
 
+def _accumulate(
+    plan: ExecutionPlan,
+    stores: list[dict[tuple[str, str], Any]],
+    runtime_registry: RuntimeRegistry,
+    *,
+    dataset_name: str | None = None,
+) -> dict[tuple[str, str], Any]:
+    accumulator = ProductAccumulator(
+        plan, runtime_registry=runtime_registry, dataset_name=dataset_name
+    )
+    for store in stores:
+        accumulator.add_value_store(store)
+    return accumulator.finalize()
+
+
 def test_partition_product_merge_goes_through_handler() -> None:
     plan = ExecutionPlan()
     plan.add_node(
@@ -629,13 +643,13 @@ def test_partition_product_merge_goes_through_handler() -> None:
         calls.append(values)
         return {"merged": values}
 
-    merged = merge_partition_value_stores(
+    merged = _accumulate(
         plan,
         [
             {("stage.NumberMuons", "hist"): {"part": 1}},
             {("stage.NumberMuons", "hist"): {"part": 2}},
         ],
-        runtime_registry=RuntimeRegistry(
+        RuntimeRegistry(
             product_handlers={"histogram": ProductHandlerEntry(merge=merge)}
         ),
     )
@@ -668,16 +682,16 @@ def test_dataset_event_stream_merge_goes_through_handler() -> None:
         calls.append((values, dataset_name))
         return {"merged": values}
 
-    merged = merge_partition_value_stores_for_dataset(
+    merged = _accumulate(
         plan,
         [
             {("stage.SelectedEvents", "stream"): {"part": 1}},
             {("stage.SelectedEvents", "stream"): {"part": 2}},
         ],
-        dataset_name="data",
-        runtime_registry=RuntimeRegistry(
+        RuntimeRegistry(
             product_handlers={"event_stream": ProductHandlerEntry(merge=merge)}
         ),
+        dataset_name="data",
     )
 
     assert calls == [
@@ -808,3 +822,43 @@ def test_dataset_entries_artifact_omits_unknown_nevents(tmp_path: Path) -> None:
             "name": "data",
         }
     }
+
+
+def test_dataset_then_global_accumulation_equals_one_flat_merge() -> None:
+    """Pins what distributed relies on: per-dataset then global equals flat.
+
+    The handler has both ``combine`` (pairwise, used while accumulating) and
+    ``merge`` (list, used for kinds without ``combine``), as the histogram and
+    cutflow handlers in carpenter do.
+    """
+    plan = ExecutionPlan()
+    plan.add_node(
+        ExecutionNode(
+            id="stage.H",
+            graph_node_id="stage.H",
+            role="transform",
+            impl="hep.hist",
+            outputs={"hist": "histogram"},
+        )
+    )
+    registry = RuntimeRegistry(
+        product_handlers={
+            "histogram": ProductHandlerEntry(
+                merge=lambda values, **_: sum(values),
+                combine=lambda left, right, **_: left + right,
+            )
+        }
+    )
+    key = ("stage.H", "hist")
+    by_dataset = {"a": [1, 2, 3], "b": [10, 20]}
+
+    per_dataset = [
+        _accumulate(plan, [{key: v} for v in values], registry, dataset_name=name)
+        for name, values in by_dataset.items()
+    ]
+    two_level = _accumulate(plan, per_dataset, registry)
+    flat = _accumulate(
+        plan, [{key: v} for values in by_dataset.values() for v in values], registry
+    )
+
+    assert two_level == flat == {key: 36}

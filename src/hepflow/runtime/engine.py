@@ -29,7 +29,6 @@ from hepflow.registry.loaders import (
     expr_registry_from_config,
     runtime_registry_from_config,
 )
-from hepflow.registry.runtime import RuntimeRegistry
 from hepflow.runtime.artifacts import (
     deliver_artifacts,
     deliver_location,
@@ -44,7 +43,6 @@ from hepflow.runtime.boundary import (
     ProductAccumulator,
     extract_boundary_products,
     plan_partition_boundary,
-    reduce_product_values,
 )
 from hepflow.runtime.handlers import (
     run_observer,
@@ -126,9 +124,7 @@ def execute_plan_partition(
     plan: ExecutionPlan,
     *,
     ctx: dict[str, Any],
-    registry_cfg: dict[str, Any] | None = None,
     initial_values: dict[tuple[str, str], Any] | None = None,
-    skip_roles: set[str] | None = None,
     hook_manager: HookManager | None = None,
 ) -> dict[tuple[str, str], Any]:
     """
@@ -140,17 +136,14 @@ def execute_plan_partition(
     """
     ctx = dict(ctx or {})
     recorder = ensure_runtime_provenance(ctx)
-    registry_cfg = registry_cfg or plan.registry
+    registry_cfg = plan.registry
     _ensure_expr_registry(ctx, registry_cfg)
     value_store: dict[tuple[str, str], Any] = dict(initial_values or {})
-    skip_roles = set(skip_roles or set())
     hook_manager = hook_manager or HookManager.from_plan(plan)
     partition = ctx.get("partition")
     hook_manager.partition_start(partition=partition, ctx=ctx)
 
     for node in active_plan_nodes_for_context(plan, ctx=ctx):
-        if node.role in skip_roles:
-            continue
         if _node_outputs_already_available(node, value_store):
             continue
         inputs: dict[str, Any] = {}
@@ -378,17 +371,15 @@ class PlanChangedDuringRun(RuntimeError):
 def execute_plan_locally(
     plan: ExecutionPlan,
     *,
-    registry_cfg: dict[str, Any] | None = None,
     ctx: dict[str, Any] | None = None,
     initial_values: dict[tuple[str, str], Any] | None = None,
-    skip_roles: set[str] | None = None,
     partitions: list[ExecutionPartition] | None = None,
     progress: ProgressReporter | None = None,
 ) -> Any:
     """
     Execute an execution plan locally, optionally once per partition.
     """
-    registry_cfg = registry_cfg or plan.registry
+    registry_cfg = plan.registry
     base_ctx = dict(plan.context)
     base_ctx.update(dict(ctx or {}))
     base_ctx.update(dict(base_ctx.get("globals") or {}))
@@ -412,9 +403,7 @@ def execute_plan_locally(
             value_store = execute_plan_partition(
                 plan,
                 ctx=base_ctx,
-                registry_cfg=registry_cfg,
                 initial_values=initial_values,
-                skip_roles=skip_roles,
                 hook_manager=hook_manager,
             )
             if progress is not None:
@@ -424,15 +413,12 @@ def execute_plan_locally(
                 plan,
                 value_store=value_store,
                 outdir=str(base_ctx.get("outdir") or "."),
-                registry_cfg=registry_cfg,
             )
             register_product_bindings(base_ctx, product_items, plan=plan)
             execute_final_nodes(
                 plan,
                 value_store=value_store,
                 ctx=base_ctx,
-                registry_cfg=registry_cfg,
-                skip_roles=skip_roles,
                 hook_manager=hook_manager,
             )
             write_writer_manifests(
@@ -472,7 +458,6 @@ def execute_plan_locally(
     global_side_values = execute_global_side_product_nodes(
         plan,
         ctx=base_ctx,
-        registry_cfg=registry_cfg,
         initial_values=initial_values,
         hook_manager=hook_manager,
     )
@@ -511,9 +496,7 @@ def execute_plan_locally(
                     value_store = execute_plan_partition(
                         plan,
                         ctx=partition_ctx,
-                        registry_cfg=registry_cfg,
                         initial_values=partition_initial_values,
-                        skip_roles=skip_roles,
                         hook_manager=hook_manager,
                     )
                     boundary_products = extract_boundary_products(
@@ -583,8 +566,6 @@ def execute_plan_locally(
                 dataset_name=dataset_name,
                 dataset_value_store=dataset_value_store,
                 ctx=dataset_ctx,
-                registry_cfg=registry_cfg,
-                skip_roles=skip_roles,
                 hook_manager=hook_manager,
             )
             dataset_stores.append(dataset_value_store)
@@ -601,15 +582,12 @@ def execute_plan_locally(
             plan,
             value_store=merged_value_store,
             outdir=str(base_ctx.get("outdir") or "."),
-            registry_cfg=registry_cfg,
         )
         register_product_bindings(base_ctx, product_items, plan=plan)
         execute_final_nodes(
             plan,
             value_store=merged_value_store,
             ctx=base_ctx,
-            registry_cfg=registry_cfg,
-            skip_roles=skip_roles,
             hook_manager=hook_manager,
         )
         write_writer_manifests(
@@ -708,84 +686,14 @@ def _ensure_expr_registry(
     ctx["expr_registry"] = default_expr_registry()
 
 
-def merge_partition_value_stores(
-    plan: ExecutionPlan,
-    stores: list[dict[tuple[str, str], Any]],
-    *,
-    registry_cfg: dict[str, Any] | None = None,
-    runtime_registry: RuntimeRegistry | None = None,
-) -> dict[tuple[str, str], Any]:
-    runtime_registry = runtime_registry or runtime_registry_from_config(
-        registry_cfg or plan.registry
-    )
-    merged: dict[tuple[str, str], Any] = {}
-    grouped: dict[tuple[str, str], list[Any]] = {}
-
-    for store in stores:
-        for key, value in store.items():
-            grouped.setdefault(key, []).append(value)
-
-    for key, values in grouped.items():
-        merged[key] = reduce_product_values(
-            plan,
-            runtime_registry,
-            key=key,
-            values=values,
-            dataset_name=None,
-        )
-
-    return merged
-
-
-def group_partition_results_by_dataset(
-    partition_results: list[dict[tuple[str, str], Any]],
-    partitions: list[ExecutionPartition],
-) -> dict[str, list[dict[tuple[str, str], Any]]]:
-    grouped: dict[str, list[dict[tuple[str, str], Any]]] = {}
-    for result, partition in zip(partition_results, partitions, strict=False):
-        grouped.setdefault(partition.dataset, []).append(result)
-    return grouped
-
-
-def merge_partition_value_stores_for_dataset(
-    plan: ExecutionPlan,
-    stores: list[dict[tuple[str, str], Any]],
-    *,
-    dataset_name: str,
-    registry_cfg: dict[str, Any] | None = None,
-    runtime_registry: RuntimeRegistry | None = None,
-) -> dict[tuple[str, str], Any]:
-    runtime_registry = runtime_registry or runtime_registry_from_config(
-        registry_cfg or plan.registry
-    )
-    merged: dict[tuple[str, str], Any] = {}
-    grouped: dict[tuple[str, str], list[Any]] = {}
-
-    for store in stores:
-        for key, value in store.items():
-            grouped.setdefault(key, []).append(value)
-
-    for key, values in grouped.items():
-        merged[key] = reduce_product_values(
-            plan,
-            runtime_registry,
-            key=key,
-            values=values,
-            dataset_name=dataset_name,
-        )
-
-    return merged
-
-
 def execute_global_side_product_nodes(
     plan: ExecutionPlan,
     *,
     ctx: dict[str, Any],
-    registry_cfg: dict[str, Any] | None = None,
     initial_values: dict[tuple[str, str], Any] | None = None,
     hook_manager: HookManager | None = None,
 ) -> dict[tuple[str, str], Any]:
-    registry_cfg = registry_cfg or plan.registry
+    registry_cfg = plan.registry
     value_store: dict[tuple[str, str], Any] = dict(initial_values or {})
     hook_manager = hook_manager or HookManager.from_plan(plan)
     recorder = ensure_runtime_provenance(ctx)
@@ -842,8 +750,6 @@ def execute_dataset_sinks(
     dataset_name: str,
     dataset_value_store: dict[tuple[str, str], Any],
     ctx: dict[str, Any],
-    registry_cfg: dict[str, Any] | None = None,
-    skip_roles: set[str] | None = None,
     hook_manager: HookManager | None = None,
 ) -> dict[tuple[str, str], Any]:
     hook_manager = hook_manager or HookManager.from_plan(plan)
@@ -853,8 +759,6 @@ def execute_dataset_sinks(
         value_store=dataset_value_store,
         ctx=ctx,
         sink_ctx={**ctx, "datasets": dict(plan.context.get("datasets") or {})},
-        registry_cfg=registry_cfg,
-        skip_roles=skip_roles,
         hook_manager=hook_manager,
     )
     hook_manager.dataset_end(
@@ -870,8 +774,6 @@ def execute_final_nodes(
     *,
     value_store: dict[tuple[str, str], Any],
     ctx: dict[str, Any],
-    registry_cfg: dict[str, Any] | None = None,
-    skip_roles: set[str] | None = None,
     hook_manager: HookManager | None = None,
 ) -> None:
     _execute_sinks(
@@ -880,8 +782,6 @@ def execute_final_nodes(
         value_store=value_store,
         ctx=ctx,
         sink_ctx=None,
-        registry_cfg=registry_cfg,
-        skip_roles=skip_roles,
         hook_manager=hook_manager or HookManager.from_plan(plan),
     )
 
@@ -905,17 +805,14 @@ def _execute_sinks(
     value_store: dict[tuple[str, str], Any],
     ctx: dict[str, Any],
     sink_ctx: dict[str, Any] | None,
-    registry_cfg: dict[str, Any] | None,
-    skip_roles: set[str] | None,
     hook_manager: HookManager,
 ) -> None:
     """Run the sinks that are due ``when`` (``dataset_end`` or ``run_end``)."""
-    registry_cfg = registry_cfg or plan.registry
-    skip_roles = set(skip_roles or set())
+    registry_cfg = plan.registry
     recorder = ensure_runtime_provenance(ctx)
 
     for node in active_plan_nodes_for_context(plan, ctx=ctx):
-        if node.role in skip_roles or node.role != "sink":
+        if node.role != "sink":
             continue
         if _validated_sink_when(node) != when:
             continue
