@@ -86,14 +86,8 @@ def deliver_location(location: str, *, base: str | Path, destination: str) -> st
 
 def deliver_artifacts(value: Any, *, base: str | Path, destination: str) -> None:
     """Record every artifact reference in ``value`` at its delivered location, in place."""
-    if isinstance(value, ArtifactManifest):
-        for part in value.parts:
-            deliver_artifacts(part, base=base, destination=destination)
-    elif isinstance(value, ArtifactReference):
-        value.path = deliver_location(value.path, base=base, destination=destination)
-    elif isinstance(value, list | tuple):
-        for item in value:
-            deliver_artifacts(item, base=base, destination=destination)
+    for ref in _references(value):
+        ref.path = deliver_location(ref.path, base=base, destination=destination)
 
 
 def wrap_artifact_results(
@@ -149,43 +143,26 @@ def stat_artifacts(
     file raises :class:`ArtifactMissingError` naming the sink, the node and the
     path; URIs are not checked.
     """
-    if isinstance(value, ArtifactManifest):
-        for part in value.parts:
-            stat_artifacts(
-                part,
-                outdir=outdir,
-                node_id=node_id,
-                sink=sink,
-                with_adler32=with_adler32,
-            )
-    elif isinstance(value, ArtifactReference):
-        if value.path_type == "uri":
-            return
-        path = Path(value.uri)
+    for ref in _references(value):
+        if ref.path_type == "uri":
+            continue
+        path = Path(ref.uri)
         if not path.is_absolute():
             path = Path(outdir) / path
         if not path.is_file():
             raise ArtifactMissingError(
-                f"Sink {sink!r} of node {node_id!r} reported {value.uri!r}, "
+                f"Sink {sink!r} of node {node_id!r} reported {ref.uri!r}, "
                 "which is not a file that exists"
             )
-        value.size_bytes = path.stat().st_size
+        ref.size_bytes = path.stat().st_size
         if with_adler32:
-            value.adler32 = adler32_of_file(path)
-    elif isinstance(value, list | tuple):
-        for item in value:
-            stat_artifacts(
-                item,
-                outdir=outdir,
-                node_id=node_id,
-                sink=sink,
-                with_adler32=with_adler32,
-            )
+            ref.adler32 = adler32_of_file(path)
 
 
 def _references(value: Any) -> list[ArtifactReference]:
+    """Every artifact reference in ``value``, looking into manifests and lists."""
     if isinstance(value, ArtifactManifest):
-        return list(value.parts)
+        return [ref for part in value.parts for ref in _references(part)]
     if isinstance(value, ArtifactReference):
         return [value]
     if isinstance(value, list | tuple):
@@ -308,9 +285,15 @@ def _flatten_artifact_values(values: Iterable[Any]) -> list[ArtifactReference]:
     return parts
 
 
+def _writer_manifest(reference: ArtifactReference) -> dict[str, Any]:
+    """The writer manifest entry a writer sink attached to ``reference``, or ``{}``."""
+    manifest = reference.metadata.get("writer_manifest")
+    return manifest if isinstance(manifest, dict) else {}
+
+
 def _with_reference_defaults(reference: ArtifactReference) -> ArtifactReference:
-    writer_manifest = reference.metadata.get("writer_manifest")
-    if not isinstance(writer_manifest, dict):
+    writer_manifest = _writer_manifest(reference)
+    if not writer_manifest:
         return reference
     if (
         reference.product_kind != "artifact"
@@ -414,10 +397,12 @@ def _validate_part_compatible(
 
 
 def _logical_product_kind(part: ArtifactReference) -> str:
-    writer_manifest = part.metadata.get("writer_manifest")
-    if isinstance(writer_manifest, dict):
-        return str(writer_manifest.get("kind") or part.product_kind)
-    return str(part.product_kind)
+    return str(_writer_manifest(part).get("kind") or part.product_kind)
+
+
+def _writer_partition(part: ArtifactReference) -> int | None:
+    partition = _writer_manifest(part).get("partition")
+    return None if partition is None else int(partition)
 
 
 def _partition_key(part: ArtifactReference) -> str:
@@ -425,26 +410,14 @@ def _partition_key(part: ArtifactReference) -> str:
         return f"id:{part.partition_id}"
     if part.partition_index is not None:
         return f"index:{part.partition_index}"
-    writer_manifest = part.metadata.get("writer_manifest")
-    if (
-        isinstance(writer_manifest, dict)
-        and writer_manifest.get("partition") is not None
-    ):
-        return f"index:{writer_manifest['partition']}"
+    writer_partition = _writer_manifest(part).get("partition")
+    if writer_partition is not None:
+        return f"index:{writer_partition}"
     return f"uri:{part.uri}"
 
 
 def _part_order_key(part: ArtifactReference) -> tuple[int, str, str]:
-    if part.partition_index is not None:
-        return (int(part.partition_index), str(part.partition_id or ""), part.uri)
-    writer_manifest = part.metadata.get("writer_manifest")
-    if (
-        isinstance(writer_manifest, dict)
-        and writer_manifest.get("partition") is not None
-    ):
-        return (
-            int(writer_manifest["partition"]),
-            str(part.partition_id or ""),
-            part.uri,
-        )
-    return (0, str(part.partition_id or ""), part.uri)
+    index = part.partition_index
+    if index is None:
+        index = _writer_partition(part)
+    return (int(index or 0), str(part.partition_id or ""), part.uri)
