@@ -4,8 +4,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from hepflow.runtime.provenance.model import ExecutionRecord, OperationRecord
+from hepflow.runtime.provenance.model import (
+    ExecutionRecord,
+    OperationRecord,
+    execution_id,
+)
 from hepflow.runtime.provenance.store import ProvenanceStore
+from hepflow.utils import drop_none
 
 
 class ProvenanceRecorder:
@@ -27,9 +32,9 @@ class ProvenanceRecorder:
     ) -> Iterator[None]:
         previous = self._active
         partition_id = _partition_id(partition)
-        self._active = _drop_none(
+        self._active = drop_none(
             {
-                "id": _execution_id(node_id, partition_id),
+                "id": execution_id(node_id, partition_id),
                 "node_id": node_id,
                 "impl": impl,
                 "role": role,
@@ -120,14 +125,6 @@ def _partition_id(partition: dict[str, Any] | None) -> str | None:
         return None
     value = partition.get("id") or partition.get("part")
     return str(value) if value else None
-
-
-def _execution_id(node_id: str, partition_id: str | None) -> str:
-    return f"{node_id}::{partition_id}" if partition_id else node_id
-
-
-def _drop_none(value: dict[str, Any]) -> dict[str, Any]:
-    return {key: item for key, item in value.items() if item is not None}
 
 
 __all__ = [

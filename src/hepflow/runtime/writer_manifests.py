@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +10,9 @@ from hepflow.model.plan import ExecutionPartition, ExecutionPlan
 from hepflow.runtime.provenance import (
     ProvenanceRecorder,
     write_artifact_provenance_records,
+    writer_record_id,
 )
+from hepflow.utils import write_json_atomic
 
 WRITER_MANIFEST_SCHEMA_VERSION = "3"
 
@@ -71,7 +71,7 @@ def write_writer_manifests(
         paths=paths,
     )
     for output, record in result_records:
-        provenance = provenance_links.get(_record_id(record))
+        provenance = provenance_links.get(writer_record_id(record))
         if not provenance:
             continue
         record["provenance"] = dict(provenance)
@@ -90,7 +90,7 @@ def write_writer_manifests(
             str(manifest["name"])
         )
         manifest_dir.mkdir(parents=True, exist_ok=True)
-        _write_json_atomic(manifest_dir / "manifest.json", manifest)
+        write_json_atomic(manifest, manifest_dir / "manifest.json")
 
 
 def _writer_outputs(value: Any) -> list[tuple[ArtifactReference, str | None]]:
@@ -189,19 +189,6 @@ def _partition_input(partition: ExecutionPartition) -> dict[str, Any]:
     return partition.to_context()
 
 
-def _record_id(record: dict[str, Any]) -> str:
-    payload = {
-        "artifact": str(record.get("path") or ""),
-        "node_id": str(record.get("node_id") or ""),
-        "dataset": str(record.get("dataset") or ""),
-        "partition": record.get("partition"),
-        "attempt": record.get("attempt"),
-    }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-    digest = hashlib.sha256(encoded).hexdigest()[:24]
-    return f"artifact-{digest}"
-
-
 def _build_manifest(records: list[dict[str, Any]]) -> dict[str, Any]:
     first = records[0]
     datasets: dict[str, dict[str, Any]] = {}
@@ -256,9 +243,3 @@ def _build_manifest(records: list[dict[str, Any]]) -> dict[str, Any]:
         "datasets": datasets,
     }
     return manifest
-
-
-def _write_json_atomic(path: Path, value: dict[str, Any]) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)

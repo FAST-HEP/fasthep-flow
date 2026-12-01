@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
+
+from hepflow.utils import drop_none
 
 
 @dataclass(frozen=True)
@@ -133,7 +137,7 @@ class ResolvedResourceRecord:
 
     def to_record(self) -> dict[str, Any]:
         metadata = dict(self.metadata)
-        selected = _drop_none(
+        selected = drop_none(
             {
                 "era": self.selected_era,
                 "path": self.path,
@@ -145,7 +149,7 @@ class ResolvedResourceRecord:
         selected_extra = metadata.pop("selected", None)
         if isinstance(selected_extra, Mapping):
             selected = {**dict(selected_extra), **selected}
-        return _drop_none(
+        return drop_none(
             {
                 "kind": self.kind,
                 "requested_era": self.requested_era,
@@ -242,10 +246,6 @@ def _optional_str(value: Any) -> str | None:
     return text if text else None
 
 
-def _drop_none(value: dict[str, Any]) -> dict[str, Any]:
-    return {key: item for key, item in value.items() if item is not None}
-
-
 def _drop_empty(value: dict[str, Any]) -> dict[str, Any]:
     return {
         key: item
@@ -254,10 +254,31 @@ def _drop_empty(value: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def execution_id(node_id: str, partition_id: str | None) -> str:
+    """Id of one node's execution on one partition (the node id without a partition)."""
+    return f"{node_id}::{partition_id}" if partition_id else node_id
+
+
+def writer_record_id(record: dict[str, Any]) -> str:
+    """Stable id of a writer record, linking a manifest entry to its provenance record."""
+    payload = {
+        "artifact": str(record.get("path") or ""),
+        "node_id": str(record.get("node_id") or ""),
+        "dataset": str(record.get("dataset") or ""),
+        "partition": record.get("partition"),
+        "attempt": record.get("attempt"),
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    digest = hashlib.sha256(encoded).hexdigest()[:24]
+    return f"artifact-{digest}"
+
+
 __all__ = [
     "ExecutionRecord",
     "OperationIORecord",
     "OperationRecord",
     "ProvenanceDocument",
     "ResolvedResourceRecord",
+    "execution_id",
+    "writer_record_id",
 ]

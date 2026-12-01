@@ -19,7 +19,10 @@ from hepflow.runtime.provenance.model import (
     OperationRecord,
     ProvenanceDocument,
     ResolvedResourceRecord,
+    execution_id,
+    writer_record_id,
 )
+from hepflow.utils import drop_none, write_json_atomic
 
 PROVENANCE_VERSION = "3.0"
 
@@ -152,8 +155,7 @@ def write_artifact_provenance_records(
     records_dir.mkdir(parents=True, exist_ok=True)
 
     run_id = _existing_run_id(manifest_path) or _plan_run_id(plan) or str(uuid.uuid4())
-    _write_json(
-        execution_path,
+    write_json_atomic(
         _execution_index(
             plan=plan,
             run_id=run_id,
@@ -161,13 +163,14 @@ def write_artifact_provenance_records(
             writer_records=writer_records,
             runtime_provenance=runtime_provenance,
         ),
+        execution_path,
     )
 
     manifest_records: list[dict[str, str]] = []
     provenance_by_record_id: dict[str, dict[str, str]] = {}
     seen_records: set[str] = set()
     for writer_record in sorted(writer_records, key=_record_sort_key):
-        record_id = _record_id(writer_record)
+        record_id = writer_record_id(writer_record)
         record_rel = f"artifacts/provenance/records/{record_id}.json"
         if record_id in seen_records:
             continue
@@ -176,7 +179,7 @@ def write_artifact_provenance_records(
         record_doc = {
             "version": PROVENANCE_VERSION,
             "run_id": run_id,
-            "artifact": _drop_none(
+            "artifact": drop_none(
                 {
                     "path": artifact_path,
                     "path_type": str(
@@ -189,16 +192,16 @@ def write_artifact_provenance_records(
             "producer": _record_producer(writer_record),
             "inputs": _record_inputs(writer_record),
         }
-        record_doc = _drop_none(record_doc)
+        record_doc = drop_none(record_doc)
         record_hash = _content_hash(record_doc)
-        _write_json(records_dir / f"{record_id}.json", record_doc)
+        write_json_atomic(record_doc, records_dir / f"{record_id}.json")
         provenance_link = {
             "record": record_rel,
             "record_hash": record_hash,
         }
         provenance_by_record_id[record_id] = provenance_link
         manifest_records.append(
-            _drop_none(
+            drop_none(
                 {
                     "artifact": artifact_path,
                     "kind": str(writer_record.get("kind") or "artifact"),
@@ -216,10 +219,10 @@ def write_artifact_provenance_records(
         "execution": _path_ref(paths, execution_path),
         "records": manifest_records,
     }
-    _write_json(manifest_path, manifest)
+    write_json_atomic(manifest, manifest_path)
     links: dict[str, dict[str, str]] = {}
     for writer_record in writer_records:
-        record_id = _record_id(writer_record)
+        record_id = writer_record_id(writer_record)
         if record_id in provenance_by_record_id:
             links[record_id] = dict(provenance_by_record_id[record_id])
     return links
@@ -238,7 +241,7 @@ def load_provenance_document(path: str | Path) -> ProvenanceDocument:
 
 
 def write_provenance_document(path: str | Path, document: ProvenanceDocument) -> None:
-    _write_json(Path(path), document.to_record())
+    write_json_atomic(document.to_record(), path)
 
 
 def _execution_index(
@@ -279,19 +282,6 @@ def _record_sort_key(record: dict[str, Any]) -> tuple[str, str, int, int, str]:
     )
 
 
-def _record_id(record: dict[str, Any]) -> str:
-    payload = {
-        "artifact": str(record.get("path") or ""),
-        "node_id": str(record.get("node_id") or ""),
-        "dataset": str(record.get("dataset") or ""),
-        "partition": record.get("partition"),
-        "attempt": record.get("attempt"),
-    }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-    digest = hashlib.sha256(encoded).hexdigest()[:24]
-    return f"artifact-{digest}"
-
-
 def _record_inputs(record: dict[str, Any]) -> list[dict[str, Any]]:
     raw_inputs = record.get("inputs")
     if isinstance(raw_inputs, list):
@@ -316,11 +306,11 @@ def _record_inputs(record: dict[str, Any]) -> list[dict[str, Any]]:
 def _record_producer(record: dict[str, Any]) -> dict[str, str]:
     node_id = str(record.get("node_id") or "")
     partition_id = _producer_partition_id(record)
-    return _drop_none(
+    return drop_none(
         {
             "node_id": node_id,
             "partition_id": partition_id,
-            "execution_id": _node_execution_id(node_id, partition_id),
+            "execution_id": execution_id(node_id, partition_id),
         }
     )
 
@@ -331,10 +321,6 @@ def _producer_partition_id(record: dict[str, Any]) -> str | None:
         partition_id = inputs[0].get("partition_id")
         return str(partition_id) if partition_id else None
     return None
-
-
-def _node_execution_id(node_id: str, partition_id: str | None) -> str:
-    return f"{node_id}::{partition_id}" if partition_id else node_id
 
 
 def _partition_index(
@@ -375,12 +361,12 @@ def _node_execution_index(records: list[dict[str, Any]]) -> list[dict[str, str]]
         if not node_id:
             continue
         partition_id = _producer_partition_id(record)
-        execution_id = _node_execution_id(node_id, partition_id)
+        node_execution_id = execution_id(node_id, partition_id)
         node_executions.setdefault(
-            execution_id,
-            _drop_none(
+            node_execution_id,
+            drop_none(
                 {
-                    "id": execution_id,
+                    "id": node_execution_id,
                     "node_id": node_id,
                     "partition_id": partition_id,
                 }
@@ -467,15 +453,6 @@ def _safe_int(value: Any) -> int:
         return int(value)
     except (TypeError, ValueError):
         return 0
-
-
-def _drop_none(value: dict[str, Any]) -> dict[str, Any]:
-    return {key: item for key, item in value.items() if item is not None}
-
-
-def _write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 __all__ = [

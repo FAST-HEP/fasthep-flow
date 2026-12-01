@@ -8,7 +8,6 @@ without it nothing was published.
 from __future__ import annotations
 
 import json
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +26,7 @@ from hepflow.runtime.persistence.errors import (
     MissingPayload,
     SizeOrHashMismatch,
 )
+from hepflow.utils import write_json_atomic
 
 MANIFEST_NAME = "manifest.json"
 EVIDENCE_NAME = "evidence.json"
@@ -55,7 +55,7 @@ def write_product_set(
 ) -> Path:
     """Publish ``products`` (payloads already in ``folder``); return the manifest path."""
     folder.mkdir(parents=True, exist_ok=True)
-    _write_json(folder / EVIDENCE_NAME, evidence)
+    write_json_atomic(evidence, folder / EVIDENCE_NAME, sort_keys=True)
     manifest = ProductManifest(
         plan_hash=plan_hash,
         root=root if root is not None else str(folder),
@@ -64,7 +64,7 @@ def write_product_set(
         evidence_sha256=file_sha256(folder / EVIDENCE_NAME),
     )
     final = folder / MANIFEST_NAME
-    _write_json(final, manifest.to_dict())
+    write_json_atomic(manifest.to_dict(), final, sort_keys=True)
     return final
 
 
@@ -153,16 +153,3 @@ def _check_payloads(folder: Path, product: ProductEntry) -> None:
                 f"payload {payload.uri!r} differs from the recorded sha256",
                 **identity,
             )
-
-
-def _write_json(path: Path, data: dict[str, Any]) -> None:
-    """Write ``path`` through a uniquely named temporary file and a rename."""
-    temporary = path.with_name(f".{path.name}.tmp-{uuid.uuid4().hex}")
-    try:
-        temporary.write_text(
-            json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
-        temporary.replace(path)
-    finally:
-        if temporary.exists():
-            temporary.unlink()

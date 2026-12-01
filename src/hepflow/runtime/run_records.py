@@ -10,9 +10,7 @@ the partition completed.
 from __future__ import annotations
 
 import json
-import os
 import secrets
-import tempfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -23,8 +21,9 @@ import yaml
 
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.bundle import plan_hash
-from hepflow.compiler.dataset_units import PublishConflict, _umask, publish_if_absent
+from hepflow.compiler.dataset_units import PublishConflict, publish_if_absent
 from hepflow.model.io import DELIVERY_STATUSES
+from hepflow.utils import atomic_write_bytes
 
 BINDING_FIELDS = ("variation", "plan_hash", "manifest_hash", "chunk_size")
 
@@ -175,16 +174,6 @@ def write_partition_summary(paths: BuildPaths, summary: Mapping[str, Any]) -> Pa
     A rerun of a completed partition replaces it (the last complete attempt wins).
     """
     target = paths.run_summary()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            os.fchmod(handle.fileno(), 0o666 & ~_umask())
-            yaml.safe_dump(dict(summary), handle, sort_keys=False)
-            handle.flush()
-            os.fsync(handle.fileno())
-        Path(temp_name).replace(target)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
+    text = yaml.safe_dump(dict(summary), sort_keys=False)
+    atomic_write_bytes(target, text.encode("utf-8"))
     return target

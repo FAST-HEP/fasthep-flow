@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from hepflow.compiler.input_paths import is_uri
 from hepflow.model.persistence import StorageBinding
+from hepflow.utils import drop_none
 
 PathType = Literal["relative_to_outdir", "absolute", "uri"]
 
@@ -98,7 +99,7 @@ class ArtifactReference:
         return "relative_to_outdir"
 
     def to_dict(self) -> dict[str, Any]:
-        return _drop_none(
+        return drop_none(
             {
                 "type": "artifact_reference",
                 "uri": self.uri,
@@ -202,7 +203,7 @@ class ArtifactManifest:
         object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
 
     def to_dict(self) -> dict[str, Any]:
-        return _drop_none(
+        return drop_none(
             {
                 "type": "artifact_manifest",
                 "product_kind": self.product_kind,
@@ -231,7 +232,3 @@ class ArtifactManifest:
             metadata=dict(data.get("metadata") or {}),
             root=data.get("root"),
         )
-
-
-def _drop_none(data: dict[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in data.items() if value is not None}

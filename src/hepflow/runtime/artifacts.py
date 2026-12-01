@@ -215,15 +215,6 @@ def apply_delivery_status(value: Any, statuses: Mapping[str, str]) -> None:
         references[location].delivery = status
 
 
-def delivery_counts(value: Any) -> dict[str, int]:
-    """How many files of ``value`` have each delivery status (every status is a key)."""
-    counts = dict.fromkeys(DELIVERY_STATUSES, 0)
-    for ref in _references(value):
-        if ref.delivery is not None:
-            counts[ref.delivery] += 1
-    return counts
-
-
 def adler32_of_file(path: Path) -> str:
     """adler32 of a file as eight hex digits (the checksum EOS keeps)."""
     value = 1

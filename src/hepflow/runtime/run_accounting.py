@@ -11,13 +11,13 @@ files on disk, which catches a data file and a summary left by different attempt
 from __future__ import annotations
 
 import json
-import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 
+from hepflow.runtime.artifacts import adler32_of_file
 from hepflow.runtime.run_records import BINDING_FIELDS, Binding
 
 Verify = Literal["none", "size", "adler32"]
@@ -188,7 +188,7 @@ def _check_output(
             f"the summary says {size}"
         )
     elif verify == "adler32":
-        found = _adler32(path)
+        found = adler32_of_file(path)
         if output.get("adler32") is None:
             problems.append(
                 f"{where}: output {output['path']} has no adler32 in the summary"
@@ -199,14 +199,6 @@ def _check_output(
                 f"the summary says {output['adler32']}"
             )
     return problems
-
-
-def _adler32(path: Path) -> str:
-    value = 1
-    with path.open("rb") as handle:
-        while chunk := handle.read(1 << 20):
-            value = zlib.adler32(chunk, value)
-    return f"{value & 0xFFFFFFFF:08x}"
 
 
 def _ranges(numbers: tuple[int, ...]) -> str:

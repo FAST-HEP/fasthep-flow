@@ -59,7 +59,6 @@
     "src/hepflow/registry/expr.py::method to_plan_dict": 1,
     "src/hepflow/registry/loaders.py::function load_progress_sinks": 1,
     "src/hepflow/runtime/artifacts.py::function apply_delivery_status": 1,
-    "src/hepflow/runtime/artifacts.py::function delivery_counts": 1,
     "src/hepflow/runtime/artifacts.py::function merge_artifact_products": 1,
     "src/hepflow/runtime/engine.py::function eval_expr": 1,
     "src/hepflow/runtime/handlers.py::function _run_writer_like_sink": 1,
@@ -73,12 +72,10 @@
     "src/hepflow/runtime/records.py::function get_field_by_branch": 1,
     "src/hepflow/runtime/run_accounting.py::variable partitions_expected": 1,
     "src/hepflow/utils.py::function now_iso": 1,
-    "src/hepflow/utils.py::function read_json": 1,
     "src/hepflow/utils.py::function read_pickle": 1,
     "src/hepflow/utils.py::function write_pickle": 1
   },
   "repeated-helpers": {
-    "src::_drop_none": 4,
     "src::_event_stream_input_count": 3,
     "tests::_compile": 5,
     "tests::_entry": 4,

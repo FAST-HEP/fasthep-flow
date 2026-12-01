@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 import os
 from pathlib import Path
 from typing import Any
@@ -13,6 +12,7 @@ from hepflow.registry.loaders import (
     runtime_registry_from_config,
 )
 from hepflow.runtime.context import ComponentContext, component_context
+from hepflow.utils import accepts_keyword
 
 EXECUTION_ONLY_SINK_PARAMS = {"when"}
 
@@ -134,14 +134,9 @@ def _run_writer_like_sink_located(
         {**component_ctx, "artifact_root": str(artifact_root)}
     )
 
-    signature = inspect.signature(impl)
-    accepts_kwargs = any(
-        parameter.kind == inspect.Parameter.VAR_KEYWORD
-        for parameter in signature.parameters.values()
-    )
-    if "ctx" in signature.parameters or accepts_kwargs:
+    if accepts_keyword(impl, "ctx"):
         impl_params["ctx"] = component_ctx
-    if "meta" in signature.parameters or accepts_kwargs:
+    if accepts_keyword(impl, "meta"):
         impl_params["meta"] = dict(meta or {})
 
     final_path = _attempt_path(impl_params, when=when, ctx=component_ctx)
