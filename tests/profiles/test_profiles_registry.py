@@ -37,16 +37,14 @@ def test_registry_entries_merge_and_load_objects(toy_registry: dict[str, Any]) -
 
 
 def test_run_sink_passes_runtime_registry_context(toy_registry: dict[str, Any]) -> None:
-    result = cast(
-        dict[str, Any],
-        run_sink(
-            sink_name="toy.capture_registry",
-            target={"value": 1},
-            params={},
-            ctx={},
-            registry_cfg=toy_registry,
-        ),
+    result, _root = run_sink(
+        sink_name="toy.capture_registry",
+        target={"value": 1},
+        params={},
+        ctx={},
+        registry_cfg=toy_registry,
     )
+    result = cast(dict[str, Any], result)
 
     assert result["plan_has_registry"] is True
     assert result["product_handlers"] == []

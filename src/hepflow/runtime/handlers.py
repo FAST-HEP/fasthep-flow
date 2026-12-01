@@ -25,30 +25,11 @@ def run_sink(
     ctx: dict[str, Any],
     meta: dict[str, Any] | None = None,
     registry_cfg: dict[str, Any] | None,
-) -> OutputResult | Any:
-    return run_sink_located(
-        sink_name=sink_name,
-        target=target,
-        params=params,
-        ctx=ctx,
-        meta=meta,
-        registry_cfg=registry_cfg,
-    )[0]
-
-
-def run_sink_located(
-    *,
-    sink_name: str,
-    target: Any,
-    params: dict[str, Any],
-    ctx: dict[str, Any],
-    meta: dict[str, Any] | None = None,
-    registry_cfg: dict[str, Any] | None,
 ) -> tuple[OutputResult | Any, Path]:
     """Run a sink and also return the artifact root Flow allocated for it."""
     _spec, impl = load_runtime_spec_and_impl(registry_cfg, "sinks", sink_name)
     sink_ctx = _sink_runtime_context(ctx=ctx, registry_cfg=registry_cfg)
-    return _run_writer_like_sink_located(
+    return run_sink_impl(
         sink_name=sink_name,
         impl=impl,
         target=target,
@@ -73,26 +54,7 @@ def _sink_runtime_context(
     return sink_ctx
 
 
-def _run_writer_like_sink(
-    *,
-    sink_name: str,
-    impl: Any,
-    target: Any,
-    params: dict[str, Any],
-    ctx: dict[str, Any] | None = None,
-    meta: dict[str, Any] | None = None,
-) -> OutputResult | Any:
-    return _run_writer_like_sink_located(
-        sink_name=sink_name,
-        impl=impl,
-        target=target,
-        params=params,
-        ctx=ctx,
-        meta=meta,
-    )[0]
-
-
-def _run_writer_like_sink_located(
+def run_sink_impl(
     *,
     sink_name: str,
     impl: Any,
@@ -325,12 +287,9 @@ def run_observer(
     ctx: dict[str, Any] | None = None,
 ) -> Any:
     spec, impl = load_runtime_spec_and_impl(registry_cfg, "observers", observer_name)
-    _validate_component_call(
-        spec=spec,
-        target=target,
-        params=params,
-        component_type="observer",
-    )
+    if target is None:
+        raise ValueError("Observer target is None")
+    _validate_required_params(spec=spec, params=params)
     return impl(target=target, **params, ctx=component_context(ctx))
 
 
@@ -357,18 +316,6 @@ def run_transform(
     spec, impl = load_runtime_spec_and_impl(registry_cfg, "transforms", transform_name)
     _validate_transform_call(spec=spec, inputs=inputs, params=params)
     return impl(**inputs, **params, ctx=component_context(ctx))
-
-
-def _validate_component_call(
-    *,
-    spec: Any,
-    target: Any,
-    params: dict[str, Any],
-    component_type: str,
-) -> None:
-    if target is None:
-        raise ValueError(f"{component_type.capitalize()} target is None")
-    _validate_required_params(spec=spec, params=params)
 
 
 def _validate_required_params(*, spec: Any, params: dict[str, Any]) -> None:

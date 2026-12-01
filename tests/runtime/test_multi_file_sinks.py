@@ -14,7 +14,7 @@ from hepflow.runtime.artifacts import (
     validate_artifact_reference_like,
 )
 from hepflow.runtime.engine import _store_node_outputs
-from hepflow.runtime.handlers import _run_writer_like_sink_located
+from hepflow.runtime.handlers import run_sink_impl
 
 NODE = "plot.Heat"
 
@@ -41,7 +41,7 @@ def _run(
         "partition": {"id": "p0", "dataset": "ds", "part": "0_0"},
         **extra,
     }
-    result, root = _run_writer_like_sink_located(
+    result, root = run_sink_impl(
         sink_name="toy",
         impl=impl,
         target={"x": 1},

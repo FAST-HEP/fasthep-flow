@@ -8,7 +8,7 @@ from typing import Any
 from hepflow.model.io import OutputResult
 from hepflow.model.plan import ExecutionNode, ExecutionPlan
 from hepflow.runtime.engine import _store_node_outputs
-from hepflow.runtime.handlers import _run_writer_like_sink_located
+from hepflow.runtime.handlers import run_sink_impl
 from hepflow.runtime.writer_manifests import write_writer_manifests
 
 DESTINATION = "root://eosuser.cern.ch//eos/user/x/y/skim/"
@@ -66,7 +66,7 @@ def _run(
         "dataset_name": "ds",
         **extra_ctx,
     }
-    result, root = _run_writer_like_sink_located(
+    result, root = run_sink_impl(
         sink_name="fake.root",
         impl=_fake_root_writer(calls),
         target={"x": 1},

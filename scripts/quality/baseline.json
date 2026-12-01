@@ -61,8 +61,6 @@
     "src/hepflow/runtime/artifacts.py::function apply_delivery_status": 1,
     "src/hepflow/runtime/artifacts.py::function merge_artifact_products": 1,
     "src/hepflow/runtime/engine.py::function eval_expr": 1,
-    "src/hepflow/runtime/handlers.py::function _run_writer_like_sink": 1,
-    "src/hepflow/runtime/handlers.py::function run_sink": 1,
     "src/hepflow/runtime/materialize.py::function product_id": 1,
     "src/hepflow/runtime/persistence/errors.py::variable ERROR_CODES": 1,
     "src/hepflow/runtime/provenance/recorder.py::method operation_records": 1,

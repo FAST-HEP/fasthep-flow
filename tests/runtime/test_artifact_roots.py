@@ -7,7 +7,7 @@ import pytest
 
 from hepflow.model.io import OutputResult
 from hepflow.runtime.context import component_context
-from hepflow.runtime.handlers import _run_writer_like_sink, allocate_artifact_root
+from hepflow.runtime.handlers import allocate_artifact_root, run_sink_impl
 
 
 def _echo_sink(seen: dict[str, Any]) -> Any:
@@ -22,7 +22,7 @@ def _echo_sink(seen: dict[str, Any]) -> Any:
 
 def _run(tmp_path: Path, params: dict[str, Any], **extra: Any) -> dict[str, Any]:
     seen: dict[str, Any] = {}
-    _run_writer_like_sink(
+    run_sink_impl(
         sink_name="toy",
         impl=_echo_sink(seen),
         target={"x": 1},

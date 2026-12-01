@@ -46,7 +46,7 @@ from hepflow.runtime.boundary import (
 )
 from hepflow.runtime.handlers import (
     run_observer,
-    run_sink_located,
+    run_sink,
     run_source,
     run_transform,
 )
@@ -316,7 +316,7 @@ def _role_call(
     if node.role == "sink":
 
         def call_sink() -> tuple[Any, dict[str, Any]]:
-            result, artifact_root = run_sink_located(
+            result, artifact_root = run_sink(
                 sink_name=node.impl,
                 target=_sink_target(inputs),
                 params=node.params,
