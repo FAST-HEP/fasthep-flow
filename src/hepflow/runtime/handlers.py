@@ -193,7 +193,6 @@ def _resolve_writer_paths_for_context(
     meta: dict[str, Any],
 ) -> dict[str, Any]:
     path_template = str(params["path"])
-    path = Path(path_template)
     partition = dict(ctx.get("partition") or {})
     values = {
         "dataset": ctx.get("dataset_name") or partition.get("dataset") or "dataset",
@@ -201,18 +200,12 @@ def _resolve_writer_paths_for_context(
         "partition_id": partition.get("id") or partition.get("part") or "partition",
         "node_id": meta.get("node_id") or meta.get("stage_id") or "sink",
     }
-
-    if any("{" + key + "}" in path_template for key in values):
-        path = Path(path_template.format(**values))
-    elif when == "partition_end" and partition:
-        path = (
-            path.with_suffix("")
-            / str(values["dataset"])
-            / (str(values["part"]) + Path(path_template).suffix)
-        )
-
-    if not path.is_absolute():
-        path = BuildPaths.from_ctx(ctx).artifact("files", path)
+    path = BuildPaths.from_ctx(ctx).writer_output_path(
+        path_template,
+        when=when,
+        values={key: str(value) for key, value in values.items()},
+        partitioned=bool(partition),
+    )
 
     resolved = dict(params)
     resolved["path"] = str(_absolute(path))
@@ -268,13 +261,9 @@ def _derive_artifact_output_path(
         or meta.get("node_id")
         or "artifact"
     )
-    out_path = Path(str(out))
-    if not out_path.suffix:
-        out_path = out_path.with_suffix(".png")
-    if not out_path.is_absolute():
-        spec = dict(params.get("spec") or {})
-        family = "tables" if spec.get("op") == "hep.render.cutflow_csv" else "plots"
-        out_path = BuildPaths.from_ctx(ctx).artifact(family, out_path)
+    out_path = BuildPaths.from_ctx(ctx).render_output_path(
+        str(out), op=dict(params.get("spec") or {}).get("op")
+    )
     return str(_absolute(out_path))
 
 
