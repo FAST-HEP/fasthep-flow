@@ -180,7 +180,7 @@ def execute_plan_partition(
                     inputs=inputs,
                 ),
                 value_store=value_store,
-                store_first=node.role != "transform",
+                amend_outputs=node.role == "transform",
             )
 
     hook_manager.partition_end(partition=partition, ctx=ctx, value_store=value_store)
@@ -238,12 +238,14 @@ def _run_node(
     input_products: dict[str, dict[str, Any]] | None,
     call: NodeCall,
     value_store: dict[tuple[str, str], Any],
-    store_first: bool = True,
+    amend_outputs: bool = False,
 ) -> None:
     """Run one node: hooks around the operation, then store its outputs.
 
     ``call`` returns the operation's result and the extra keywords of
-    ``_store_node_outputs`` (a sink adds its artifact root).
+    ``_store_node_outputs`` (a sink adds its artifact root). With ``amend_outputs``
+    (a transform) ``after_node`` runs before the store, so a hook can amend the
+    outputs that are stored.
     """
     with ExitStack() as stack:
         if input_products is not None:
@@ -258,10 +260,10 @@ def _run_node(
                 node.id, node.outputs, result, value_store, ctx=ctx, **store_kwargs
             )
 
-        if store_first:
+        if not amend_outputs:
             store()
         hook_manager.after_node(node=node, inputs=inputs, outputs=result, ctx=ctx)
-        if not store_first:
+        if amend_outputs:
             store()
 
 
@@ -795,18 +797,20 @@ def execute_global_side_product_nodes(
         if _node_outputs_already_available(node, value_store):
             continue
         inputs = _collect_inputs(node, value_store, plan=plan, ctx=ctx)
-        _run_node(
-            node,
-            hook_manager=hook_manager,
-            recorder=recorder,
-            ctx=ctx,
-            inputs=inputs,
-            input_products=_collect_input_products(node, plan=plan, ctx=ctx),
-            call=_role_call(
-                node, plan=plan, registry_cfg=registry_cfg, ctx=ctx, inputs=inputs
-            ),
-            value_store=value_store,
-        )
+        input_products = _collect_input_products(node, plan=plan, ctx=ctx)
+        with _error_dispatch(hook_manager, node, inputs, ctx):
+            _run_node(
+                node,
+                hook_manager=hook_manager,
+                recorder=recorder,
+                ctx=ctx,
+                inputs=inputs,
+                input_products=input_products,
+                call=_role_call(
+                    node, plan=plan, registry_cfg=registry_cfg, ctx=ctx, inputs=inputs
+                ),
+                value_store=value_store,
+            )
 
     return {
         key: value

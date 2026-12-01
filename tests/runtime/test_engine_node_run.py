@@ -286,10 +286,9 @@ def test_global_side_products_run_in_the_same_sequence(
     assert set(new) == {("hist", "out")}
 
 
-def test_global_side_products_do_not_dispatch_errors_today(
+def test_global_side_products_dispatch_errors_like_the_other_paths(
     operations: dict[str, Any],
 ) -> None:
-    """Pinned as is; S4a fixes it in its own commit (the other five paths dispatch)."""
     operations["fail"] = "toy.transform"
     plan = _plan(
         _node("src", "source"),
@@ -305,29 +304,41 @@ def test_global_side_products_do_not_dispatch_errors_today(
             hook_manager=_hooks(events),
         )
 
-    assert events == ["around.enter hist", "before hist", "around.exit hist"]
+    assert events == [
+        "around.enter hist",
+        "before hist",
+        "around.exit hist",
+        "error hist RuntimeError",
+    ]
 
 
-def test_transform_calls_after_node_before_storing_today(
-    operations: dict[str, Any],
+def test_a_transform_runs_after_node_before_the_store_the_other_roles_after(
+    operations: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Pinned as is; observable only through the value store when ``after_node`` raises."""
+    """A transform's ``after_node`` can amend the outputs it is about to store
+    (execution modifiers add fields there); the other roles store first."""
+    events: list[str] = []
+    store_outputs = engine._store_node_outputs
 
-    class Raising(RecordingHooks):
-        def after_node(self, **kwargs: Any) -> None:
-            super().after_node(**kwargs)
-            raise ValueError("after")
+    def recording_store(node_id: str, *args: Any, **kwargs: Any) -> None:
+        events.append(f"store {node_id}")
+        store_outputs(node_id, *args, **kwargs)
 
-    plan = _plan(_node("src", "source"), _node("tr", "transform", inputs=("src",)))
-    store: dict[Key, Any] = {}
+    monkeypatch.setattr(engine, "_store_node_outputs", recording_store)
 
-    with pytest.raises(ValueError, match="after"):
-        store = engine.execute_plan_partition(
-            plan,
-            ctx={},
-            hook_manager=cast(HookManager, Raising([], error_hook=False)),
-        )
-    assert store == {}
+    engine.execute_plan_partition(_chain(), ctx={}, hook_manager=_hooks(events))
+
+    order = [e.split(" {")[0] for e in events if e.startswith(("store", "after"))]
+    assert order == [
+        "store src",
+        "after src",
+        "after tr",
+        "store tr",
+        "store obs",
+        "after obs",
+        "store sink",
+        "after sink",
+    ]
 
 
 def test_dataset_sinks_pass_the_datasets_in_the_sink_context(
