@@ -35,6 +35,3 @@ def default_run_outdir_for_plan(plan_file: Path) -> Path:
     if plan_file.parent.name == "compile":
         return plan_file.parent.parent
     return plan_file.parent
-
-
-_default_run_outdir = default_run_outdir_for_plan
