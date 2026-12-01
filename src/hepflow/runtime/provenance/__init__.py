@@ -5,8 +5,6 @@ from hepflow.runtime.provenance.inspect import (
     format_provenance_artifact,
     format_provenance_graph,
     format_provenance_summary,
-    operation_resource_records,
-    resolve_operation_resources,
 )
 from hepflow.runtime.provenance.model import (
     ExecutionRecord,
@@ -19,7 +17,6 @@ from hepflow.runtime.provenance.recorder import (
     ProvenanceRecorder,
     ensure_runtime_provenance,
 )
-from hepflow.runtime.provenance.resources import warn_resource_fallback
 from hepflow.runtime.provenance.store import (
     PROVENANCE_VERSION,
     ProvenanceStore,
@@ -43,9 +40,6 @@ __all__ = [
     "format_provenance_graph",
     "format_provenance_summary",
     "load_provenance_document",
-    "operation_resource_records",
-    "resolve_operation_resources",
-    "warn_resource_fallback",
     "write_artifact_provenance_records",
     "write_provenance_document",
 ]

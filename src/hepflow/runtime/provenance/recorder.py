@@ -4,7 +4,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from hepflow.model import ResolvedResource
 from hepflow.runtime.provenance.model import ExecutionRecord, OperationRecord
 from hepflow.runtime.provenance.store import ProvenanceStore
 
@@ -61,9 +60,6 @@ class ProvenanceRecorder:
         )
         self._store.register_operation_record(execution, operation)
 
-    def record_resource(self, resource: ResolvedResource) -> None:
-        self._store.register_resource(resource)
-
     def record_operation_record(self, record: dict[str, Any]) -> None:
         execution = ExecutionRecord.from_obj(record)
         operation = OperationRecord.from_obj(record.get("operation"))
@@ -119,13 +115,6 @@ def ensure_runtime_provenance(ctx: dict[str, Any]) -> ProvenanceRecorder:
     return recorder
 
 
-def runtime_provenance_from_ctx(
-    ctx: dict[str, Any] | None,
-) -> ProvenanceRecorder | None:
-    recorder = (ctx or {}).get("provenance")
-    return recorder if isinstance(recorder, ProvenanceRecorder) else None
-
-
 def _partition_id(partition: dict[str, Any] | None) -> str | None:
     if not isinstance(partition, dict):
         return None
@@ -144,5 +133,4 @@ def _drop_none(value: dict[str, Any]) -> dict[str, Any]:
 __all__ = [
     "ProvenanceRecorder",
     "ensure_runtime_provenance",
-    "runtime_provenance_from_ctx",
 ]
