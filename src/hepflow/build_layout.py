@@ -77,6 +77,45 @@ class BuildPaths:
     def artifact(self, kind: str, filename: str | Path) -> Path:
         return self.artifact_dir(kind) / filename
 
+    def writer_output_path(
+        self,
+        template: str,
+        *,
+        when: str,
+        values: Mapping[str, str],
+        partitioned: bool = True,
+    ) -> Path:
+        """
+        Where a writer sink's ``path`` template puts its file.
+
+        ``values`` fills the tokens ``{dataset}``, ``{part}``, ``{partition_id}`` and
+        ``{node_id}``; a template that uses any of them is used as written. Otherwise a
+        ``partition_end`` writer of a partition (``partitioned``) gets
+        ``<stem>/<dataset>/<part><suffix>``. A relative result is placed in the ``files``
+        family. The compiler passes the token names themselves as values to claim the path
+        before any partition exists, so the claim and the file cannot drift apart.
+        """
+        path = Path(template)
+        if any("{" + key + "}" in template for key in values):
+            path = Path(template.format(**values))
+        elif when == "partition_end" and partitioned:
+            path = (
+                path.with_suffix("")
+                / str(values["dataset"])
+                / (str(values["part"]) + path.suffix)
+            )
+        return path if path.is_absolute() else self.artifact("files", path)
+
+    def render_output_path(self, out: str | Path, *, op: str | None) -> Path:
+        """Where a render sink writes ``out``: ``.png`` without a suffix, family by ``op``."""
+        path = Path(out)
+        if not path.suffix:
+            path = path.with_suffix(".png")
+        if path.is_absolute():
+            return path
+        family = "tables" if op == "hep.render.cutflow_csv" else "plots"
+        return self.artifact(family, path)
+
     def provenance_dir(self) -> Path:
         if self.run_dir is not None:
             return self.run_dir / "provenance"

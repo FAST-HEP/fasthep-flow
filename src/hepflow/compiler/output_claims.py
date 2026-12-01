@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import posixpath
+import string
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -147,12 +148,9 @@ def _render_output_claims(
     else:
         return []
 
-    out_path = Path(str(raw_out))
-    if not out_path.suffix:
-        out_path = out_path.with_suffix(".png")
-    if not out_path.is_absolute():
-        family = "tables" if spec.get("op") == "hep.render.cutflow_csv" else "plots"
-        out_path = BuildPaths(root=Path()).artifact(family, out_path)
+    out_path = BuildPaths(root=Path()).render_output_path(
+        str(raw_out), op=spec.get("op")
+    )
     return [
         OutputClaim(
             key=_path_key(out_path),
@@ -190,42 +188,36 @@ def _reserved_run_artifact_claims() -> list[OutputClaim]:
     ]
 
 
+_CLAIM_TOKENS = ("dataset", "part", "partition_id", "node_id")
+
+
 def _writer_claim_path(
     raw_path: str,
     *,
     when: str,
     node: ExecutionNode,
 ) -> Path | None:
-    path_template = raw_path
-    for token, value in {
-        "node_id": node.id,
-    }.items():
-        path_template = path_template.replace("{" + token + "}", value)
-
-    if "{" in path_template or "}" in path_template:
-        allowed_tokens = {"dataset", "part", "partition_id"}
-        unresolved = _format_tokens(path_template)
-        if unresolved - allowed_tokens:
-            return None
-        path = Path(path_template)
-    else:
-        path = Path(path_template)
-        if when == "partition_end":
-            path = path.with_suffix("") / "{dataset}" / ("{part}" + path.suffix)
-
-    if not path.is_absolute():
-        path = BuildPaths(root=Path()).artifact("files", path)
-    return path
+    """The path a writer claims; the partition tokens stay as ``{dataset}`` and so on."""
+    unknown = _format_tokens(raw_path) - set(_CLAIM_TOKENS)
+    if unknown:
+        return None
+    values = {token: "{" + token + "}" for token in _CLAIM_TOKENS}
+    values["node_id"] = node.id
+    return BuildPaths(root=Path()).writer_output_path(
+        raw_path, when=when, values=values
+    )
 
 
 def _format_tokens(value: str) -> set[str]:
-    tokens: set[str] = set()
-    parts = value.split("{")
-    for part in parts[1:]:
-        token = part.split("}", 1)[0]
-        if token:
-            tokens.add(token)
-    return tokens
+    """The ``{token}`` names in ``value``; a malformed template reports ``{"?"}``."""
+    try:
+        return {
+            field
+            for _text, field, _spec, _conversion in string.Formatter().parse(value)
+            if field
+        }
+    except ValueError:
+        return {"?"}
 
 
 def _path_key(path: Path) -> tuple[str, str]:

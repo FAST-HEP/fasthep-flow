@@ -122,9 +122,7 @@ def operations(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         check(observer_name)
         return {"o": True}
 
-    def run_sink_located(
-        *, sink_name: str, ctx: dict[str, Any], **_: Any
-    ) -> tuple[Any, None]:
+    def run_sink(*, sink_name: str, ctx: dict[str, Any], **_: Any) -> tuple[Any, None]:
         check(sink_name)
         state["sink_ctx"] = {k: ctx.get(k) for k in ("datasets", "x")}
         return {}, None
@@ -132,7 +130,7 @@ def operations(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(engine, "run_source", run_source)
     monkeypatch.setattr(engine, "run_transform", run_transform)
     monkeypatch.setattr(engine, "run_observer", run_observer)
-    monkeypatch.setattr(engine, "run_sink_located", run_sink_located)
+    monkeypatch.setattr(engine, "run_sink", run_sink)
     return state
 
 

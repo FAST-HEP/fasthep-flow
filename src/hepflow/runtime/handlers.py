@@ -25,30 +25,11 @@ def run_sink(
     ctx: dict[str, Any],
     meta: dict[str, Any] | None = None,
     registry_cfg: dict[str, Any] | None,
-) -> OutputResult | Any:
-    return run_sink_located(
-        sink_name=sink_name,
-        target=target,
-        params=params,
-        ctx=ctx,
-        meta=meta,
-        registry_cfg=registry_cfg,
-    )[0]
-
-
-def run_sink_located(
-    *,
-    sink_name: str,
-    target: Any,
-    params: dict[str, Any],
-    ctx: dict[str, Any],
-    meta: dict[str, Any] | None = None,
-    registry_cfg: dict[str, Any] | None,
 ) -> tuple[OutputResult | Any, Path]:
     """Run a sink and also return the artifact root Flow allocated for it."""
     _spec, impl = load_runtime_spec_and_impl(registry_cfg, "sinks", sink_name)
     sink_ctx = _sink_runtime_context(ctx=ctx, registry_cfg=registry_cfg)
-    return _run_writer_like_sink_located(
+    return run_sink_impl(
         sink_name=sink_name,
         impl=impl,
         target=target,
@@ -73,26 +54,7 @@ def _sink_runtime_context(
     return sink_ctx
 
 
-def _run_writer_like_sink(
-    *,
-    sink_name: str,
-    impl: Any,
-    target: Any,
-    params: dict[str, Any],
-    ctx: dict[str, Any] | None = None,
-    meta: dict[str, Any] | None = None,
-) -> OutputResult | Any:
-    return _run_writer_like_sink_located(
-        sink_name=sink_name,
-        impl=impl,
-        target=target,
-        params=params,
-        ctx=ctx,
-        meta=meta,
-    )[0]
-
-
-def _run_writer_like_sink_located(
+def run_sink_impl(
     *,
     sink_name: str,
     impl: Any,
@@ -231,7 +193,6 @@ def _resolve_writer_paths_for_context(
     meta: dict[str, Any],
 ) -> dict[str, Any]:
     path_template = str(params["path"])
-    path = Path(path_template)
     partition = dict(ctx.get("partition") or {})
     values = {
         "dataset": ctx.get("dataset_name") or partition.get("dataset") or "dataset",
@@ -239,18 +200,12 @@ def _resolve_writer_paths_for_context(
         "partition_id": partition.get("id") or partition.get("part") or "partition",
         "node_id": meta.get("node_id") or meta.get("stage_id") or "sink",
     }
-
-    if any("{" + key + "}" in path_template for key in values):
-        path = Path(path_template.format(**values))
-    elif when == "partition_end" and partition:
-        path = (
-            path.with_suffix("")
-            / str(values["dataset"])
-            / (str(values["part"]) + Path(path_template).suffix)
-        )
-
-    if not path.is_absolute():
-        path = BuildPaths.from_ctx(ctx).artifact("files", path)
+    path = BuildPaths.from_ctx(ctx).writer_output_path(
+        path_template,
+        when=when,
+        values={key: str(value) for key, value in values.items()},
+        partitioned=bool(partition),
+    )
 
     resolved = dict(params)
     resolved["path"] = str(_absolute(path))
@@ -306,13 +261,9 @@ def _derive_artifact_output_path(
         or meta.get("node_id")
         or "artifact"
     )
-    out_path = Path(str(out))
-    if not out_path.suffix:
-        out_path = out_path.with_suffix(".png")
-    if not out_path.is_absolute():
-        spec = dict(params.get("spec") or {})
-        family = "tables" if spec.get("op") == "hep.render.cutflow_csv" else "plots"
-        out_path = BuildPaths.from_ctx(ctx).artifact(family, out_path)
+    out_path = BuildPaths.from_ctx(ctx).render_output_path(
+        str(out), op=dict(params.get("spec") or {}).get("op")
+    )
     return str(_absolute(out_path))
 
 
@@ -325,12 +276,9 @@ def run_observer(
     ctx: dict[str, Any] | None = None,
 ) -> Any:
     spec, impl = load_runtime_spec_and_impl(registry_cfg, "observers", observer_name)
-    _validate_component_call(
-        spec=spec,
-        target=target,
-        params=params,
-        component_type="observer",
-    )
+    if target is None:
+        raise ValueError("Observer target is None")
+    _validate_required_params(spec=spec, params=params)
     return impl(target=target, **params, ctx=component_context(ctx))
 
 
@@ -357,18 +305,6 @@ def run_transform(
     spec, impl = load_runtime_spec_and_impl(registry_cfg, "transforms", transform_name)
     _validate_transform_call(spec=spec, inputs=inputs, params=params)
     return impl(**inputs, **params, ctx=component_context(ctx))
-
-
-def _validate_component_call(
-    *,
-    spec: Any,
-    target: Any,
-    params: dict[str, Any],
-    component_type: str,
-) -> None:
-    if target is None:
-        raise ValueError(f"{component_type.capitalize()} target is None")
-    _validate_required_params(spec=spec, params=params)
 
 
 def _validate_required_params(*, spec: Any, params: dict[str, Any]) -> None:
