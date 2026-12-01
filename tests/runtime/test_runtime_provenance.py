@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from hepflow.model import ResolvedResource
 from hepflow.model.plan import ExecutionPartition, ExecutionPlan
 from hepflow.runtime.provenance import (
     PROVENANCE_VERSION,
@@ -15,7 +14,6 @@ from hepflow.runtime.provenance import (
     ProvenanceRecorder,
     ProvenanceStore,
     load_provenance_document,
-    resolve_operation_resources,
     write_artifact_provenance_records,
     write_provenance_document,
 )
@@ -50,42 +48,6 @@ def test_operation_provenance_records_symbols_only() -> None:
     ]
 
 
-def test_resolved_resource_serialisation_excludes_runtime_value() -> None:
-    recorder = ProvenanceRecorder()
-    runtime_value = object()
-
-    recorder.record_resource(
-        ResolvedResource(
-            id="cms.pileup.2024",
-            kind="correctionlib",
-            value=runtime_value,
-            requested_era="RunIII2024Summer24",
-            selected_era="2023_Summer23",
-            path="/cvmfs/example/puWeights.json.gz",
-            correction="Collisions2023",
-            fallback=True,
-            reason="no 2024 payload",
-        )
-    )
-
-    resources = recorder.serialise_resources()
-
-    assert resources == {
-        "cms.pileup.2024": {
-            "kind": "correctionlib",
-            "requested_era": "RunIII2024Summer24",
-            "selected": {
-                "era": "2023_Summer23",
-                "path": "/cvmfs/example/puWeights.json.gz",
-                "correction": "Collisions2023",
-                "fallback": True,
-                "reason": "no 2024 payload",
-            },
-        }
-    }
-    assert "value" not in json.dumps(resources)
-
-
 def test_store_validates_resource_references() -> None:
     recorder = ProvenanceRecorder()
     with recorder.operation_context(
@@ -116,12 +78,9 @@ def test_repeated_operations_preserve_order_and_resources_deduplicate() -> None:
         recorder.record_operation(inputs={"symbols": ["a"]}, outputs={"symbols": ["b"]})
         recorder.record_operation(inputs={"symbols": ["b"]}, outputs={"symbols": ["c"]})
 
-    recorder.record_resource(
-        ResolvedResource(id="resource", kind="test", value=object(), path="first")
-    )
-    recorder.record_resource(
-        ResolvedResource(id="resource", kind="test", value=object(), path="first")
-    )
+    first = {"kind": "test", "selected": {"path": "first"}}
+    recorder.record_resource_record("resource", first)
+    recorder.record_resource_record("resource", first)
 
     execution = recorder.serialise_executions()["stage.Build::events__data__0"]
     assert execution["operations"] == [
@@ -133,37 +92,31 @@ def test_repeated_operations_preserve_order_and_resources_deduplicate() -> None:
 
 def test_resource_id_conflict_fails_clearly() -> None:
     recorder = ProvenanceRecorder()
-    recorder.record_resource(
-        ResolvedResource(
-            id="resource",
-            kind="test",
-            value=object(),
-            path="logical",
-            metadata={
-                "selected": {
-                    "resolved_path": "payload-a",
-                    "sha256": "a" * 64,
-                }
+    recorder.record_resource_record(
+        "resource",
+        {
+            "kind": "test",
+            "selected": {
+                "path": "logical",
+                "resolved_path": "payload-a",
+                "sha256": "a" * 64,
             },
-        )
+        },
     )
 
     with pytest.raises(
         ValueError, match="Resource 'resource' changed during execution"
     ):
-        recorder.record_resource(
-            ResolvedResource(
-                id="resource",
-                kind="test",
-                value=object(),
-                path="logical",
-                metadata={
-                    "selected": {
-                        "resolved_path": "payload-b",
-                        "sha256": "b" * 64,
-                    }
+        recorder.record_resource_record(
+            "resource",
+            {
+                "kind": "test",
+                "selected": {
+                    "path": "logical",
+                    "resolved_path": "payload-b",
+                    "sha256": "b" * 64,
                 },
-            )
+            },
         )
 
 
@@ -217,30 +170,6 @@ def test_resource_selected_fingerprint_survives_record_round_trip() -> None:
     assert round_tripped == resource
 
 
-def test_inspection_resolves_operation_resources() -> None:
-    execution = {
-        "resources": {
-            "cms.pileup.2024": {
-                "kind": "correctionlib",
-                "selected": {"path": "/cvmfs/example/puWeights.json.gz"},
-            }
-        }
-    }
-    operation = {
-        "inputs": {
-            "symbols": ["Pileup_nTrueInt"],
-            "resources": ["cms.pileup.2024"],
-        }
-    }
-
-    assert resolve_operation_resources(operation, execution) == {
-        "cms.pileup.2024": {
-            "kind": "correctionlib",
-            "selected": {"path": "/cvmfs/example/puWeights.json.gz"},
-        }
-    }
-
-
 def test_runtime_operation_provenance_persists_to_execution_index(
     tmp_path: Path,
 ) -> None:
@@ -255,18 +184,19 @@ def test_runtime_operation_provenance_persists_to_execution_index(
         )
     ]
     recorder = ProvenanceRecorder()
-    recorder.record_resource(
-        ResolvedResource(
-            id="cms.pileup.2024",
-            kind="correctionlib",
-            value=object(),
-            requested_era="RunIII2024Summer24",
-            selected_era="2023_Summer23",
-            path="/cvmfs/example/puWeights.json.gz",
-            correction="Collisions2023",
-            fallback=True,
-            reason="no 2024 payload",
-        )
+    recorder.record_resource_record(
+        "cms.pileup.2024",
+        {
+            "kind": "correctionlib",
+            "requested_era": "RunIII2024Summer24",
+            "selected": {
+                "era": "2023_Summer23",
+                "path": "/cvmfs/example/puWeights.json.gz",
+                "correction": "Collisions2023",
+                "fallback": True,
+                "reason": "no 2024 payload",
+            },
+        },
     )
     with recorder.operation_context(
         node_id="stage.PileupWeights",
@@ -377,8 +307,8 @@ def test_artifact_provenance_records_product_inputs(tmp_path: Path) -> None:
 def test_store_can_merge_worker_records() -> None:
     left = ProvenanceStore()
     right = ProvenanceStore()
-    right.register_resource(
-        ResolvedResource(id="resource", kind="test", value=object(), path="worker")
+    right.register_resource_record(
+        "resource", {"kind": "test", "selected": {"path": "worker"}}
     )
     right.register_operation_record(
         execution=_execution("stage.Build::events__data__0"),

@@ -13,7 +13,6 @@ from typing import Any
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.dataset_units import unit_dir
 from hepflow.compiler.per_dataset import per_dataset_enabled
-from hepflow.model import ResolvedResource
 from hepflow.model.plan import ExecutionPlan
 from hepflow.runtime.provenance.model import (
     ExecutionRecord,
@@ -21,7 +20,6 @@ from hepflow.runtime.provenance.model import (
     ProvenanceDocument,
     ResolvedResourceRecord,
 )
-from hepflow.runtime.provenance.resources import resolved_resource_record
 
 PROVENANCE_VERSION = "3.0"
 
@@ -48,12 +46,6 @@ class ProvenanceStore:
             dataset=execution.dataset,
             partition=execution.partition,
             operations=operations,
-        )
-
-    def register_resource(self, resource: ResolvedResource) -> None:
-        self._register_resolved_resource_record(
-            resource.id,
-            resolved_resource_record(resource),
         )
 
     def register_resource_record(

@@ -29,9 +29,6 @@ class PartitionBoundaryResult:
     partition: ExecutionPartition
     products: list[BoundaryProduct]
 
-    def value_store(self) -> dict[tuple[str, str], Any]:
-        return boundary_products_to_value_store(self.products)
-
 
 @dataclass(slots=True, frozen=True)
 class ProductDescriptor:
@@ -93,22 +90,14 @@ class ProductAccumulator:
         self.dataset_name = dataset_name
         self._combined: dict[tuple[str, str], Any] = {}
         self._collected: dict[tuple[str, str], list[Any]] = {}
-        self._collected_products: list[BoundaryProduct] = []
-        self._partitions_by_id: dict[str, ExecutionPartition] = {}
-
-    @property
-    def combined_count(self) -> int:
-        return len(self._combined)
-
-    @property
-    def collected_count(self) -> int:
-        return sum(len(values) for values in self._collected.values())
 
     def add_result(self, result: PartitionBoundaryResult) -> None:
-        self._add_products(result.products, partition=result.partition)
+        self._add_values(
+            [(product.key(), product.value) for product in result.products]
+        )
 
     def add_value_store(self, value_store: Mapping[tuple[str, str], Any]) -> None:
-        self._add_values(list(value_store.items()), collected_products=[])
+        self._add_values(list(value_store.items()))
 
     def finalize(self) -> dict[tuple[str, str], Any]:
         store = dict(self._combined)
@@ -122,48 +111,13 @@ class ProductAccumulator:
             )
         return store
 
-    def collected_partition_results(self) -> list[PartitionBoundaryResult]:
-        grouped: dict[str, list[BoundaryProduct]] = {}
-        for product in self._collected_products:
-            if product.partition_id is None:
-                continue
-            grouped.setdefault(product.partition_id, []).append(product)
-        return [
-            PartitionBoundaryResult(
-                partition=self._partitions_by_id[partition_id],
-                products=products,
-            )
-            for partition_id, products in grouped.items()
-            if partition_id in self._partitions_by_id
-        ]
-
-    def _add_products(
-        self,
-        products: list[BoundaryProduct],
-        *,
-        partition: ExecutionPartition,
-    ) -> None:
-        self._add_values(
-            [(product.key(), product.value) for product in products],
-            collected_products=products,
-            partition=partition,
-        )
-
     def _add_values(
         self,
         values: list[tuple[tuple[str, str], Any]],
-        *,
-        collected_products: list[BoundaryProduct],
-        partition: ExecutionPartition | None = None,
     ) -> None:
         next_combined = dict(self._combined)
         next_collected = {key: list(items) for key, items in self._collected.items()}
-        next_collected_products = list(self._collected_products)
-        next_partitions_by_id = dict(self._partitions_by_id)
-        if partition is not None:
-            next_partitions_by_id[partition.id] = partition
 
-        products_by_key = {product.key(): product for product in collected_products}
         for key, value in values:
             handler = _handler_for_key(self.plan, self.runtime_registry, key)
             if handler is not None and handler.combine is not None:
@@ -182,14 +136,9 @@ class ProductAccumulator:
                 continue
 
             next_collected.setdefault(key, []).append(value)
-            product = products_by_key.get(key)
-            if product is not None:
-                next_collected_products.append(product)
 
         self._combined = next_combined
         self._collected = next_collected
-        self._collected_products = next_collected_products
-        self._partitions_by_id = next_partitions_by_id
 
 
 def plan_partition_boundary(
@@ -329,12 +278,6 @@ def boundary_products_to_value_store(
     }
 
 
-def partition_boundary_results_to_value_stores(
-    results: list[PartitionBoundaryResult],
-) -> list[dict[tuple[str, str], Any]]:
-    return [result.value_store() for result in results]
-
-
 def reduce_product_values(
     plan: ExecutionPlan,
     runtime_registry: RuntimeRegistry,
@@ -399,27 +342,6 @@ def _accepts_var_kwargs(func: Any) -> bool:
         parameter.kind == inspect.Parameter.VAR_KEYWORD
         for parameter in signature.parameters.values()
     )
-
-
-def format_partition_boundary(boundary: list[BoundaryOutputSpec]) -> str:
-    lines = ["partition boundary:"]
-    for spec in boundary:
-        reasons = ", ".join(spec.reasons)
-        lines.append(
-            f"  {spec.node_id}.{spec.output_name:<16} "
-            f"{spec.kind:<10} {spec.policy.representation:<10} {reasons}"
-        )
-    return "\n".join(lines)
-
-
-def format_partition_boundary_result(result: PartitionBoundaryResult) -> str:
-    lines = [f"partition {result.partition.id} retained:"]
-    for product in result.products:
-        lines.append(
-            f"  {product.node_id}.{product.output_name:<16} "
-            f"{product.kind:<10} {product.representation}"
-        )
-    return "\n".join(lines)
 
 
 def _boundary_policy(

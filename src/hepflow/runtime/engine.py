@@ -942,10 +942,6 @@ def _execute_sinks(
             )
 
 
-_merge_partition_value_stores = merge_partition_value_stores
-_execute_final_sinks = execute_final_nodes
-
-
 def _resolve_source_params(
     params: dict[str, Any],
     *,
