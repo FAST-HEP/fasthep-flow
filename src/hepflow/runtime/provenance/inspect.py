@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from hepflow.build_layout import BuildPaths
+from hepflow.utils import read_json
 
 GraphFormat = str
 
@@ -197,10 +198,7 @@ def _load_bundle(
 def _read_json(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise FileNotFoundError(f"Provenance file not found: {path}")
-    doc = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(doc, dict):
-        raise ValueError(f"Expected JSON object in {path}")
-    return doc
+    return read_json(path)
 
 
 def _find_outdir_for_artifact(path: Path) -> Path:

@@ -25,8 +25,12 @@ def write_json(obj: dict[str, Any], path: str | Path) -> str:
 
 
 def read_json(path: str | Path) -> dict[str, Any]:
+    """Read a JSON file that must hold an object."""
     with Path(path).open(encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object in {path}")
+    return data
 
 
 def _umask() -> int:

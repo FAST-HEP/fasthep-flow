@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +7,7 @@ from hepflow.build_layout import BuildPaths
 from hepflow.model.io import OutputResult
 from hepflow.model.plan import ExecutionPlan
 from hepflow.registry.loaders import load_runtime_spec_and_impl
+from hepflow.utils import read_json
 
 
 def run_workflow_reports(
@@ -77,8 +77,8 @@ def provenance_report_context(
             f"Provenance execution index not found: {execution_path}"
         )
 
-    manifest = _read_json(manifest_path)
-    execution = _read_json(execution_path)
+    manifest = read_json(manifest_path)
+    execution = read_json(execution_path)
     artifacts = _artifact_context(manifest)
     resources = _resource_context(execution)
     executions = _execution_context(execution)
@@ -283,13 +283,6 @@ def _workflow_dir(plan: ExecutionPlan) -> str | None:
     if isinstance(workflow_path, str) and workflow_path.strip():
         return str(Path(workflow_path).parent)
     return None
-
-
-def _read_json(path: Path) -> dict[str, Any]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError(f"Expected JSON object in {path}")
-    return data
 
 
 __all__ = [

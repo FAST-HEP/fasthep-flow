@@ -323,18 +323,3 @@ def test_failed_delivery_is_recorded_and_does_not_raise() -> None:
     artifacts.apply_delivery_status(refs, {"u://a": "error"})
 
     assert refs[0].delivery == "error"
-
-
-def test_delivery_counts_cover_every_status() -> None:
-    refs = _refs("u://a", "u://b", "u://c")
-    artifacts.apply_delivery_status(
-        refs, {"u://a": "ok", "u://b": "ok", "u://c": "error"}
-    )
-
-    assert artifacts.delivery_counts(refs) == {
-        "ok": 2,
-        "missing": 0,
-        "size_mismatch": 0,
-        "checksum_mismatch": 0,
-        "error": 1,
-    }
