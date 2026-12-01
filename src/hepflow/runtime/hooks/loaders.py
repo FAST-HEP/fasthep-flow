@@ -11,53 +11,46 @@ def load_hook_spec(
     registry_cfg: dict[str, Any],
     kind: str,
 ) -> RuntimeComponentSpec:
-    entry = _hook_entry(registry_cfg, kind)
-    spec_ref = entry.get("spec")
-    if not is_object_ref(spec_ref):
-        raise TypeError(
-            f"Execution hook '{kind}' must define string 'spec' as 'module:object'"
-        )
-    spec_obj = load_object(spec_ref)
-    return RuntimeComponentSpec.from_obj(spec_obj)
+    spec_ref = _object_ref(registry_cfg, kind, "spec")
+    return RuntimeComponentSpec.from_obj(load_object(spec_ref))
 
 
 def hook_spec_events(spec: RuntimeComponentSpec) -> list[str]:
-    lifecycle = dict(spec.lifecycle or {})
-    events = lifecycle.get("events")
-    if events is None:
-        events = []
-    if not isinstance(events, list) or not all(
-        isinstance(event, str) and event for event in events
-    ):
-        raise ValueError(
-            f"Hook spec {spec.name!r} lifecycle.events must be a list of strings"
-        )
-    return list(events)
+    events = dict(spec.lifecycle or {}).get("events")
+    return _checked_string_list(
+        [] if events is None else events, spec, "lifecycle.events"
+    )
 
 
 def hook_spec_context_symbols(spec: RuntimeComponentSpec) -> list[str]:
-    result = dict(spec.result or {})
-    context = result.get("context") or []
-    if not isinstance(context, list) or not all(
-        isinstance(item, str) and item for item in context
+    context = dict(spec.result or {}).get("context") or []
+    return _checked_string_list(context, spec, "result.context")
+
+
+def _checked_string_list(
+    value: Any, spec: RuntimeComponentSpec, where: str
+) -> list[str]:
+    if not isinstance(value, list) or not all(
+        isinstance(item, str) and item for item in value
     ):
-        raise ValueError(
-            f"Hook spec {spec.name!r} result.context must be a list of strings"
-        )
-    return list(context)
+        raise ValueError(f"Hook spec {spec.name!r} {where} must be a list of strings")
+    return list(value)
 
 
 def load_hook_impl(
     registry_cfg: dict[str, Any],
     kind: str,
 ) -> Any:
-    entry = _hook_entry(registry_cfg, kind)
-    impl_ref = entry.get("impl")
-    if not is_object_ref(impl_ref):
+    return load_object(_object_ref(registry_cfg, kind, "impl"))
+
+
+def _object_ref(registry_cfg: dict[str, Any], kind: str, key: str) -> str:
+    ref = _hook_entry(registry_cfg, kind).get(key)
+    if not is_object_ref(ref):
         raise TypeError(
-            f"Execution hook '{kind}' must define string 'impl' as 'module:object'"
+            f"Execution hook '{kind}' must define string '{key}' as 'module:object'"
         )
-    return load_object(impl_ref)
+    return str(ref)
 
 
 def _hook_entry(registry_cfg: dict[str, Any], kind: str) -> dict[str, Any]:
