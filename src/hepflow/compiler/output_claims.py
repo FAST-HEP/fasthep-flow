@@ -6,7 +6,6 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from hepflow.build_layout import BuildPaths
-from hepflow.model.lifecycle import normalize_lifecycle_event
 from hepflow.model.plan import ExecutionNode, ExecutionPlan
 
 
@@ -54,7 +53,7 @@ def partition_writer_roots(plan: ExecutionPlan) -> list[str]:
         raw_path = dict(node.params or {}).get("path")
         if not isinstance(raw_path, str) or not raw_path.strip():
             continue
-        when = _sink_when(node)
+        when = node.sink_when
         if when != "partition_end":
             continue
         claim = _writer_claim_path(raw_path, when=when, node=node)
@@ -97,7 +96,7 @@ def _writer_path_claims(
     if not isinstance(raw_path, str) or not raw_path.strip():
         return []
 
-    when = _sink_when(node)
+    when = node.sink_when
     resolved_path = _writer_claim_path(raw_path, when=when, node=node)
     if resolved_path is None:
         return []
@@ -189,11 +188,6 @@ def _reserved_run_artifact_claims() -> list[OutputClaim]:
         )
         for path in reserved_paths
     ]
-
-
-def _sink_when(node: ExecutionNode) -> str:
-    default = "run_end" if str(node.impl).startswith("hep.render.") else "partition_end"
-    return normalize_lifecycle_event(dict(node.params or {}).get("when") or default)
 
 
 def _writer_claim_path(
