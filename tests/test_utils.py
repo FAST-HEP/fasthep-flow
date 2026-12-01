@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from hepflow.utils import atomic_write_bytes, drop_none, write_json_atomic
+from hepflow.utils import (
+    accepts_keyword,
+    atomic_write_bytes,
+    drop_none,
+    filter_keywords,
+    write_json_atomic,
+)
 
 
 def test_atomic_write_replaces_and_leaves_no_temporary_file(tmp_path: Path) -> None:
@@ -63,3 +69,32 @@ def test_drop_none_keeps_falsy_values() -> None:
         "c": "",
         "d": False,
     }
+
+
+def _named(a: int, *, b: int = 0) -> None: ...
+
+
+def _variadic(**kwargs: object) -> None: ...
+
+
+def _positional_only(a: int, /) -> None: ...
+
+
+def test_accepts_keyword_by_name_or_var_keyword() -> None:
+    assert accepts_keyword(_named, "a")
+    assert accepts_keyword(_named, "b")
+    assert not accepts_keyword(_named, "c")
+    assert accepts_keyword(_variadic, "anything")
+    assert not accepts_keyword(_positional_only, "a")
+
+
+def test_accepts_keyword_is_false_when_the_signature_is_unreadable() -> None:
+    assert not accepts_keyword(object(), "a")
+
+
+def test_filter_keywords_drops_what_the_callee_does_not_take() -> None:
+    kwargs = {"a": 1, "b": 2, "c": 3}
+
+    assert filter_keywords(_named, kwargs) == {"a": 1, "b": 2}
+    assert filter_keywords(_variadic, kwargs) == kwargs
+    assert filter_keywords(_positional_only, kwargs) == {}

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +15,7 @@ from hepflow.model.products import (
 )
 from hepflow.registry.runtime import RuntimeRegistry
 from hepflow.runtime.artifacts import validate_artifact_reference_like
+from hepflow.utils import filter_keywords
 
 _SCOPE_RANK = {
     "partition": 0,
@@ -256,15 +256,8 @@ def _materialize_boundary_value(
         "destination_scope": "partition",
         "ctx": runtime_ctx,
     }
-    build_paths = BuildPaths(root=Path(str(outdir)))
-    if _accepts_keyword(materialize, "build_paths"):
-        kwargs["build_paths"] = build_paths
-    call_kwargs = {
-        key: value
-        for key, value in kwargs.items()
-        if key in _accepted_keywords(materialize) or _accepts_var_kwargs(materialize)
-    }
-    result = materialize(value, **call_kwargs)
+    kwargs["build_paths"] = BuildPaths(root=Path(str(outdir)))
+    result = materialize(value, **filter_keywords(materialize, kwargs))
     if isinstance(result, dict) and "value" in result:
         return result["value"]
     return result
@@ -303,37 +296,6 @@ def reduce_product_values(
         return list(values)
 
     return values[0] if len(values) == 1 else list(values)
-
-
-def _accepted_keywords(func: Any) -> set[str]:
-    try:
-        signature = inspect.signature(func)
-    except (TypeError, ValueError):
-        return set()
-    return {
-        name
-        for name, parameter in signature.parameters.items()
-        if parameter.kind
-        in {
-            inspect.Parameter.KEYWORD_ONLY,
-            inspect.Parameter.POSITIONAL_OR_KEYWORD,
-        }
-    }
-
-
-def _accepts_keyword(func: Any, name: str) -> bool:
-    return name in _accepted_keywords(func) or _accepts_var_kwargs(func)
-
-
-def _accepts_var_kwargs(func: Any) -> bool:
-    try:
-        signature = inspect.signature(func)
-    except (TypeError, ValueError):
-        return False
-    return any(
-        parameter.kind == inspect.Parameter.VAR_KEYWORD
-        for parameter in signature.parameters.values()
-    )
 
 
 def _boundary_policy(

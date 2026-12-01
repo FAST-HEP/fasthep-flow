@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import pickle
@@ -114,6 +115,34 @@ def ensure_dir(path: str | Path) -> Path:
 def drop_none(data: dict[str, Any]) -> dict[str, Any]:
     """Return ``data`` without the keys whose value is ``None``."""
     return {key: value for key, value in data.items() if value is not None}
+
+
+def _keyword_parameters(func: Any) -> tuple[set[str], bool]:
+    """The names ``func`` takes by keyword and whether it also takes ``**kwargs``."""
+    try:
+        parameters = inspect.signature(func).parameters.values()
+    except (TypeError, ValueError):
+        return set(), False
+    by_keyword = {
+        inspect.Parameter.KEYWORD_ONLY,
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+    }
+    names = {p.name for p in parameters if p.kind in by_keyword}
+    return names, any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
+
+
+def accepts_keyword(func: Any, name: str) -> bool:
+    """Whether ``func(**{name: ...})`` is accepted: a parameter of that name or ``**kwargs``."""
+    names, var_keyword = _keyword_parameters(func)
+    return var_keyword or name in names
+
+
+def filter_keywords(func: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+    """``kwargs`` without the entries ``func`` does not accept (all of them for ``**kwargs``)."""
+    names, var_keyword = _keyword_parameters(func)
+    if var_keyword:
+        return dict(kwargs)
+    return {key: value for key, value in kwargs.items() if key in names}
 
 
 def to_dict(obj: Any) -> Any:

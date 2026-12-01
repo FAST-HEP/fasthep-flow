@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 import re
 from pathlib import Path
 from typing import Any
@@ -9,6 +8,7 @@ from hepflow.build_layout import BuildPaths, output_variation_from_context
 from hepflow.model.plan import ExecutionNode, ExecutionPlan
 from hepflow.registry.loaders import runtime_registry_from_config
 from hepflow.registry.runtime import RuntimeRegistry
+from hepflow.utils import accepts_keyword
 
 
 def materialize_final_products(
@@ -69,20 +69,9 @@ def _call_materialize(
         "output_name": output_name,
         "outdir": outdir,
     }
-    if _accepts_keyword(materialize, "build_paths"):
+    if accepts_keyword(materialize, "build_paths"):
         kwargs["build_paths"] = build_paths
     return materialize(value, **kwargs)
-
-
-def _accepts_keyword(func: Any, name: str) -> bool:
-    try:
-        signature = inspect.signature(func)
-    except (TypeError, ValueError):
-        return False
-    for param in signature.parameters.values():
-        if param.kind == inspect.Parameter.VAR_KEYWORD:
-            return True
-    return name in signature.parameters
 
 
 def product_id(node: ExecutionNode) -> str:
