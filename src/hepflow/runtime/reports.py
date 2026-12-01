@@ -26,9 +26,9 @@ def run_workflow_reports(
     for report in reports:
         report_id = str(report["id"])
         source_name = str(report["source"])
-        context = resolve_report_source(
-            source_name, plan=plan, paths=paths, summary=summary
-        )
+        if source_name != "provenance":
+            raise ValueError(f"Unknown report source: {source_name!r}")
+        context = provenance_report_context(plan=plan, paths=paths, summary=summary)
         outputs = _resolve_report_outputs(report, paths)
         _spec, impl = load_runtime_spec_and_impl(
             plan.registry, "sinks", str(report["op"])
@@ -48,18 +48,6 @@ def run_workflow_reports(
         )
         results.extend(_rendered_report_records(report_id, rendered))
     return results
-
-
-def resolve_report_source(
-    source: str,
-    *,
-    plan: ExecutionPlan,
-    paths: BuildPaths,
-    summary: dict[str, Any],
-) -> dict[str, Any]:
-    if source == "provenance":
-        return provenance_report_context(plan=plan, paths=paths, summary=summary)
-    raise ValueError(f"Unknown report source: {source!r}")
 
 
 def provenance_report_context(
@@ -287,6 +275,5 @@ def _workflow_dir(plan: ExecutionPlan) -> str | None:
 
 __all__ = [
     "provenance_report_context",
-    "resolve_report_source",
     "run_workflow_reports",
 ]
