@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -155,151 +155,33 @@ def execute_plan_partition(
         if _node_outputs_already_available(node, value_store):
             continue
         inputs: dict[str, Any] = {}
-        try:
-            if node.role == "source":
-                with hook_manager.around_node(node=node, inputs=inputs, ctx=ctx):
-                    hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-                    params = _resolve_source_params(
-                        node.params, plan=plan, plan_ctx=ctx
-                    )
-                    if _source_should_read_metadata_only(plan, node, ctx=ctx):
-                        params["metadata_only"] = True
-                    with _operation_context(recorder, node=node, ctx=ctx):
-                        result = run_source(
-                            source_name=node.impl,
-                            params=params,
-                            registry_cfg=registry_cfg,
-                            ctx=ctx,
-                        )
-                    _store_node_outputs(
-                        node.id,
-                        node.outputs,
-                        result,
-                        value_store,
-                        ctx=ctx,
-                    )
-                    hook_manager.after_node(
-                        node=node,
-                        inputs=inputs,
-                        outputs=result,
-                        ctx=ctx,
-                    )
-                continue
-
-            if node.role == "sink":
-                when = _sink_when(node)
-                if when in {"dataset_end", "run_end"}:
+        with _error_dispatch(hook_manager, node, inputs, ctx):
+            input_products = None
+            if node.role != "source":
+                if (
+                    node.role == "sink"
+                    and _validated_sink_when(node) != "partition_end"
+                ):
                     continue
-                if when != "partition_end":
-                    raise ValueError(
-                        f"Unsupported sink execution timing for node {node.id!r}: {when!r}"
-                    )
-
-            inputs = _collect_inputs(node, value_store, plan=plan, ctx=ctx)
-            input_products = _collect_input_products(node, plan=plan, ctx=ctx)
-
-            if node.role == "transform":
-                with (
-                    _input_products_context(ctx, input_products),
-                    hook_manager.around_node(node=node, inputs=inputs, ctx=ctx),
-                ):
-                    hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-                    with _operation_context(recorder, node=node, ctx=ctx):
-                        result = run_transform(
-                            transform_name=node.impl,
-                            inputs=inputs,
-                            params=node.params,
-                            registry_cfg=registry_cfg,
-                            ctx=ctx,
-                        )
-                    hook_manager.after_node(
-                        node=node,
-                        inputs=inputs,
-                        outputs=result,
-                        ctx=ctx,
-                    )
-                    _store_node_outputs(
-                        node.id,
-                        node.outputs,
-                        result,
-                        value_store,
-                        ctx=ctx,
-                    )
-                continue
-
-            if node.role == "observer":
-                with (
-                    _input_products_context(ctx, input_products),
-                    hook_manager.around_node(node=node, inputs=inputs, ctx=ctx),
-                ):
-                    hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-                    target = _default_target(inputs)
-                    with _operation_context(recorder, node=node, ctx=ctx):
-                        result = run_observer(
-                            observer_name=node.impl,
-                            target=target,
-                            params=node.params,
-                            registry_cfg=registry_cfg,
-                            ctx=ctx,
-                        )
-                    _store_node_outputs(
-                        node.id,
-                        node.outputs,
-                        result,
-                        value_store,
-                        ctx=ctx,
-                    )
-                    hook_manager.after_node(
-                        node=node,
-                        inputs=inputs,
-                        outputs=result,
-                        ctx=ctx,
-                    )
-                continue
-
-            if node.role == "sink":
-                with (
-                    _input_products_context(ctx, input_products),
-                    hook_manager.around_node(node=node, inputs=inputs, ctx=ctx),
-                ):
-                    hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-                    target = _sink_target(inputs)
-                    with _operation_context(recorder, node=node, ctx=ctx):
-                        result, artifact_root = run_sink_located(
-                            sink_name=node.impl,
-                            target=target,
-                            params=node.params,
-                            ctx=ctx,
-                            meta=_node_meta(node),
-                            registry_cfg=registry_cfg,
-                        )
-                    _store_node_outputs(
-                        node.id,
-                        node.outputs,
-                        result,
-                        value_store,
-                        ctx=ctx,
-                        artifact_root=artifact_root,
-                        sink=node.impl,
-                    )
-                    hook_manager.after_node(
-                        node=node,
-                        inputs=inputs,
-                        outputs=result,
-                        ctx=ctx,
-                    )
-                continue
-
-            raise ValueError(f"Unknown plan node role: {node.role!r}")
-        except Exception as exc:
-            _dispatch_node_error(
+                inputs.update(_collect_inputs(node, value_store, plan=plan, ctx=ctx))
+                input_products = _collect_input_products(node, plan=plan, ctx=ctx)
+            _run_node(
+                node,
                 hook_manager=hook_manager,
-                node=node,
-                inputs=inputs,
+                recorder=recorder,
                 ctx=ctx,
-                exc=exc,
+                inputs=inputs,
+                input_products=input_products,
+                call=_role_call(
+                    node,
+                    plan=plan,
+                    registry_cfg=registry_cfg,
+                    ctx=ctx,
+                    inputs=inputs,
+                ),
+                value_store=value_store,
+                store_first=node.role != "transform",
             )
-            raise
 
     hook_manager.partition_end(partition=partition, ctx=ctx, value_store=value_store)
     return value_store
@@ -320,6 +202,139 @@ def _dispatch_node_error(
         hook_manager.on_node_error(node=node, inputs=inputs, ctx=ctx, exc=exc)
     except HookDispatchError as hook_exc:
         print(f"Error hook {hook_exc.kind} failed: {hook_exc.cause}")  # noqa: T201
+
+
+NodeCall = Callable[[], tuple[Any, dict[str, Any]]]
+
+
+@contextmanager
+def _error_dispatch(
+    hook_manager: HookManager,
+    node: ExecutionNode,
+    inputs: dict[str, Any],
+    ctx: dict[str, Any],
+) -> Iterator[None]:
+    """Tell the error hooks about a failure of ``node`` and let it propagate."""
+    try:
+        yield
+    except Exception as exc:
+        _dispatch_node_error(
+            hook_manager=hook_manager,
+            node=node,
+            inputs=inputs,
+            ctx=ctx,
+            exc=exc,
+        )
+        raise
+
+
+def _run_node(
+    node: ExecutionNode,
+    *,
+    hook_manager: HookManager,
+    recorder: ProvenanceRecorder,
+    ctx: dict[str, Any],
+    inputs: dict[str, Any],
+    input_products: dict[str, dict[str, Any]] | None,
+    call: NodeCall,
+    value_store: dict[tuple[str, str], Any],
+    store_first: bool = True,
+) -> None:
+    """Run one node: hooks around the operation, then store its outputs.
+
+    ``call`` returns the operation's result and the extra keywords of
+    ``_store_node_outputs`` (a sink adds its artifact root).
+    """
+    with ExitStack() as stack:
+        if input_products is not None:
+            stack.enter_context(_input_products_context(ctx, input_products))
+        stack.enter_context(hook_manager.around_node(node=node, inputs=inputs, ctx=ctx))
+        hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
+        with _operation_context(recorder, node=node, ctx=ctx):
+            result, store_kwargs = call()
+
+        def store() -> None:
+            _store_node_outputs(
+                node.id, node.outputs, result, value_store, ctx=ctx, **store_kwargs
+            )
+
+        if store_first:
+            store()
+        hook_manager.after_node(node=node, inputs=inputs, outputs=result, ctx=ctx)
+        if not store_first:
+            store()
+
+
+def _role_call(
+    node: ExecutionNode,
+    *,
+    plan: ExecutionPlan,
+    registry_cfg: dict[str, Any],
+    ctx: dict[str, Any],
+    inputs: dict[str, Any],
+    sink_ctx: dict[str, Any] | None = None,
+) -> NodeCall:
+    """The operation of ``node``, run by its role."""
+    if node.role == "source":
+
+        def call_source() -> tuple[Any, dict[str, Any]]:
+            params = _resolve_source_params(node.params, plan=plan, plan_ctx=ctx)
+            if _source_should_read_metadata_only(plan, node, ctx=ctx):
+                params["metadata_only"] = True
+            result = run_source(
+                source_name=node.impl,
+                params=params,
+                registry_cfg=registry_cfg,
+                ctx=ctx,
+            )
+            return result, {}
+
+        return call_source
+
+    if node.role == "transform":
+
+        def call_transform() -> tuple[Any, dict[str, Any]]:
+            result = run_transform(
+                transform_name=node.impl,
+                inputs=inputs,
+                params=node.params,
+                registry_cfg=registry_cfg,
+                ctx=ctx,
+            )
+            return result, {}
+
+        return call_transform
+
+    if node.role == "observer":
+
+        def call_observer() -> tuple[Any, dict[str, Any]]:
+            result = run_observer(
+                observer_name=node.impl,
+                target=_default_target(inputs),
+                params=node.params,
+                registry_cfg=registry_cfg,
+                ctx=ctx,
+            )
+            return result, {}
+
+        return call_observer
+
+    if node.role == "sink":
+
+        def call_sink() -> tuple[Any, dict[str, Any]]:
+            result, artifact_root = run_sink_located(
+                sink_name=node.impl,
+                target=_sink_target(inputs),
+                params=node.params,
+                ctx=ctx if sink_ctx is None else sink_ctx,
+                meta=_node_meta(node),
+                registry_cfg=registry_cfg,
+            )
+            return result, {"artifact_root": artifact_root, "sink": node.impl}
+
+        return call_sink
+
+    raise ValueError(f"Unknown plan node role: {node.role!r}")
 
 
 @contextmanager
@@ -780,33 +795,18 @@ def execute_global_side_product_nodes(
         if _node_outputs_already_available(node, value_store):
             continue
         inputs = _collect_inputs(node, value_store, plan=plan, ctx=ctx)
-        input_products = _collect_input_products(node, plan=plan, ctx=ctx)
-        with (
-            _input_products_context(ctx, input_products),
-            hook_manager.around_node(node=node, inputs=inputs, ctx=ctx),
-        ):
-            hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-            with _operation_context(recorder, node=node, ctx=ctx):
-                result = run_transform(
-                    transform_name=node.impl,
-                    inputs=inputs,
-                    params=node.params,
-                    registry_cfg=registry_cfg,
-                    ctx=ctx,
-                )
-            _store_node_outputs(
-                node.id,
-                node.outputs,
-                result,
-                value_store,
-                ctx=ctx,
-            )
-            hook_manager.after_node(
-                node=node,
-                inputs=inputs,
-                outputs=result,
-                ctx=ctx,
-            )
+        _run_node(
+            node,
+            hook_manager=hook_manager,
+            recorder=recorder,
+            ctx=ctx,
+            inputs=inputs,
+            input_products=_collect_input_products(node, plan=plan, ctx=ctx),
+            call=_role_call(
+                node, plan=plan, registry_cfg=registry_cfg, ctx=ctx, inputs=inputs
+            ),
+            value_store=value_store,
+        )
 
     return {
         key: value
@@ -843,74 +843,17 @@ def execute_dataset_sinks(
     skip_roles: set[str] | None = None,
     hook_manager: HookManager | None = None,
 ) -> dict[tuple[str, str], Any]:
-    registry_cfg = registry_cfg or plan.registry
-    skip_roles = set(skip_roles or set())
     hook_manager = hook_manager or HookManager.from_plan(plan)
-    recorder = ensure_runtime_provenance(ctx)
-
-    for node in active_plan_nodes_for_context(plan, ctx=ctx):
-        if node.role in skip_roles or node.role != "sink":
-            continue
-
-        when = _sink_when(node)
-        if when in {"partition_end", "run_end"}:
-            continue
-        if when != "dataset_end":
-            raise ValueError(
-                f"Unsupported sink execution timing for node {node.id!r}: {when!r}"
-            )
-
-        inputs = _collect_inputs(
-            node,
-            dataset_value_store,
-            plan=plan,
-            ctx=ctx,
-        )
-        input_products = _collect_input_products(node, plan=plan, ctx=ctx)
-        target = _sink_target(inputs)
-        try:
-            with (
-                _input_products_context(ctx, input_products),
-                hook_manager.around_node(node=node, inputs=inputs, ctx=ctx),
-            ):
-                hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-                with _operation_context(recorder, node=node, ctx=ctx):
-                    result, artifact_root = run_sink_located(
-                        sink_name=node.impl,
-                        target=target,
-                        params=node.params,
-                        ctx={
-                            **ctx,
-                            "datasets": dict(plan.context.get("datasets") or {}),
-                        },
-                        meta=_node_meta(node),
-                        registry_cfg=registry_cfg,
-                    )
-                _store_node_outputs(
-                    node.id,
-                    node.outputs,
-                    result,
-                    dataset_value_store,
-                    ctx=ctx,
-                    artifact_root=artifact_root,
-                    sink=node.impl,
-                )
-                hook_manager.after_node(
-                    node=node,
-                    inputs=inputs,
-                    outputs=result,
-                    ctx=ctx,
-                )
-        except Exception as exc:
-            _dispatch_node_error(
-                hook_manager=hook_manager,
-                node=node,
-                inputs=inputs,
-                ctx=ctx,
-                exc=exc,
-            )
-            raise
-
+    _execute_sinks(
+        plan,
+        when="dataset_end",
+        value_store=dataset_value_store,
+        ctx=ctx,
+        sink_ctx={**ctx, "datasets": dict(plan.context.get("datasets") or {})},
+        registry_cfg=registry_cfg,
+        skip_roles=skip_roles,
+        hook_manager=hook_manager,
+    )
     hook_manager.dataset_end(
         dataset_name=dataset_name,
         ctx=ctx,
@@ -928,65 +871,72 @@ def execute_final_nodes(
     skip_roles: set[str] | None = None,
     hook_manager: HookManager | None = None,
 ) -> None:
+    _execute_sinks(
+        plan,
+        when="run_end",
+        value_store=value_store,
+        ctx=ctx,
+        sink_ctx=None,
+        registry_cfg=registry_cfg,
+        skip_roles=skip_roles,
+        hook_manager=hook_manager or HookManager.from_plan(plan),
+    )
+
+
+_SINK_TIMINGS = ("partition_end", "dataset_end", "run_end")
+
+
+def _validated_sink_when(node: ExecutionNode) -> str:
+    when = _sink_when(node)
+    if when not in _SINK_TIMINGS:
+        raise ValueError(
+            f"Unsupported sink execution timing for node {node.id!r}: {when!r}"
+        )
+    return when
+
+
+def _execute_sinks(
+    plan: ExecutionPlan,
+    *,
+    when: str,
+    value_store: dict[tuple[str, str], Any],
+    ctx: dict[str, Any],
+    sink_ctx: dict[str, Any] | None,
+    registry_cfg: dict[str, Any] | None,
+    skip_roles: set[str] | None,
+    hook_manager: HookManager,
+) -> None:
+    """Run the sinks that are due ``when`` (``dataset_end`` or ``run_end``)."""
     registry_cfg = registry_cfg or plan.registry
     skip_roles = set(skip_roles or set())
-    hook_manager = hook_manager or HookManager.from_plan(plan)
     recorder = ensure_runtime_provenance(ctx)
 
     for node in active_plan_nodes_for_context(plan, ctx=ctx):
         if node.role in skip_roles or node.role != "sink":
             continue
-
-        when = _sink_when(node)
-        if when in {"partition_end", "dataset_end"}:
+        if _validated_sink_when(node) != when:
             continue
-        if when != "run_end":
-            raise ValueError(
-                f"Unsupported sink execution timing for node {node.id!r}: {when!r}"
-            )
 
         inputs = _collect_inputs(node, value_store, plan=plan, ctx=ctx)
         input_products = _collect_input_products(node, plan=plan, ctx=ctx)
-        target = _sink_target(inputs)
-        try:
-            with (
-                _input_products_context(ctx, input_products),
-                hook_manager.around_node(node=node, inputs=inputs, ctx=ctx),
-            ):
-                hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-                with _operation_context(recorder, node=node, ctx=ctx):
-                    result, artifact_root = run_sink_located(
-                        sink_name=node.impl,
-                        target=target,
-                        params=node.params,
-                        ctx=ctx,
-                        meta=_node_meta(node),
-                        registry_cfg=registry_cfg,
-                    )
-                _store_node_outputs(
-                    node.id,
-                    node.outputs,
-                    result,
-                    value_store,
-                    ctx=ctx,
-                    artifact_root=artifact_root,
-                    sink=node.impl,
-                )
-                hook_manager.after_node(
-                    node=node,
-                    inputs=inputs,
-                    outputs=result,
-                    ctx=ctx,
-                )
-        except Exception as exc:
-            _dispatch_node_error(
+        with _error_dispatch(hook_manager, node, inputs, ctx):
+            _run_node(
+                node,
                 hook_manager=hook_manager,
-                node=node,
-                inputs=inputs,
+                recorder=recorder,
                 ctx=ctx,
-                exc=exc,
+                inputs=inputs,
+                input_products=input_products,
+                call=_role_call(
+                    node,
+                    plan=plan,
+                    registry_cfg=registry_cfg,
+                    ctx=ctx,
+                    inputs=inputs,
+                    sink_ctx=sink_ctx,
+                ),
+                value_store=value_store,
             )
-            raise
 
 
 _merge_partition_value_stores = merge_partition_value_stores
