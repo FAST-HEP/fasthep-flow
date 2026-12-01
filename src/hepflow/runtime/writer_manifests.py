@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -12,6 +11,7 @@ from hepflow.model.plan import ExecutionPartition, ExecutionPlan
 from hepflow.runtime.provenance import (
     ProvenanceRecorder,
     write_artifact_provenance_records,
+    writer_record_id,
 )
 
 WRITER_MANIFEST_SCHEMA_VERSION = "3"
@@ -71,7 +71,7 @@ def write_writer_manifests(
         paths=paths,
     )
     for output, record in result_records:
-        provenance = provenance_links.get(_record_id(record))
+        provenance = provenance_links.get(writer_record_id(record))
         if not provenance:
             continue
         record["provenance"] = dict(provenance)
@@ -187,19 +187,6 @@ def _input_node(node: Any) -> str:
 
 def _partition_input(partition: ExecutionPartition) -> dict[str, Any]:
     return partition.to_context()
-
-
-def _record_id(record: dict[str, Any]) -> str:
-    payload = {
-        "artifact": str(record.get("path") or ""),
-        "node_id": str(record.get("node_id") or ""),
-        "dataset": str(record.get("dataset") or ""),
-        "partition": record.get("partition"),
-        "attempt": record.get("attempt"),
-    }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-    digest = hashlib.sha256(encoded).hexdigest()[:24]
-    return f"artifact-{digest}"
 
 
 def _build_manifest(records: list[dict[str, Any]]) -> dict[str, Any]:

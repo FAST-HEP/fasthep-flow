@@ -12,6 +12,7 @@ from hepflow.runtime.provenance.model import (
     OperationRecord,
     ProvenanceDocument,
     ResolvedResourceRecord,
+    writer_record_id,
 )
 from hepflow.runtime.provenance.recorder import (
     ProvenanceRecorder,
@@ -42,4 +43,5 @@ __all__ = [
     "load_provenance_document",
     "write_artifact_provenance_records",
     "write_provenance_document",
+    "writer_record_id",
 ]

@@ -61,6 +61,11 @@ def ensure_dir(path: str | Path) -> Path:
     return parent
 
 
+def drop_none(data: dict[str, Any]) -> dict[str, Any]:
+    """Return ``data`` without the keys whose value is ``None``."""
+    return {key: value for key, value in data.items() if value is not None}
+
+
 def to_dict(obj: Any) -> Any:
     """
     Convert dataclasses to plain dictionaries recursively.
