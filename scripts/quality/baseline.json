@@ -78,7 +78,6 @@
     "src/hepflow/utils.py::function write_pickle": 1
   },
   "repeated-helpers": {
-    "src::_drop_none": 4,
     "src::_event_stream_input_count": 3,
     "tests::_compile": 5,
     "tests::_entry": 4,

@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import tempfile
 import warnings
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -22,6 +20,7 @@ import yaml
 
 from hepflow.compiler.partitioning import derive_dataset_partitions
 from hepflow.model.plan import ExecutionPartition, ExecutionPlan
+from hepflow.utils import atomic_write_bytes
 
 MANIFEST_VERSION = 2
 MANIFEST_NAME = "manifest.yaml"
@@ -35,12 +34,6 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _umask() -> int:
-    mask = os.umask(0)
-    os.umask(mask)
-    return mask
-
-
 def publish_if_absent(path: str | Path, data: bytes) -> bool:
     """Create ``path`` with ``data`` unless it exists; never replace it.
 
@@ -51,30 +44,15 @@ def publish_if_absent(path: str | Path, data: bytes) -> bool:
     raises :class:`PublishConflict` naming the file and both hashes otherwise.
     """
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.")
-    temp = Path(temp_name)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            # mkstemp creates 0600 and the hard link keeps it; readers on other uids need
-            # what a plain write would give.
-            os.fchmod(handle.fileno(), 0o666 & ~_umask())
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        try:
-            os.link(temp, target)
-        except FileExistsError:
-            existing = target.read_bytes()
-            if existing == data:
-                return False
-            raise PublishConflict(
-                f"{target} already exists with other content: "
-                f"existing sha256 {_sha256(existing)}, new sha256 {_sha256(data)}"
-            ) from None
+    if atomic_write_bytes(target, data, replace=False):
         return True
-    finally:
-        temp.unlink(missing_ok=True)
+    existing = target.read_bytes()
+    if existing == data:
+        return False
+    raise PublishConflict(
+        f"{target} already exists with other content: "
+        f"existing sha256 {_sha256(existing)}, new sha256 {_sha256(data)}"
+    )
 
 
 def manifest_hash(manifest: Mapping[str, Any]) -> str:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +12,7 @@ from hepflow.runtime.provenance import (
     write_artifact_provenance_records,
     writer_record_id,
 )
+from hepflow.utils import write_json_atomic
 
 WRITER_MANIFEST_SCHEMA_VERSION = "3"
 
@@ -90,7 +90,7 @@ def write_writer_manifests(
             str(manifest["name"])
         )
         manifest_dir.mkdir(parents=True, exist_ok=True)
-        _write_json_atomic(manifest_dir / "manifest.json", manifest)
+        write_json_atomic(manifest, manifest_dir / "manifest.json")
 
 
 def _writer_outputs(value: Any) -> list[tuple[ArtifactReference, str | None]]:
@@ -243,9 +243,3 @@ def _build_manifest(records: list[dict[str, Any]]) -> dict[str, Any]:
         "datasets": datasets,
     }
     return manifest
-
-
-def _write_json_atomic(path: Path, value: dict[str, Any]) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)

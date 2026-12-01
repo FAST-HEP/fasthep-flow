@@ -22,7 +22,7 @@ from hepflow.runtime.provenance.model import (
     execution_id,
     writer_record_id,
 )
-from hepflow.utils import drop_none
+from hepflow.utils import drop_none, write_json_atomic
 
 PROVENANCE_VERSION = "3.0"
 
@@ -155,8 +155,7 @@ def write_artifact_provenance_records(
     records_dir.mkdir(parents=True, exist_ok=True)
 
     run_id = _existing_run_id(manifest_path) or _plan_run_id(plan) or str(uuid.uuid4())
-    _write_json(
-        execution_path,
+    write_json_atomic(
         _execution_index(
             plan=plan,
             run_id=run_id,
@@ -164,6 +163,7 @@ def write_artifact_provenance_records(
             writer_records=writer_records,
             runtime_provenance=runtime_provenance,
         ),
+        execution_path,
     )
 
     manifest_records: list[dict[str, str]] = []
@@ -194,7 +194,7 @@ def write_artifact_provenance_records(
         }
         record_doc = drop_none(record_doc)
         record_hash = _content_hash(record_doc)
-        _write_json(records_dir / f"{record_id}.json", record_doc)
+        write_json_atomic(record_doc, records_dir / f"{record_id}.json")
         provenance_link = {
             "record": record_rel,
             "record_hash": record_hash,
@@ -219,7 +219,7 @@ def write_artifact_provenance_records(
         "execution": _path_ref(paths, execution_path),
         "records": manifest_records,
     }
-    _write_json(manifest_path, manifest)
+    write_json_atomic(manifest, manifest_path)
     links: dict[str, dict[str, str]] = {}
     for writer_record in writer_records:
         record_id = writer_record_id(writer_record)
@@ -241,7 +241,7 @@ def load_provenance_document(path: str | Path) -> ProvenanceDocument:
 
 
 def write_provenance_document(path: str | Path, document: ProvenanceDocument) -> None:
-    _write_json(Path(path), document.to_record())
+    write_json_atomic(document.to_record(), path)
 
 
 def _execution_index(
@@ -453,11 +453,6 @@ def _safe_int(value: Any) -> int:
         return int(value)
     except (TypeError, ValueError):
         return 0
-
-
-def _write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 __all__ = [
