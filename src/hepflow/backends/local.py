@@ -26,7 +26,6 @@ class LocalBackend:
         try:
             value = execute_plan_locally(
                 plan,
-                registry_cfg=plan.registry,
                 ctx=run_ctx,
                 partitions=plan.partitions or None,
                 progress=reporter,

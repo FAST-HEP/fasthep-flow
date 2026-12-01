@@ -16,12 +16,9 @@ def materialize_final_products(
     *,
     value_store: dict[tuple[str, str], Any],
     outdir: str | Path,
-    registry_cfg: dict[str, Any] | None = None,
     runtime_registry: RuntimeRegistry | None = None,
 ) -> list[dict[str, Any]]:
-    runtime_registry = runtime_registry or runtime_registry_from_config(
-        registry_cfg or plan.registry
-    )
+    runtime_registry = runtime_registry or runtime_registry_from_config(plan.registry)
     build_paths = BuildPaths(
         root=Path(outdir),
         variation=output_variation_from_context(plan.context),

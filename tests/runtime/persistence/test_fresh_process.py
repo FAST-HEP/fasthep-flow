@@ -36,7 +36,7 @@ def spy(products, *a, **k):
 engine.persist_boundary_products = spy
 plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
 engine.execute_plan_locally(
-    plan, registry_cfg=plan.registry, ctx={"outdir": str(build)},
+    plan, ctx={"outdir": str(build)},
     partitions=plan.partitions,
 )
 out.write_text(json.dumps(seen))
@@ -102,7 +102,6 @@ def _run(workflow: Path, build: Path) -> Any:
     plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
     return engine.execute_plan_locally(
         plan,
-        registry_cfg=plan.registry,
         ctx={"outdir": str(build)},
         partitions=plan.partitions,
     )

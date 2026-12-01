@@ -215,9 +215,7 @@ def _compile_run(
     if change_plan:
         plan.nodes[0].params["changed"] = True
     ctx: dict[str, Any] = {"outdir": str(build)}
-    engine.execute_plan_locally(
-        plan, registry_cfg=plan.registry, ctx=ctx, partitions=plan.partitions
-    )
+    engine.execute_plan_locally(plan, ctx=ctx, partitions=plan.partitions)
     return ctx
 
 
