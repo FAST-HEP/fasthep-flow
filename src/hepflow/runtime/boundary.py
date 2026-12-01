@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from hepflow.build_layout import BuildPaths
-from hepflow.model.lifecycle import normalize_lifecycle_event
 from hepflow.model.plan import ExecutionNode, ExecutionPartition, ExecutionPlan
 from hepflow.model.products import (
     BoundaryOutputSpec,
@@ -461,7 +460,7 @@ def _consumer_crosses_partition_boundary(node: ExecutionNode) -> bool:
         # A sink consumes its input when it fires, whatever scope its input
         # declares: a partition_end sink has used the value before the
         # partition boundary, so retaining it would only hold it until merge.
-        return _sink_when(node) in {"dataset_end", "run_end"}
+        return node.sink_when in {"dataset_end", "run_end"}
     return _scope_rank(node.input_scope) > _SCOPE_RANK["partition"]
 
 
@@ -470,11 +469,6 @@ def _scope_rank(scope: str) -> int:
         return _SCOPE_RANK[scope]
     except KeyError as exc:
         raise ValueError(f"Unknown execution scope {scope!r}") from exc
-
-
-def _sink_when(node: ExecutionNode) -> str:
-    default = "run_end" if str(node.impl).startswith("hep.render.") else "partition_end"
-    return normalize_lifecycle_event(dict(node.params or {}).get("when") or default)
 
 
 def _partition_identity(

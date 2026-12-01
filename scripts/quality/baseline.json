@@ -9,7 +9,7 @@
     "file::src/hepflow/compiler/data_flow.py": 1692,
     "file::src/hepflow/compiler/lower_graph.py": 1185,
     "file::src/hepflow/compiler/normalize.py": 878,
-    "file::src/hepflow/runtime/engine.py": 1571,
+    "file::src/hepflow/runtime/engine.py": 1519,
     "lines::src/hepflow/api.py::normalise_workflow_file": 90,
     "lines::src/hepflow/api.py::run_plan_file": 134,
     "lines::src/hepflow/compiler/artifacts.py::write_plan_artifacts": 81,
@@ -23,9 +23,7 @@
     "lines::src/hepflow/compiler/plan.py::build_execution_plan": 101,
     "lines::src/hepflow/compiler/unit_artifacts.py::_build_unit": 85,
     "lines::src/hepflow/model/workflow.py::__post_init__": 97,
-    "lines::src/hepflow/runtime/engine.py::execute_dataset_sinks": 84,
     "lines::src/hepflow/runtime/engine.py::execute_plan_locally": 262,
-    "lines::src/hepflow/runtime/engine.py::execute_plan_partition": 180,
     "lines::src/hepflow/runtime/provenance/store.py::write_artifact_provenance_records": 96
   },
   "dead-code": {
@@ -91,7 +89,6 @@
   "repeated-helpers": {
     "src::_drop_none": 4,
     "src::_event_stream_input_count": 3,
-    "src::_sink_when": 3,
     "tests::_compile": 5,
     "tests::_entry": 4,
     "tests::_manifest": 5,

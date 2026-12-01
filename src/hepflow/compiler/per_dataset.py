@@ -12,7 +12,6 @@ from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from typing import Any
 
-from hepflow.compiler.output_claims import _sink_when
 from hepflow.model.plan import ExecutionPlan
 
 #: Keys a non-selected dataset keeps (metadata and partitioning config); the rest is file data.
@@ -83,7 +82,7 @@ def validate_per_dataset_plan(plan: ExecutionPlan) -> None:
                 f"per-dataset mode does not support observer node {node.id!r}: "
                 "aggregation belongs to the merge step"
             )
-        if node.role == "sink" and _sink_when(node) == "run_end":
+        if node.role == "sink" and node.sink_when == "run_end":
             raise ValueError(
                 f"per-dataset mode does not support the run_end sink {node.id!r}: "
                 "aggregation belongs to the merge step"

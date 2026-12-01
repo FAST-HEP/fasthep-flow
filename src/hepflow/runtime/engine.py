@@ -8,7 +8,6 @@ from typing import Any
 
 from hepflow.build_layout import BuildPaths, artifact_root_from_context
 from hepflow.model.io import ArtifactReference, OutputResult
-from hepflow.model.lifecycle import normalize_lifecycle_event
 from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.plan import (
     ExecutionNode,
@@ -891,7 +890,7 @@ _SINK_TIMINGS = ("partition_end", "dataset_end", "run_end")
 
 
 def _validated_sink_when(node: ExecutionNode) -> str:
-    when = _sink_when(node)
+    when = node.sink_when
     if when not in _SINK_TIMINGS:
         raise ValueError(
             f"Unsupported sink execution timing for node {node.id!r}: {when!r}"
@@ -1245,11 +1244,6 @@ def _input_products_context(
             ctx.pop("input_products", None)
         else:
             ctx["input_products"] = previous
-
-
-def _sink_when(node: ExecutionNode) -> str:
-    default = "run_end" if str(node.impl).startswith("hep.render.") else "partition_end"
-    return normalize_lifecycle_event(dict(node.params or {}).get("when") or default)
 
 
 def _node_meta(node: ExecutionNode) -> dict[str, Any]:

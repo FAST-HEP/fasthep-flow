@@ -64,7 +64,7 @@ def _hooks(events: list[str], *, error_hook: bool = True) -> HookManager:
     return cast(HookManager, RecordingHooks(events, error_hook=error_hook))
 
 
-def _node(
+def _toy_node(
     node_id: str,
     role: Literal["source", "transform", "observer", "sink"],
     *,
@@ -93,7 +93,7 @@ def _node(
     )
 
 
-def _plan(*nodes: ExecutionNode) -> ExecutionPlan:
+def _toy_plan(*nodes: ExecutionNode) -> ExecutionPlan:
     plan = ExecutionPlan(registry={})
     for node in nodes:
         plan.add_node(node)
@@ -137,11 +137,11 @@ def operations(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 def _chain() -> ExecutionPlan:
-    return _plan(
-        _node("src", "source"),
-        _node("tr", "transform", inputs=("src",)),
-        _node("obs", "observer", inputs=("tr",)),
-        _node("sink", "sink", inputs=("tr",), when="partition_end"),
+    return _toy_plan(
+        _toy_node("src", "source"),
+        _toy_node("tr", "transform", inputs=("src",)),
+        _toy_node("obs", "observer", inputs=("tr",)),
+        _toy_node("sink", "sink", inputs=("tr",), when="partition_end"),
     )
 
 
@@ -230,16 +230,17 @@ def test_partition_without_error_hook_prints_and_reraises(
 def test_partition_skips_other_sink_timings_and_rejects_unsupported_ones(
     operations: dict[str, Any],
 ) -> None:
-    plan = _plan(
-        _node("src", "source"),
-        _node("a", "sink", inputs=("src",), when="dataset_end"),
-        _node("b", "sink", inputs=("src",), when="run_end"),
+    plan = _toy_plan(
+        _toy_node("src", "source"),
+        _toy_node("a", "sink", inputs=("src",), when="dataset_end"),
+        _toy_node("b", "sink", inputs=("src",), when="run_end"),
     )
     engine.execute_plan_partition(plan, ctx={}, hook_manager=_hooks([]))
     assert operations["calls"] == ["toy.source"]
 
-    bad = _plan(
-        _node("src", "source"), _node("c", "sink", inputs=("src",), when="around_node")
+    bad = _toy_plan(
+        _toy_node("src", "source"),
+        _toy_node("c", "sink", inputs=("src",), when="around_node"),
     )
     with pytest.raises(
         ValueError, match="Unsupported sink execution timing for node 'c'"
@@ -264,9 +265,9 @@ def test_skip_roles_and_initial_values_are_honoured(operations: dict[str, Any]) 
 def test_global_side_products_run_in_the_same_sequence(
     operations: dict[str, Any],
 ) -> None:
-    plan = _plan(
-        _node("src", "source"),
-        _node("hist", "transform", inputs=("src",), global_transform=True),
+    plan = _toy_plan(
+        _toy_node("src", "source"),
+        _toy_node("hist", "transform", inputs=("src",), global_transform=True),
     )
     events: list[str] = []
 
@@ -290,9 +291,9 @@ def test_global_side_products_dispatch_errors_like_the_other_paths(
     operations: dict[str, Any],
 ) -> None:
     operations["fail"] = "toy.transform"
-    plan = _plan(
-        _node("src", "source"),
-        _node("hist", "transform", inputs=("src",), global_transform=True),
+    plan = _toy_plan(
+        _toy_node("src", "source"),
+        _toy_node("hist", "transform", inputs=("src",), global_transform=True),
     )
     events: list[str] = []
 
@@ -344,11 +345,11 @@ def test_a_transform_runs_after_node_before_the_store_the_other_roles_after(
 def test_dataset_sinks_pass_the_datasets_in_the_sink_context(
     operations: dict[str, Any],
 ) -> None:
-    plan = _plan(
-        _node("src", "source"),
-        _node("ds", "sink", inputs=("src",), when="dataset_end"),
-        _node("run", "sink", inputs=("src",), when="run_end"),
-        _node("part", "sink", inputs=("src",), when="partition_end"),
+    plan = _toy_plan(
+        _toy_node("src", "source"),
+        _toy_node("ds", "sink", inputs=("src",), when="dataset_end"),
+        _toy_node("run", "sink", inputs=("src",), when="run_end"),
+        _toy_node("part", "sink", inputs=("src",), when="partition_end"),
     )
     plan.context["datasets"] = {"d": {"name": "d"}}
     events: list[str] = []
@@ -377,10 +378,10 @@ def test_dataset_sinks_pass_the_datasets_in_the_sink_context(
 def test_final_nodes_run_only_run_end_sinks_with_the_plain_context(
     operations: dict[str, Any],
 ) -> None:
-    plan = _plan(
-        _node("src", "source"),
-        _node("ds", "sink", inputs=("src",), when="dataset_end"),
-        _node("run", "sink", inputs=("src",), when="run_end"),
+    plan = _toy_plan(
+        _toy_node("src", "source"),
+        _toy_node("ds", "sink", inputs=("src",), when="dataset_end"),
+        _toy_node("run", "sink", inputs=("src",), when="run_end"),
     )
     events: list[str] = []
 
@@ -406,7 +407,9 @@ def test_sink_paths_dispatch_the_error_and_reraise(
 ) -> None:
     operations["fail"] = "toy.sink"
     when = "dataset_end" if path == "dataset" else "run_end"
-    plan = _plan(_node("src", "source"), _node("k", "sink", inputs=("src",), when=when))
+    plan = _toy_plan(
+        _toy_node("src", "source"), _toy_node("k", "sink", inputs=("src",), when=when)
+    )
     events: list[str] = []
     hooks = _hooks(events)
     store: dict[Key, Any] = {("src", "out"): {}}

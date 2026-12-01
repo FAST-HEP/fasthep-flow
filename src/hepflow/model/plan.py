@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from hepflow.model.lifecycle import normalize_lifecycle_event
+
 Scope = Literal["partition", "dataset", "global"]
 MaterializeMode = Literal["never", "if_requested", "always"]
 
@@ -62,6 +64,14 @@ class ExecutionNode:
     materialize: MaterializeMode = "never"
 
     meta: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def sink_when(self) -> str:
+        """The lifecycle event a sink runs at; render sinks default to ``run_end``."""
+        default = (
+            "run_end" if str(self.impl).startswith("hep.render.") else "partition_end"
+        )
+        return normalize_lifecycle_event(dict(self.params or {}).get("when") or default)
 
     @property
     def source_name(self) -> str:
