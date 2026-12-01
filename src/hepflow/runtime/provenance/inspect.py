@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from hepflow.build_layout import BuildPaths
+from hepflow.graph_text import Edge, Node, dot, mermaid
 from hepflow.utils import read_json
 
 GraphFormat = str
@@ -341,32 +342,26 @@ def _source_inputs(
     ]
 
 
+def _graph_nodes_edges(
+    graph: dict[str, Any], *, html: bool
+) -> tuple[list[Node], list[Edge]]:
+    nodes = [
+        (str(node["id"]), _graph_node_label(dict(node), html=html))
+        for node in list(graph.get("nodes") or [])
+    ]
+    edges: list[Edge] = [
+        (str(edge["source"]), str(edge["target"]), None)
+        for edge in list(graph.get("edges") or [])
+    ]
+    return nodes, edges
+
+
 def _render_graph_mermaid(graph: dict[str, Any]) -> str:
-    lines = ["flowchart TD"]
-    for node in list(graph.get("nodes") or []):
-        node_id = str(node["id"])
-        label = _graph_node_label(dict(node), html=True)
-        lines.append(f'  {_mermaid_id(node_id)}["{_escape_mermaid(label)}"]')
-    for edge in list(graph.get("edges") or []):
-        source = str(edge["source"])
-        target = str(edge["target"])
-        lines.append(f"  {_mermaid_id(source)} --> {_mermaid_id(target)}")
-    return "\n".join(lines) + "\n"
+    return mermaid(*_graph_nodes_edges(graph, html=True))
 
 
 def _render_graph_dot(graph: dict[str, Any]) -> str:
-    lines = ["digraph provenance {"]
-    for node in list(graph.get("nodes") or []):
-        node_id = str(node["id"])
-        label = _graph_node_label(dict(node), html=False)
-        lines.append(f'  "{_dot_escape(node_id)}" [label="{_dot_escape(label)}"];')
-    for edge in list(graph.get("edges") or []):
-        lines.append(
-            f'  "{_dot_escape(str(edge["source"]))}" -> '
-            f'"{_dot_escape(str(edge["target"]))}";'
-        )
-    lines.append("}")
-    return "\n".join(lines) + "\n"
+    return dot("provenance", *_graph_nodes_edges(graph, html=False))
 
 
 def _graph_node_label(node: dict[str, Any], *, html: bool) -> str:
@@ -390,18 +385,6 @@ def _graph_node_label(node: dict[str, Any], *, html: bool) -> str:
         if datasets:
             parts.append(f"inputs: {', '.join(datasets)}")
     return sep.join(parts)
-
-
-def _mermaid_id(node_id: str) -> str:
-    return re.sub(r"[^0-9A-Za-z_]", "_", node_id)
-
-
-def _escape_mermaid(value: str) -> str:
-    return str(value).replace("\\", "\\\\").replace('"', "&quot;")
-
-
-def _dot_escape(value: str) -> str:
-    return str(value).replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _format_counts(counts: Counter[str]) -> str:
