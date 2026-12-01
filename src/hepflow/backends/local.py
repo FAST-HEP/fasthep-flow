@@ -5,7 +5,7 @@ from typing import Any
 from hepflow.backends.model import BackendResult
 from hepflow.model.plan import ExecutionPlan
 from hepflow.progress import ProgressReporter
-from hepflow.runtime.boundary import PartitionBoundaryResult, PartitionExecutionSummary
+from hepflow.runtime.boundary import PartitionExecutionSummary
 from hepflow.runtime.engine import execute_plan_locally
 
 
@@ -76,20 +76,6 @@ def _partition_summary(
     index: int,
     plan: ExecutionPlan,
 ) -> dict[str, Any]:
-    if isinstance(item, PartitionBoundaryResult):
-        return {
-            "partition": item.partition.to_dict(),
-            "outputs": [
-                {
-                    "node": product.node_id,
-                    "port": product.output_name,
-                    "kind": product.kind,
-                    "representation": product.representation,
-                    "type": type(product.value).__name__,
-                }
-                for product in item.products
-            ],
-        }
     if isinstance(item, PartitionExecutionSummary):
         return {
             "partition": item.partition.to_dict(),

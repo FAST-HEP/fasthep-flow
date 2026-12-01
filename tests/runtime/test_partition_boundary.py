@@ -32,7 +32,6 @@ from hepflow.runtime.boundary import (
     ProductAccumulator,
     boundary_products_to_value_store,
     extract_boundary_products,
-    format_partition_boundary,
     plan_partition_boundary,
 )
 from hepflow.runtime.engine import execute_plan_locally
@@ -155,8 +154,6 @@ def test_histogram_boundary_plan_retains_histograms_not_intermediate_streams() -
         ("stage.nBJetHist", "hist", "histogram"),
     ]
     assert all("retained_product" in spec.reasons for spec in boundary)
-    assert "read.events.stream" not in format_partition_boundary(boundary)
-    assert "stage.MainSelection.stream" not in format_partition_boundary(boundary)
 
 
 def test_wider_scope_consumer_retains_transient_event_stream() -> None:
@@ -541,8 +538,6 @@ def test_product_accumulator_combines_histograms_incrementally() -> None:
             )
         )
 
-    assert accumulator.combined_count == 1
-    assert accumulator.collected_count == 0
     assert len(toy_transforms.TOY_COMBINE_CALLS) == 99
     assert accumulator.finalize() == {("stage.RecoilHist", "hist"): {"entries": 100}}
 
@@ -582,15 +577,13 @@ def test_product_accumulator_collects_event_streams_until_final_merge() -> None:
             )
         )
 
-    assert accumulator.combined_count == 0
-    assert accumulator.collected_count == 4
     assert toy_transforms.TOY_EVENT_STREAM_MERGE_CALLS == []
     assert accumulator.finalize() == {("stage.Scale", "stream"): {"pt": [0, 1, 2, 3]}}
     assert len(toy_transforms.TOY_EVENT_STREAM_MERGE_CALLS) == 1
     assert len(toy_transforms.TOY_EVENT_STREAM_MERGE_CALLS[0]) == 4
 
 
-def test_product_accumulator_keeps_artifacts_collected_for_writer_manifests(
+def test_product_accumulator_merges_artifacts_and_writer_manifests_list_them(
     tmp_path,
 ) -> None:
     from tests.toy_components import transforms as toy_transforms  # noqa: PLC0415
@@ -666,16 +659,6 @@ def test_product_accumulator_keeps_artifacts_collected_for_writer_manifests(
             )
         )
 
-    collected = accumulator.collected_partition_results()
-    assert accumulator.combined_count == 1
-    assert accumulator.collected_count == 2
-    assert [
-        (result.partition.id, result.products[0].value) for result in collected
-    ] == [
-        ("events__toy__0", outputs[0]),
-        ("events__toy__1", outputs[1]),
-    ]
-    assert all(result.products[0].kind == "artifact" for result in collected)
     finalized = accumulator.finalize()
     assert finalized[("stage.RecoilHist", "hist")] == {"entries": 2}
     manifest = finalized[("write.skim", "artifact")]
@@ -684,8 +667,8 @@ def test_product_accumulator_keeps_artifacts_collected_for_writer_manifests(
 
     write_writer_manifests(
         plan,
-        stores=[result.value_store() for result in collected],
-        partitions=[result.partition for result in collected],
+        stores=[{("write.skim", "artifact"): output} for output in outputs],
+        partitions=[_partition(index=index) for index in range(2)],
         outdir=tmp_path,
     )
     manifest = json.loads(
