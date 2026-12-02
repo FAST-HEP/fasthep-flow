@@ -12,14 +12,12 @@ by the applicability of the nodes that have one, and the graph is walked once pe
 
 from __future__ import annotations
 
-from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.model.plan import METADATA_ONLY_DATASETS, ExecutionNode, ExecutionPlan
 from hepflow.model.plan_applicability import (
     component_spec_for_node,
     node_applies_to_plan_dataset,
     resolve_active_input_ref,
 )
-
-METADATA_ONLY_DATASETS = "metadata_only_datasets"
 
 
 def apply_metadata_only_to_sources(plan: ExecutionPlan) -> None:

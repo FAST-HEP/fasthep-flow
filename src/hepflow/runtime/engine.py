@@ -13,7 +13,6 @@ from hepflow.model.plan import (
     ExecutionNode,
     ExecutionPartition,
     ExecutionPlan,
-    PlanInputRef,
     resolve_plan_ref,
 )
 from hepflow.model.plan_applicability import (
@@ -273,7 +272,7 @@ def _role_call(
 
         def call_source() -> tuple[Any, dict[str, Any]]:
             params = _resolve_source_params(node.params, plan=plan, plan_ctx=ctx)
-            if _source_should_read_metadata_only(plan, node, ctx=ctx):
+            if _ctx_dataset_name(ctx) in node.metadata_only_datasets:
                 params["metadata_only"] = True
             result = run_source(
                 source_name=node.impl,
@@ -842,7 +841,7 @@ def _execute_sinks(
 def _resolve_source_params(
     params: dict[str, Any],
     *,
-    plan: ExecutionPlan | None,
+    plan: ExecutionPlan,
     plan_ctx: dict[str, Any] | None,
 ) -> dict[str, Any]:
     resolved = dict(params)
@@ -864,142 +863,8 @@ def _resolve_source_params(
     if ref is None:
         return resolved
 
-    if plan is not None:
-        resolved["datasets"] = resolve_plan_ref(str(ref), plan)
-        return resolved
-
-    if isinstance(plan_ctx, dict) and str(ref) == "context.datasets":
-        datasets = plan_ctx.get("datasets")
-        if isinstance(datasets, dict):
-            resolved["datasets"] = list(datasets.values())
-            return resolved
-
-    raise KeyError(f"Could not resolve source datasets_ref {ref!r}")
-
-
-def _source_should_read_metadata_only(
-    plan: ExecutionPlan,
-    node: ExecutionNode,
-    *,
-    ctx: dict[str, Any] | None = None,
-) -> bool:
-    if node.role != "source" or node.impl != "root_tree":
-        return False
-
-    output_names = set(node.outputs)
-    direct_consumers: list[ExecutionNode] = []
-    candidates = (
-        active_plan_nodes_for_context(plan, ctx=dict(ctx or {}))
-        if ctx is not None
-        else plan.nodes
-    )
-    dataset = _ctx_dataset(ctx)
-    for candidate in candidates:
-        for ref in candidate.inputs:
-            try:
-                active_ref = (
-                    resolve_active_input_ref(plan, ref, dataset=dataset)
-                    if ctx is not None
-                    else ref
-                )
-            except ValueError:
-                continue
-            if active_ref.node_id == node.id and active_ref.output_name in output_names:
-                direct_consumers.append(candidate)
-                break
-
-    if not direct_consumers:
-        return False
-
-    downstream = _downstream_consumers(plan, direct_consumers, ctx=ctx)
-    return bool(downstream) and all(_is_schema_snapshot_observer(n) for n in downstream)
-
-
-def _downstream_consumers(
-    plan: ExecutionPlan,
-    initial: list[ExecutionNode],
-    *,
-    ctx: dict[str, Any] | None = None,
-) -> list[ExecutionNode]:
-    by_id = {node.id: node for node in plan.nodes}
-    candidates = (
-        active_plan_nodes_for_context(plan, ctx=dict(ctx or {}))
-        if ctx is not None
-        else plan.nodes
-    )
-    dataset = _ctx_dataset(ctx)
-    seen: set[str] = set()
-    out: list[ExecutionNode] = []
-    queue = list(initial)
-    while queue:
-        current = queue.pop(0)
-        if current.id in seen:
-            continue
-        seen.add(current.id)
-        out.append(current)
-
-        current_outputs = set(current.outputs)
-        for candidate in candidates:
-            if candidate.id in seen:
-                continue
-            if _node_consumes_active_output(
-                plan,
-                candidate,
-                current_node_id=current.id,
-                current_outputs=current_outputs,
-                dataset=dataset,
-                has_context=ctx is not None,
-            ):
-                queue.append(by_id[candidate.id])
-    return out
-
-
-def _ctx_dataset(ctx: dict[str, Any] | None) -> dict[str, Any] | None:
-    dataset = ctx.get("dataset") if isinstance(ctx, dict) else None
-    return dataset if isinstance(dataset, dict) else None
-
-
-def _active_ref_for_metadata_walk(
-    plan: ExecutionPlan,
-    ref: PlanInputRef,
-    *,
-    dataset: dict[str, Any] | None,
-    has_context: bool,
-) -> PlanInputRef:
-    if not has_context:
-        return ref
-    return resolve_active_input_ref(plan, ref, dataset=dataset)
-
-
-def _node_consumes_active_output(
-    plan: ExecutionPlan,
-    candidate: ExecutionNode,
-    *,
-    current_node_id: str,
-    current_outputs: set[str],
-    dataset: dict[str, Any] | None,
-    has_context: bool,
-) -> bool:
-    for ref in candidate.inputs:
-        try:
-            active_ref = _active_ref_for_metadata_walk(
-                plan,
-                ref,
-                dataset=dataset,
-                has_context=has_context,
-            )
-        except ValueError:
-            continue
-        if (
-            active_ref.node_id == current_node_id
-            and active_ref.output_name in current_outputs
-        ):
-            return True
-    return False
-
-
-def _is_schema_snapshot_observer(node: ExecutionNode) -> bool:
-    return node.role == "observer" and node.impl == "hep.schema_snapshot"
+    resolved["datasets"] = resolve_plan_ref(str(ref), plan)
+    return resolved
 
 
 def _collect_inputs(
