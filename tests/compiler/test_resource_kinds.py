@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from hepflow.api import normalise_workflow_file
-from hepflow.compiler.normalize import normalize_registry
+from hepflow.compiler.normalize_registry import normalize_registry
 from hepflow.registry.defaults import (
     REGISTRY_SECTIONS,
     default_runtime_registry_config,
