@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
+from hepflow.model.plan_applicability import component_spec_for_node
 from hepflow.runtime.engine import _source_should_read_metadata_only
 
 MC = {"name": "mc_a", "eventtype": "mc"}
@@ -134,3 +135,32 @@ def test_an_inactive_transform_is_bypassed_to_the_observer_behind_it(
     )
 
     assert _decision(plan, dataset) is expected
+
+
+TOY_SPECS = {
+    "sources": {"root_tree": {"spec": "tests.toy_components.sources:TOY_SOURCE_SPEC"}},
+    "observers": {
+        "hep.schema_snapshot": {
+            "spec": "tests.toy_components.observers:TOY_OBSERVER_SPEC"
+        }
+    },
+}
+
+
+def test_component_spec_is_found_for_sources_and_observers() -> None:
+    plan = _plan([_observer("read.events")])
+    plan.registry = TOY_SPECS
+
+    source_spec = component_spec_for_node(plan, plan.get_node("read.events"))
+    observer_spec = component_spec_for_node(plan, plan.get_node("observe.schema"))
+
+    assert source_spec is not None
+    assert source_spec.kind == "source"
+    assert observer_spec is not None
+    assert observer_spec.kind == "observer"
+
+
+def test_component_spec_is_none_without_a_registry_entry() -> None:
+    plan = _plan([_observer("read.events")])
+
+    assert component_spec_for_node(plan, plan.get_node("observe.schema")) is None
