@@ -23,6 +23,7 @@ from hepflow.compiler.execution import (
 from hepflow.compiler.file_access import resolve_file_access
 from hepflow.compiler.inline_variations import apply_inline_variation_branches_to_graph
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
+from hepflow.compiler.metadata_only import apply_metadata_only_to_sources
 from hepflow.compiler.normalized_view import NormalizedView
 from hepflow.compiler.output_claims import validate_output_claims
 from hepflow.compiler.partitioning import (
@@ -143,6 +144,7 @@ def build_execution_plan(
     plan.data_flow = infer_data_flow(plan, registry_cfg=plan.registry)
     _drop_compile_only_data_flow(plan.data_flow)
     apply_data_flow_to_sources(plan)
+    apply_metadata_only_to_sources(plan)
     validate_output_claims(plan)
     _validate_backend_policy(plan)
     if per_dataset_enabled(plan.execution):
