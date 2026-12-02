@@ -24,7 +24,7 @@
     "lines::src/hepflow/compiler/unit_artifacts.py::_build_unit": 85,
     "lines::src/hepflow/model/workflow.py::__post_init__": 97,
     "lines::src/hepflow/runtime/engine.py::execute_plan_locally": 247,
-    "lines::src/hepflow/runtime/provenance/store.py::write_artifact_provenance_records": 96
+    "lines::src/hepflow/runtime/provenance/artifact.py::write_artifact_provenance_records": 96
   },
   "dead-code": {
     "src/hepflow/build_layout.py::function cutflows_dir": 1,
