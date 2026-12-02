@@ -4,7 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from hepflow.api import compile_workflow_file, run_plan_file
+from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.runtime import engine
 from hepflow.utils import write_yaml
 
 
@@ -62,3 +66,37 @@ def test_partition_dataset_and_run_end_sink_timing(
     assert (files_dir / "partition" / "toydata" / "0_1.json").exists()
     assert (files_dir / "dataset.json").exists()
     assert (files_dir / "run.json").exists()
+
+
+def test_a_source_reads_metadata_only_for_the_datasets_the_compiler_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    node = ExecutionNode(
+        id="read.events",
+        graph_node_id="read.events",
+        role="source",
+        impl="root_tree",
+        outputs={"stream": "event_stream"},
+        meta={"metadata_only_datasets": ["listed"]},
+    )
+    plan = ExecutionPlan()
+    plan.add_node(node)
+    seen: list[dict[str, Any]] = []
+
+    def run_source(*, params: dict[str, Any], **_: Any) -> dict[str, Any]:
+        seen.append(dict(params))
+        return {}
+
+    monkeypatch.setattr(engine, "run_source", run_source)
+
+    for dataset_name in ("listed", "other"):
+        call = engine._role_call(
+            node,
+            plan=plan,
+            registry_cfg={},
+            ctx={"dataset_name": dataset_name},
+            inputs={},
+        )
+        call()
+
+    assert seen == [{"metadata_only": True}, {}]
