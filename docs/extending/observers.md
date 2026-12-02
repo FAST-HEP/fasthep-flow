@@ -124,6 +124,8 @@ observers:
       - stage.SomeStage
 ```
 
+An observer that looks at the structure of its target and never at the events (a schema snapshot) declares this in its spec with `input: {reads_events: false}`. When every node downstream of a source declares it, the compiler lets that source read metadata only for the dataset; see "Sources that read metadata only" in {doc}`../execution/compilation`. Without the field an observer is assumed to read events.
+
 The common spec/implementation contract is described in {doc}`operations-and-specs`, and {doc}`registries-and-profiles` explains how packages expose capabilities to workflows.
 
 Step-by-step extension examples belong in `fasthep-workshop`.

@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from hepflow.api import compile_workflow_file, run_plan_file
-from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
-from hepflow.runtime.engine import _source_should_read_metadata_only
+from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.runtime import engine
 from hepflow.utils import write_yaml
 
 
@@ -66,102 +68,35 @@ def test_partition_dataset_and_run_end_sink_timing(
     assert (files_dir / "run.json").exists()
 
 
-def test_root_tree_source_metadata_only_when_only_schema_observers() -> None:
-    plan, source = _root_tree_plan(
-        [
-            _schema_observer(
-                "observe.schema.read_events",
-                upstream="read.events",
-            )
-        ]
-    )
-
-    assert _source_should_read_metadata_only(plan, source) is True
-
-
-def test_root_tree_source_not_metadata_only_when_transform_consumes_stream() -> None:
-    plan, source = _root_tree_plan([_define_transform(upstream="read.events")])
-
-    assert _source_should_read_metadata_only(plan, source) is False
-
-
-def test_root_tree_source_not_metadata_only_with_schema_and_transform() -> None:
-    plan, source = _root_tree_plan(
-        [
-            _schema_observer(
-                "observe.schema.read_events",
-                upstream="read.events",
-            ),
-            _define_transform(upstream="read.events"),
-        ]
-    )
-
-    assert _source_should_read_metadata_only(plan, source) is False
-
-
-def test_root_tree_source_not_metadata_only_with_downstream_transform() -> None:
-    plan, source = _root_tree_plan(
-        [
-            _schema_observer(
-                "observe.schema.read_events",
-                upstream="read.events",
-            ),
-            _define_transform(
-                upstream="observe.schema.read_events",
-                upstream_output="report",
-            ),
-        ]
-    )
-
-    assert _source_should_read_metadata_only(plan, source) is False
-
-
-def _root_tree_plan(nodes: list[ExecutionNode]) -> tuple[ExecutionPlan, ExecutionNode]:
-    plan = ExecutionPlan()
-    source = ExecutionNode(
+def test_a_source_reads_metadata_only_for_the_datasets_the_compiler_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    node = ExecutionNode(
         id="read.events",
         graph_node_id="read.events",
         role="source",
         impl="root_tree",
         outputs={"stream": "event_stream"},
+        meta={"metadata_only_datasets": ["listed"]},
     )
-    plan.add_node(source)
-    for node in nodes:
-        plan.add_node(node)
-    return plan, source
+    plan = ExecutionPlan()
+    plan.add_node(node)
+    seen: list[dict[str, Any]] = []
 
+    def run_source(*, params: dict[str, Any], **_: Any) -> dict[str, Any]:
+        seen.append(dict(params))
+        return {}
 
-def _schema_observer(node_id: str, *, upstream: str) -> ExecutionNode:
-    return ExecutionNode(
-        id=node_id,
-        graph_node_id=node_id,
-        role="observer",
-        impl="hep.schema_snapshot",
-        inputs=[
-            PlanInputRef(
-                node_id=upstream,
-                output_name="stream",
-                input_name="target",
-            )
-        ],
-        outputs={"report": "report"},
-    )
+    monkeypatch.setattr(engine, "run_source", run_source)
 
+    for dataset_name in ("listed", "other"):
+        call = engine._role_call(
+            node,
+            plan=plan,
+            registry_cfg={},
+            ctx={"dataset_name": dataset_name},
+            inputs={},
+        )
+        call()
 
-def _define_transform(
-    *, upstream: str, upstream_output: str = "stream"
-) -> ExecutionNode:
-    return ExecutionNode(
-        id=f"stage.Derived.from.{upstream}",
-        graph_node_id=f"stage.Derived.from.{upstream}",
-        role="transform",
-        impl="hep.define",
-        inputs=[
-            PlanInputRef(
-                node_id=upstream,
-                output_name=upstream_output,
-                input_name="stream",
-            )
-        ],
-        outputs={"stream": "event_stream"},
-    )
+    assert seen == [{"metadata_only": True}, {}]

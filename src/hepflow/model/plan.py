@@ -8,6 +8,9 @@ from hepflow.model.lifecycle import normalize_lifecycle_event
 Scope = Literal["partition", "dataset", "global"]
 MaterializeMode = Literal["never", "if_requested", "always"]
 
+# ``ExecutionNode.meta`` key: datasets for which a source reads metadata only.
+METADATA_ONLY_DATASETS = "metadata_only_datasets"
+
 
 @dataclass(slots=True, frozen=True)
 class PlanInputRef:
@@ -77,6 +80,11 @@ class ExecutionNode:
     def source_name(self) -> str:
         """The name of the source a ``read.<name>`` node reads: ``meta["source_name"]`` or the id."""
         return str(self.meta.get("source_name") or self.id.removeprefix("read."))
+
+    @property
+    def metadata_only_datasets(self) -> tuple[str, ...]:
+        """The datasets for which a source reads metadata only (``meta``, set by the compiler)."""
+        return tuple(self.meta.get(METADATA_ONLY_DATASETS) or ())
 
     def to_dict(self) -> dict[str, Any]:
         return {

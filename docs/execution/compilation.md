@@ -280,6 +280,28 @@ Flow determines **which fields are required**. The source implementation determi
 
 That distinction keeps data-format-specific behaviour outside the orchestration layer.
 
+### Sources that read metadata only
+
+Some workflows only inspect a dataset: a source feeds nothing but observers such as a schema snapshot, so reading the events would be wasted work. The compiler decides this once, per dataset, and records it in the plan.
+
+A source supports it when its spec has a `metadata_only` parameter. An observer or other node says that it does not need events by declaring `reads_events: false` in the `input` of its spec; a spec without the field is assumed to read events. For each dataset, the compiler looks at every node downstream of the source on the graph that applies to that dataset. If all of them declare `reads_events: false`, the dataset goes into the source node's `meta`:
+
+```yaml
+- id: read.events
+  role: source
+  impl: root_tree
+  meta:
+    metadata_only_datasets:
+      - data_a
+      - mc_a
+```
+
+At run time the source implementation receives `metadata_only: true` for those datasets and nothing else is decided. Datasets whose applicable stages include a node that reads events, or whose source has no downstream nodes, read all data.
+
+```{note}
+Plans compiled before this field existed read all data, and a plan whose source has a metadata-only dataset has a different plan hash. Recompile such plans.
+```
+
 ---
 
 ## Dataset analysis and partitioning

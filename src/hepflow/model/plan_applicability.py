@@ -7,12 +7,21 @@ from hepflow.model.component_spec import RuntimeComponentSpec
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
 from hepflow.registry.loaders import load_object
 
+_SPEC_CATEGORY = {
+    "source": "sources",
+    "transform": "transforms",
+    "observer": "observers",
+    "sink": "sinks",
+}
+
 
 def inactive_inputs_behavior_for_node(
     plan: ExecutionPlan,
     node: ExecutionNode,
 ) -> str:
-    spec = _component_spec_for_node(plan, node)
+    if node.role not in ("transform", "sink"):
+        return "error"
+    spec = component_spec_for_node(plan, node)
     if spec is None:
         return "error"
     raw = spec.input.get("inactive_inputs") if isinstance(spec.input, dict) else None
@@ -195,6 +204,7 @@ def _bypass_inactive_node(
 __all__ = [
     "active_plan_nodes_for_context",
     "active_plan_nodes_for_dataset",
+    "component_spec_for_node",
     "inactive_inputs_behavior_for_node",
     "node_applies_to_context",
     "node_applies_to_plan_dataset",
@@ -203,14 +213,12 @@ __all__ = [
 ]
 
 
-def _component_spec_for_node(
+def component_spec_for_node(
     plan: ExecutionPlan,
     node: ExecutionNode,
 ) -> RuntimeComponentSpec | None:
-    category = {
-        "transform": "transforms",
-        "sink": "sinks",
-    }.get(node.role)
+    """The registered spec of ``node``'s implementation, or ``None`` when it has none."""
+    category = _SPEC_CATEGORY.get(node.role)
     if category is None:
         return None
     entries = (plan.registry or {}).get(category) or {}
