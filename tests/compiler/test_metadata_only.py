@@ -53,7 +53,7 @@ def _decision(plan: ExecutionPlan, dataset: dict[str, Any]) -> bool:
     return dataset["name"] in _metadata_only_datasets(plan)
 
 
-def _plan(nodes: list[ExecutionNode]) -> ExecutionPlan:
+def _source_plan(nodes: list[ExecutionNode]) -> ExecutionPlan:
     plan = ExecutionPlan()
     plan.registry = REGISTRY
     plan.context = {"datasets": {MC["name"]: MC, DATA["name"]: DATA}}
@@ -105,25 +105,25 @@ def _transform(
 
 
 def test_only_schema_observers_read_metadata_only() -> None:
-    plan = _plan([_observer("read.events")])
+    plan = _source_plan([_observer("read.events")])
 
     assert _decision(plan, MC) is True
 
 
 def test_a_transform_on_the_stream_reads_events() -> None:
-    plan = _plan([_transform("read.events")])
+    plan = _source_plan([_transform("read.events")])
 
     assert _decision(plan, MC) is False
 
 
 def test_observer_and_transform_on_the_stream_read_events() -> None:
-    plan = _plan([_observer("read.events"), _transform("read.events")])
+    plan = _source_plan([_observer("read.events"), _transform("read.events")])
 
     assert _decision(plan, MC) is False
 
 
 def test_a_transform_fed_by_an_observer_report_reads_events() -> None:
-    plan = _plan(
+    plan = _source_plan(
         [
             _observer("read.events"),
             _transform("observe.schema", output="report"),
@@ -134,7 +134,7 @@ def test_a_transform_fed_by_an_observer_report_reads_events() -> None:
 
 
 def test_a_source_without_consumers_reads_events() -> None:
-    assert _decision(_plan([]), MC) is False
+    assert _decision(_source_plan([]), MC) is False
 
 
 @pytest.mark.parametrize(
@@ -145,7 +145,9 @@ def test_a_source_without_consumers_reads_events() -> None:
 def test_a_transform_for_one_event_type_only_matters_for_that_event_type(
     dataset: dict[str, Any], expected: bool
 ) -> None:
-    plan = _plan([_observer("read.events"), _transform("read.events", meta=ONLY_MC)])
+    plan = _source_plan(
+        [_observer("read.events"), _transform("read.events", meta=ONLY_MC)]
+    )
 
     assert _decision(plan, dataset) is expected
 
@@ -158,7 +160,7 @@ def test_a_transform_for_one_event_type_only_matters_for_that_event_type(
 def test_an_inactive_transform_is_bypassed_to_the_observer_behind_it(
     dataset: dict[str, Any], expected: bool
 ) -> None:
-    plan = _plan(
+    plan = _source_plan(
         [
             _transform("read.events", meta=ONLY_MC),
             _observer("stage.Derived"),
@@ -179,7 +181,7 @@ TOY_SPECS = {
 
 
 def test_component_spec_is_found_for_sources_and_observers() -> None:
-    plan = _plan([_observer("read.events")])
+    plan = _source_plan([_observer("read.events")])
     plan.registry = TOY_SPECS
 
     source_spec = component_spec_for_node(plan, plan.get_node("read.events"))
@@ -192,20 +194,20 @@ def test_component_spec_is_found_for_sources_and_observers() -> None:
 
 
 def test_component_spec_is_none_without_a_registry_entry() -> None:
-    plan = _plan([_observer("read.events")])
+    plan = _source_plan([_observer("read.events")])
     plan.registry = {}
 
     assert component_spec_for_node(plan, plan.get_node("observe.schema")) is None
 
 
 def test_the_list_holds_every_dataset_that_reads_metadata_only_sorted() -> None:
-    plan = _plan([_observer("read.events")])
+    plan = _source_plan([_observer("read.events")])
 
     assert _metadata_only_datasets(plan) == ["data_a", "mc_a"]
 
 
 def test_a_source_without_a_metadata_only_param_is_left_alone() -> None:
-    plan = _plan([_observer("read.events")])
+    plan = _source_plan([_observer("read.events")])
     plan.registry = {
         **REGISTRY,
         "sources": {"root_tree": {"spec": f"{__name__}:UNSUPPORTED_SPEC"}},
@@ -216,7 +218,7 @@ def test_a_source_without_a_metadata_only_param_is_left_alone() -> None:
 
 
 def test_an_observer_that_does_not_declare_reads_events_reads_events() -> None:
-    plan = _plan([_observer("read.events")])
+    plan = _source_plan([_observer("read.events")])
     plan.registry = {
         **REGISTRY,
         "observers": {"hep.schema_snapshot": {"spec": f"{__name__}:UNDECLARED_SPEC"}},
@@ -239,7 +241,7 @@ def test_the_graph_is_walked_once_per_applicability_signature(
 
     def walks(count: int) -> int:
         calls.clear()
-        plan = _plan(
+        plan = _source_plan(
             [_observer("read.events"), _transform("read.events", meta=ONLY_MC)]
         )
         plan.context = {

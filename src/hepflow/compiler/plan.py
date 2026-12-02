@@ -143,8 +143,7 @@ def build_execution_plan(
     run_param_compile_hooks(plan, registry_cfg=plan.registry, warn=True)
     plan.data_flow = infer_data_flow(plan, registry_cfg=plan.registry)
     _drop_compile_only_data_flow(plan.data_flow)
-    apply_data_flow_to_sources(plan)
-    apply_metadata_only_to_sources(plan)
+    _decide_source_reads(plan)
     validate_output_claims(plan)
     _validate_backend_policy(plan)
     if per_dataset_enabled(plan.execution):
@@ -153,6 +152,12 @@ def build_execution_plan(
         plan, chunk_size=chunk_size, dataset=dataset
     )
     return plan
+
+
+def _decide_source_reads(plan: ExecutionPlan) -> None:
+    """What each source reads: the branches the data flow needs and, per dataset, whether metadata is enough."""
+    apply_data_flow_to_sources(plan)
+    apply_metadata_only_to_sources(plan)
 
 
 def _validate_backend_policy(
