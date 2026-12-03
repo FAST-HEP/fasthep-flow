@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from hepflow.backends.loaders import normalize_backend_override
 from hepflow.compiler.execution import normalize_global_execution
+from hepflow.registry.backends import normalize_backend_override
 
 
 def runtime_execution_with_overrides(

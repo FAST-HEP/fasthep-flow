@@ -7,8 +7,7 @@ from typing import Any
 
 import yaml
 
-from hepflow.backends.loaders import backend_build_directories, load_backend
-from hepflow.backends.model import BackendResult
+from hepflow.backends.loaders import load_backend
 from hepflow.build_layout import (
     BuildPaths,
     compile_dir,
@@ -73,6 +72,7 @@ from hepflow.compiler.systematics import (
     make_systematic_plan_files,
 )
 from hepflow.compiler.workflow_config import resolve_workflow_config
+from hepflow.model.backend import BackendResult
 from hepflow.model.plan import (
     ExecutionNode,
     ExecutionPartition,
@@ -84,6 +84,7 @@ from hepflow.profiles.init import InitResult
 from hepflow.profiles.init import init_project as _init_project
 from hepflow.progress import ProgressReporter, ProgressSink
 from hepflow.provenance.compilation_info import compilation_provenance
+from hepflow.registry.backends import backend_build_directories
 from hepflow.registry.loaders import resolve_runtime_registry
 from hepflow.registry.runtime import RuntimeRegistry
 from hepflow.runtime.config import (

@@ -4,10 +4,6 @@ from typing import Any, cast
 
 import networkx as nx
 
-from hepflow.backends.loaders import (
-    backend_build_directories,
-    validate_backend_execution,
-)
 from hepflow.build_layout import validate_build_relative_path
 from hepflow.compiler.compile_hooks import counting_hook_names, run_param_compile_hooks
 from hepflow.compiler.component_defaults import apply_component_param_defaults
@@ -48,6 +44,10 @@ from hepflow.model.plan import (
     PartitionSpec,
     PlanInputRef,
     Scope,
+)
+from hepflow.registry.backends import (
+    backend_build_directories,
+    validate_backend_execution,
 )
 
 

@@ -7,7 +7,6 @@ from typing import Any
 import networkx as nx
 from fasthep_toolbench.misc import file_fingerprint
 
-from hepflow.backends.loaders import backend_build_directories
 from hepflow.build_layout import BuildPaths, compile_dir, ensure_build_layout
 from hepflow.compiler.bundle import read_invocation
 from hepflow.compiler.compile_hooks import run_compile_hooks
@@ -27,6 +26,7 @@ from hepflow.compiler.per_dataset import per_dataset_enabled
 from hepflow.compiler.snapshot import clear_snapshot, write_snapshot
 from hepflow.model.plan import ExecutionPlan
 from hepflow.model.worker_environment import worker_environment_plan_from_execution
+from hepflow.registry.backends import backend_build_directories
 from hepflow.utils import write_json, write_yaml
 
 
