@@ -24,21 +24,15 @@ from hepflow.model.graph import GraphNode, add_graph_edge, add_graph_node, new_g
 
 
 def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
-    """
-    Lower a workflow document into an explicit directed graph.
+    """Lower a workflow document into an explicit directed graph.
 
-    Current scope:
-      - sources -> reader nodes
-      - source inspect -> observer nodes
-      - analysis stages -> transform nodes
-      - stage inspect -> observer nodes
-      - stage write -> sink nodes
-      - stage render -> sink nodes
+    Nodes: sources become reader nodes, joins become join nodes, analysis stages become transform
+    nodes, and a stage's ``inspect``, ``write`` and ``render`` entries become observer and sink
+    nodes attached to it. Top-level observers attach to the nodes they name.
 
-    Current default chaining:
-      - first stage consumes the first declared source
-      - later stages consume the previous stage's stream output
-      - attached inspect/write/render target the node they are attached to
+    Edges: a stage consumes the stream named in its ``input`` or, without one, the previous
+    stage's stream (the first stage takes the first declared source); ``needs`` adds ordering edges.
+    The node builders are in ``lower_nodes``; the graph must stay acyclic.
     """
     data_block = dict(workflow.get("data", {}))
     sources = dict(workflow.get("sources", {}))
