@@ -8,7 +8,8 @@ import pytest
 from fasthep_toolbench.misc import file_fingerprint
 from tests.builders import write_file
 
-from hepflow.compiler.input_paths import is_uri, resolve_input_path
+from hepflow.compiler.input_paths import resolve_input_path
+from hepflow.model.io import is_uri
 
 
 def test_relative_path_resolves_against_root_and_is_hashed(tmp_path: Path) -> None:

@@ -16,7 +16,6 @@ from typing import Any
 import networkx as nx
 import yaml
 
-from hepflow.backends.loaders import backend_build_directories
 from hepflow.build_layout import BuildPaths, ensure_build_layout
 from hepflow.compiler.artifacts import (
     write_bundle_manifest,
@@ -53,6 +52,7 @@ from hepflow.compiler.hooks.registry import resolve_compile_hook
 from hepflow.compiler.partitioning import resolve_chunk_size
 from hepflow.compiler.per_dataset import stub_unselected_datasets
 from hepflow.model.plan import ExecutionPlan
+from hepflow.registry.backends import backend_build_directories
 from hepflow.utils import write_yaml
 
 # How long a compile waits for another compile that holds a unit before it treats it as stale.

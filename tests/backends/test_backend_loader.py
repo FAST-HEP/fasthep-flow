@@ -9,15 +9,15 @@ import pytest
 from tests.builders import write_files
 
 from hepflow.api import compile_workflow_file
-from hepflow.backends.loaders import (
-    backend_build_directories,
-    load_backend,
-    normalize_backend_override,
-)
+from hepflow.backends.loaders import load_backend
 from hepflow.compiler import profiles as profile_module
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_execution_plan
+from hepflow.registry.backends import (
+    backend_build_directories,
+    normalize_backend_override,
+)
 
 
 def test_local_default_backend_loads(toy_workflow: dict[str, Any]) -> None:
@@ -193,7 +193,7 @@ def _install_fake_fasthep_distributed(
             ),
             "fasthep_distributed/_dask/_spec.py": "\n".join(
                 [
-                    "from hepflow.backends.model import BackendSpec",
+                    "from hepflow.model.backend import BackendSpec",
                     "def validate_dask_execution(execution):",
                     "    strategy = execution.get('strategy', 'default')",
                     "    if strategy not in {None, '', 'default', 'local', 'htcondor', 'slurm'}:",
@@ -244,7 +244,7 @@ def _install_fake_backend_provider(
             ),
             "fake_backend/__init__.py": "\n".join(
                 [
-                    "from hepflow.backends.model import BackendSpec",
+                    "from hepflow.model.backend import BackendSpec",
                     "class FakeBackend:",
                     "    name = 'fake'",
                     "    def run(self, *args, **kwargs):",

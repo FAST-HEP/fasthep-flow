@@ -13,7 +13,7 @@ import pytest
 import hepflow.compiler.metadata_only as module
 from hepflow.compiler.metadata_only import apply_metadata_only_to_sources
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
-from hepflow.model.plan_applicability import component_spec_for_node
+from hepflow.registry.node_specs import component_spec_for_node
 
 MC = {"name": "mc_a", "eventtype": "mc"}
 DATA = {"name": "data_a", "eventtype": "data"}
@@ -184,8 +184,10 @@ def test_component_spec_is_found_for_sources_and_observers() -> None:
     plan = _source_plan([_observer("read.events")])
     plan.registry = TOY_SPECS
 
-    source_spec = component_spec_for_node(plan, plan.get_node("read.events"))
-    observer_spec = component_spec_for_node(plan, plan.get_node("observe.schema"))
+    source_spec = component_spec_for_node(plan.get_node("read.events"), plan.registry)
+    observer_spec = component_spec_for_node(
+        plan.get_node("observe.schema"), plan.registry
+    )
 
     assert source_spec is not None
     assert source_spec.kind == "source"
@@ -197,7 +199,9 @@ def test_component_spec_is_none_without_a_registry_entry() -> None:
     plan = _source_plan([_observer("read.events")])
     plan.registry = {}
 
-    assert component_spec_for_node(plan, plan.get_node("observe.schema")) is None
+    assert (
+        component_spec_for_node(plan.get_node("observe.schema"), plan.registry) is None
+    )
 
 
 def test_the_list_holds_every_dataset_that_reads_metadata_only_sorted() -> None:

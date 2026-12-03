@@ -14,9 +14,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from hepflow.backends.model import BackendResult
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.dataset_units import MANIFEST_NAME, read_manifest, unit_dir
+from hepflow.model.backend import BackendResult
 from hepflow.model.plan import ExecutionPartition, ExecutionPlan
 from hepflow.progress import ProgressReporter, ProgressSink
 from hepflow.runtime.run_records import (

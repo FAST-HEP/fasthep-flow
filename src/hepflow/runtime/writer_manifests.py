@@ -4,8 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from hepflow.build_layout import BuildPaths
-from hepflow.compiler.input_paths import is_uri
-from hepflow.model.io import ArtifactManifest, ArtifactReference
+from hepflow.model.io import ArtifactManifest, ArtifactReference, is_uri
 from hepflow.model.plan import ExecutionPartition, ExecutionPlan
 from hepflow.runtime.provenance import (
     ProvenanceRecorder,

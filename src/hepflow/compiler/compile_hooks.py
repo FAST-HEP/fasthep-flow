@@ -7,7 +7,6 @@ from hepflow.build_layout import BuildPaths
 from hepflow.compiler.context import CompileContext
 from hepflow.compiler.data_flow import (
     DependencyContext,
-    component_spec_for_node,
     context_symbols_from_plan,
     expression_registry_symbol_names,
     input_stream_fields_by_context,
@@ -23,6 +22,7 @@ from hepflow.model.plan_applicability import active_plan_nodes_for_dataset
 from hepflow.registry.defaults import (
     builtin_registry,
 )
+from hepflow.registry.node_specs import component_spec_for_node
 
 
 def run_compile_hooks(

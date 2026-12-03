@@ -40,7 +40,8 @@ brackets; `tests` means only the consumer's tests import it).
 |---|---|
 | `hepflow.api` | `DiffKind` (cli), `DiffSection` (cli), `PlanDiffEntry` (cli), `PlanDiffError` (cli), `PlanDiffReport` (cli), `PublishConflict` (cli), `compile_workflow_file` (cli, carpenter (tests), curator (tests), workshop (tests)), `diff_plan_files` (cli), `init_project` (cli), `list_workflow_partitions` (cli), `make_plan_file` (cli), `normalise_workflow_file` (cli, carpenter (tests)), `provenance_artifact_text` (cli), `provenance_graph_text` (cli), `provenance_summary_text` (cli), `resolve_plan_input` (cli), `restore_products` (carpenter (tests), curator (tests)), `run_plan_file` (cli), `run_workflow_file` (cli, workshop (tests)) |
 | `hepflow.backends.local` | `store_outputs_summary` (distributed) |
-| `hepflow.backends.model` | `BackendResult` (distributed), `BackendSpec` (distributed) |
+| `hepflow.backends.model` | `BackendResult` (distributed) |
+| `hepflow.model.backend` | `BackendSpec` (distributed) |
 | `hepflow.build_layout` | `BuildPaths` (carpenter, curator, distributed, render), `compile_dir` (cli), `graph_dir` (cli), `normalized_path` (cli), `partition_output_roots` (distributed), `plan_path` (cli) |
 | `hepflow.compiler.compile_hooks` | `CompileHookContext` (curator (tests)) |
 | `hepflow.compiler.context` | `CompileContext` (distributed) |

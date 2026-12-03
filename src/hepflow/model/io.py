@@ -1,17 +1,24 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal
 
-from hepflow.compiler.input_paths import is_uri
 from hepflow.model.persistence import StorageBinding
 from hepflow.utils import drop_none
+
+_URI_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]+://")
 
 PathType = Literal["relative_to_outdir", "absolute", "uri"]
 
 DELIVERY_STATUSES = ("ok", "missing", "size_mismatch", "checksum_mismatch", "error")
+
+
+def is_uri(value: str) -> bool:
+    """Return whether ``value`` has a ``scheme://`` form (drive letters are not URIs)."""
+    return bool(_URI_PATTERN.match(value))
 
 
 @dataclass(slots=True)

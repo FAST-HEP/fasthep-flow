@@ -14,10 +14,10 @@ from __future__ import annotations
 
 from hepflow.model.plan import METADATA_ONLY_DATASETS, ExecutionNode, ExecutionPlan
 from hepflow.model.plan_applicability import (
-    component_spec_for_node,
     node_applies_to_plan_dataset,
     resolve_active_input_ref,
 )
+from hepflow.registry.node_specs import component_spec_for_node
 
 
 def apply_metadata_only_to_sources(plan: ExecutionPlan) -> None:
@@ -50,7 +50,7 @@ def apply_metadata_only_to_sources(plan: ExecutionPlan) -> None:
 def _supports_metadata_only(plan: ExecutionPlan, node: ExecutionNode) -> bool:
     if node.role != "source":
         return False
-    spec = component_spec_for_node(plan, node)
+    spec = component_spec_for_node(node, plan.registry)
     return spec is not None and "metadata_only" in spec.params
 
 
@@ -88,7 +88,7 @@ def _only_non_reading_consumers(
             continue
         seen.add(node.id)
         if node.id not in reads_no_events:
-            spec = component_spec_for_node(plan, node)
+            spec = component_spec_for_node(node, plan.registry)
             reads_no_events[node.id] = (
                 spec is not None and spec.input.get("reads_events") is False
             )
