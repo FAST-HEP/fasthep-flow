@@ -7,34 +7,32 @@ from typing import Any
 
 import networkx as nx
 
-from hepflow.compiler.execution import normalize_stage_execution
+from hepflow.compiler.lower_nodes import (
+    make_inspect_node,
+    make_render_node,
+    make_render_stage_node,
+    make_sink_stage_node,
+    make_source_node,
+    make_stage_node,
+    write_sidecar_as_sink_stage,
+)
 from hepflow.compiler.spec_resolver import SpecResolver
 from hepflow.compiler.styles import (
     collect_styles,
-    deep_merge,
-    resolve_style_ref,
-    resolve_style_tree,
 )
 from hepflow.model.graph import GraphNode, add_graph_edge, add_graph_node, new_graph
-from hepflow.model.lifecycle import normalize_lifecycle_event
 
 
 def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
-    """
-    Lower a workflow document into an explicit directed graph.
+    """Lower a workflow document into an explicit directed graph.
 
-    Current scope:
-      - sources -> reader nodes
-      - source inspect -> observer nodes
-      - analysis stages -> transform nodes
-      - stage inspect -> observer nodes
-      - stage write -> sink nodes
-      - stage render -> sink nodes
+    Nodes: sources become reader nodes, joins become join nodes, analysis stages become transform
+    nodes, and a stage's ``inspect``, ``write`` and ``render`` entries become observer and sink
+    nodes attached to it. Top-level observers attach to the nodes they name.
 
-    Current default chaining:
-      - first stage consumes the first declared source
-      - later stages consume the previous stage's stream output
-      - attached inspect/write/render target the node they are attached to
+    Edges: a stage consumes the stream named in its ``input`` or, without one, the previous
+    stage's stream (the first stage takes the first declared source); ``needs`` adds ordering edges.
+    The node builders are in ``lower_nodes``; the graph must stay acyclic.
     """
     data_block = dict(workflow.get("data", {}))
     sources = dict(workflow.get("sources", {}))
@@ -115,7 +113,7 @@ class _Lowering:
             if branches:
                 source_cfg["branches"] = branches
 
-            source_node = _make_source_node(
+            source_node = make_source_node(
                 source_name=source_name,
                 source_cfg=source_cfg,
                 datasets=datasets,
@@ -125,7 +123,7 @@ class _Lowering:
             self.stream_effective_nodes[source_name] = source_node.id
 
             for idx, inspect_cfg in enumerate(_as_list(source_cfg.get("inspect"))):
-                inspect_node = _make_inspect_node(
+                inspect_node = make_inspect_node(
                     node_id=f"inspect.{source_name}.{idx}",
                     parent_kind="source",
                     parent_name=source_name,
@@ -197,9 +195,9 @@ class _Lowering:
             return
 
         if role == "sink":
-            stage_node = _make_sink_stage_node(stage, specs=self.specs)
+            stage_node = make_sink_stage_node(stage, specs=self.specs)
         else:
-            stage_node = _make_stage_node(stage, specs=self.specs)
+            stage_node = make_stage_node(stage, specs=self.specs)
         add_graph_node(self.graph, stage_node)
         self.stage_nodes[stage_id] = stage_node.id
 
@@ -361,7 +359,7 @@ class _Lowering:
         graph = self.graph
         stage_id = stage["id"]
         for idx, inspect_cfg in enumerate(_as_list(stage.get("inspect"))):
-            inspect_node = _make_inspect_node(
+            inspect_node = make_inspect_node(
                 node_id=f"inspect.{stage_id}.{idx}",
                 parent_kind="stage",
                 parent_name=stage_id,
@@ -378,13 +376,13 @@ class _Lowering:
             )
 
         for idx, write_cfg in enumerate(_as_list(stage.get("write"))):
-            write_stage = _write_sidecar_as_sink_stage(
+            write_stage = write_sidecar_as_sink_stage(
                 node_id=f"write.{stage_id}.{idx}",
                 stage_id=stage_id,
                 write_cfg=write_cfg,
                 output_defs=self.output_defs,
             )
-            write_node = _make_sink_stage_node(write_stage, specs=self.specs)
+            write_node = make_sink_stage_node(write_stage, specs=self.specs)
             if "applies_to" not in write_stage:
                 _inherit_applicability(write_node, stage_node)
             add_graph_node(graph, write_node)
@@ -405,7 +403,7 @@ class _Lowering:
             )
 
         for idx, render_cfg in enumerate(_normalize_render(stage.get("render"))):
-            render_node = _make_render_node(
+            render_node = make_render_node(
                 node_id=f"render.{stage_id}.{idx}",
                 stage_id=stage_id,
                 render_cfg=render_cfg,
@@ -452,98 +450,6 @@ def _add_needs_edges(
         )
 
 
-def _make_source_node(
-    *,
-    source_name: str,
-    source_cfg: dict[str, Any],
-    datasets: list[dict[str, Any]],
-    defaults: dict[str, Any],
-) -> GraphNode:
-    source_cfg = deepcopy(source_cfg)
-
-    kind = source_cfg.pop("kind")
-    source_cfg.pop("inspect", None)
-    source_cfg.pop("implicit", None)
-    stream_type = source_cfg.get("stream_type", "event_stream")
-
-    return GraphNode(
-        id=f"read.{source_name}",
-        role="source",
-        impl=kind,
-        params={
-            "datasets": deepcopy(datasets),
-            "defaults": deepcopy(defaults),
-            **source_cfg,
-        },
-        outputs={"stream": stream_type},
-        meta={
-            "source_name": source_name,
-            "workflow_kind": kind,
-        },
-    )
-
-
-def _stage_meta(
-    stage: dict[str, Any], *, stage_id: str, head: dict[str, Any]
-) -> dict[str, Any]:
-    """Node meta of a stage: its id and ``head``, then its execution and applicability."""
-    meta: dict[str, Any] = {"stage_id": stage_id, **head}
-    execution = normalize_stage_execution(stage.get("execution"))
-    if execution is not None:
-        meta["execution"] = execution
-    if "applies_to" in stage:
-        meta["applies_to"] = deepcopy(stage["applies_to"])
-    return meta
-
-
-def _make_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> GraphNode:
-    stage = deepcopy(stage)
-
-    stage_id = stage["id"]
-    op = stage["op"]
-    params = deepcopy(stage.get("params", {}))
-    if op == "hep.hist":
-        params = _canonicalize_hist_params(params)
-
-    return GraphNode(
-        id=f"stage.{stage_id}",
-        role="transform",
-        impl=op,
-        params=params,
-        outputs=specs.stage_outputs(op),
-        execution_scope=specs.stage_scope(op),
-        meta=_stage_meta(stage, stage_id=stage_id, head={"workflow_op": op}),
-    )
-
-
-def _make_sink_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> GraphNode:
-    stage = deepcopy(stage)
-
-    stage_id = str(stage["id"])
-    op = str(stage["op"])
-    params = deepcopy(stage.get("params", {}))
-    params["when"] = normalize_lifecycle_event(
-        stage.get("when", params.get("when", "partition"))
-    )
-
-    head: dict[str, Any] = {"workflow_op": op}
-    if "_meta_workflow_kind" in stage:
-        head = {"workflow_kind": stage["_meta_workflow_kind"]}
-    if "_meta_output_layout" in stage:
-        head["output_layout"] = stage["_meta_output_layout"]
-
-    return GraphNode(
-        id=str(stage.get("_graph_node_id") or f"stage.{stage_id}"),
-        role="sink",
-        impl=op,
-        params=params,
-        outputs=specs.sink_outputs(op),
-        meta=_stage_meta(
-            stage, stage_id=str(stage.get("_meta_stage_id") or stage_id), head=head
-        ),
-    )
-
-
 def _lower_render_stage(
     *,
     graph: nx.DiGraph,
@@ -553,7 +459,7 @@ def _lower_render_stage(
     stream_effective_nodes: dict[str, str],
 ) -> GraphNode:
     stage_id = str(stage["id"])
-    render_node = _make_render_stage_node(
+    render_node = make_render_stage_node(
         node_id=f"render.{stage_id}.0",
         stage=stage,
         style_defs=style_defs,
@@ -643,116 +549,10 @@ def _expand_render_variation_stages(stage: dict[str, Any]) -> list[dict[str, Any
     return expanded
 
 
-def _make_render_stage_node(
-    *,
-    node_id: str,
-    stage: dict[str, Any],
-    style_defs: dict[str, dict[str, Any]],
-) -> GraphNode:
-    stage = deepcopy(stage)
-    stage_id = str(stage["id"])
-    op = str(stage["op"])
-    render_params = dict(stage.get("params") or {})
-
-    raw_style = render_params.pop("style", {})
-    spec = resolve_style_ref(raw_style, style_defs)
-    spec = resolve_style_tree(spec, style_defs)
-    if "op" not in spec:
-        spec["op"] = op
-    spec = deep_merge(spec, render_params)
-
-    params: dict[str, Any] = {
-        "spec": spec,
-        "when": normalize_lifecycle_event(stage.get("when", "final")),
-    }
-    if "out" in stage:
-        params["out"] = stage["out"]
-
-    return GraphNode(
-        id=node_id,
-        role="sink",
-        impl=op,
-        params=params,
-        outputs={"artifact": "artifact"},
-        meta=_stage_meta(stage, stage_id=stage_id, head={"workflow_op": op}),
-    )
-
-
 def _inherit_applicability(node: GraphNode, parent: GraphNode) -> None:
     applicability = parent.meta.get("applies_to")
     if applicability is not None and "applies_to" not in node.meta:
         node.meta["applies_to"] = deepcopy(applicability)
-
-
-def _expand_hist_dataset_axis(params: dict[str, Any]) -> dict[str, Any]:
-    params = dict(params)
-    dataset_axis = params.pop("dataset_axis", None)
-    axes = list(params.get("axes") or [])
-
-    if dataset_axis is True:
-        axes = [
-            {
-                "name": "dataset",
-                "type": "category",
-                "source": "dataset_name",
-                "bins": None,
-            },
-            *axes,
-        ]
-    elif isinstance(dataset_axis, dict):
-        axes = [dataset_axis, *axes]
-    elif dataset_axis in (None, False):
-        pass
-    else:
-        raise TypeError("dataset_axis must be true, false, null, or an axis mapping")
-
-    params["axes"] = axes
-    return params
-
-
-def _expand_hist_variation_axis(params: dict[str, Any]) -> dict[str, Any]:
-    params = dict(params)
-    variations = params.get("variations")
-    if variations is None:
-        return params
-    if not isinstance(variations, dict):
-        raise TypeError("hist variations must be a mapping")
-
-    axis_name = str(variations.get("axis") or "variation")
-    axes = list(params.get("axes") or [])
-    if axis_name not in {
-        str(axis.get("name")) for axis in axes if isinstance(axis, dict)
-    }:
-        weights = variations.get("weights")
-        bins = None
-        if isinstance(weights, dict):
-            bins = [str(key) for key in weights]
-        axes = [
-            *axes,
-            {
-                "name": axis_name,
-                "type": "category",
-                "source": "__variation__",
-                "bins": bins,
-            },
-        ]
-    params["axes"] = axes
-    return params
-
-
-def _canonicalize_hist_params(params: dict[str, Any]) -> dict[str, Any]:
-    params = dict(params)
-    params = _expand_hist_dataset_axis(params)
-    params = _expand_hist_variation_axis(params)
-
-    weight_expr = params.get("weight_expr")
-    if weight_expr is not None or params.get("variations") is not None:
-        if "storage" not in params:
-            params["storage"] = "weighted"
-    elif "storage" not in params:
-        params["storage"] = "count"
-
-    return params
 
 
 def _insert_projection_nodes(
@@ -910,167 +710,6 @@ def _attach_top_level_observers(
 
 def _safe_graph_observer_name(value: str) -> str:
     return str(value).replace(".", "_").replace("/", "_")
-
-
-def _infer_render_axes_from_hist(
-    render_spec: dict[str, Any],
-    hist_params: dict[str, Any],
-) -> dict[str, Any]:
-    spec = deepcopy(render_spec)
-    axes = dict(spec.get("axes") or {})
-    hist_axes = list(hist_params.get("axes") or [])
-
-    plot_axes = [
-        ax
-        for ax in hist_axes
-        if ax.get("source") != "dataset_name" and ax.get("name") != "dataset"
-    ]
-
-    if plot_axes and "x" not in axes:
-        axes["x"] = _render_axis_from_hist_axis(plot_axes[0])
-
-    if len(plot_axes) >= 2 and "y" not in axes:
-        axes["y"] = _render_axis_from_hist_axis(plot_axes[1])
-    elif "y" not in axes:
-        axes["y"] = {"name": "events", "label": "Events"}
-
-    if len(plot_axes) >= 2 and "z" not in axes:
-        axes["z"] = {"name": "events", "label": "Events"}
-
-    spec["axes"] = axes
-    return spec
-
-
-def _render_axis_from_hist_axis(axis: dict[str, Any]) -> dict[str, Any]:
-    out = {
-        "name": axis["name"],
-        "label": axis.get("label") or axis["name"],
-    }
-    bins = axis.get("bins")
-    if isinstance(bins, dict) and "low" in bins and "high" in bins:
-        out["limits"] = [bins["low"], bins["high"]]
-    return out
-
-
-def _make_inspect_node(
-    *,
-    node_id: str,
-    parent_kind: str,
-    parent_name: str,
-    inspect_cfg: dict[str, Any],
-) -> GraphNode:
-    inspect_cfg = deepcopy(inspect_cfg)
-
-    kind = inspect_cfg.pop("kind")
-    return GraphNode(
-        id=node_id,
-        role="observer",
-        impl=kind,
-        params=inspect_cfg,
-        outputs={"report": "report"},
-        meta={
-            "parent_kind": parent_kind,
-            "parent_name": parent_name,
-            "workflow_kind": kind,
-        },
-    )
-
-
-def _write_sidecar_as_sink_stage(
-    *,
-    node_id: str,
-    stage_id: str,
-    write_cfg: dict[str, Any],
-    output_defs: dict[str, dict[str, Any]],
-) -> dict[str, Any]:
-    write_cfg = deepcopy(write_cfg)
-
-    layout_name = write_cfg.pop("use", None)
-    if layout_name is not None:
-        if not isinstance(layout_name, str) or not layout_name.strip():
-            raise ValueError(
-                f"Writer on stage '{stage_id}' field 'use' must be a non-empty string"
-            )
-        if layout_name not in output_defs:
-            raise ValueError(
-                f"Writer on stage '{stage_id}' references unknown output layout "
-                f"{layout_name!r}"
-            )
-        write_cfg = {
-            **deepcopy(output_defs[layout_name]),
-            **write_cfg,
-        }
-
-    kind = write_cfg.pop("kind")
-    from_cfg = write_cfg.pop("from", None)
-    when = write_cfg.pop("when", "partition")
-
-    sink_stage: dict[str, Any] = {
-        "id": node_id,
-        "role": "sink",
-        "op": kind,
-        "params": write_cfg,
-        "when": when,
-        "_graph_node_id": node_id,
-        "_meta_stage_id": stage_id,
-        "_meta_workflow_kind": kind,
-    }
-    if layout_name is not None:
-        sink_stage["_meta_output_layout"] = layout_name
-    if from_cfg is not None:
-        sink_stage["from"] = from_cfg
-    return sink_stage
-
-
-def _make_render_node(
-    *,
-    node_id: str,
-    stage_id: str,
-    render_cfg: dict[str, Any],
-    style_defs: dict[str, dict[str, Any]],
-    attached_stage_impl: str | None = None,
-    attached_stage_params: dict[str, Any] | None = None,
-) -> GraphNode:
-    render_cfg = deepcopy(render_cfg)
-
-    if "style" not in render_cfg:
-        raise ValueError(
-            f"Render entry on stage '{stage_id}' is missing required field 'style'"
-        )
-
-    style_ref = render_cfg.pop("style")
-    render_cfg.pop("from", None)
-    render_cfg["when"] = normalize_lifecycle_event(render_cfg.get("when", "final"))
-
-    resolved_style = resolve_style_ref(style_ref, style_defs)
-    resolved_style = resolve_style_tree(resolved_style, style_defs)
-    if attached_stage_impl == "hep.hist":
-        resolved_style = _infer_render_axes_from_hist(
-            resolved_style,
-            dict(attached_stage_params or {}),
-        )
-
-    render_op = resolved_style.get("op")
-    if not isinstance(render_op, str) or not render_op.strip():
-        raise ValueError(
-            f"Resolved render style for stage '{stage_id}' is missing a valid 'op'"
-        )
-
-    return GraphNode(
-        id=node_id,
-        role="sink",
-        impl=render_op,
-        params={
-            "spec": resolved_style,
-            **render_cfg,
-        },
-        outputs={"artifact": "artifact"},
-        meta={
-            "stage_id": stage_id,
-            "style_ref": style_ref,
-            "workflow_op": render_op,
-        },
-    )
 
 
 def _resolve_attachment_source(

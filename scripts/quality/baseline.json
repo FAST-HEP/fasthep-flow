@@ -7,7 +7,7 @@
     "complexity::src/hepflow/runtime/engine.py::execute_plan_locally": 28,
     "file::src/hepflow/api.py": 842,
     "file::src/hepflow/compiler/data_flow.py": 1692,
-    "file::src/hepflow/compiler/lower_graph.py": 1185,
+    "file::src/hepflow/compiler/lower_graph.py": 829,
     "file::src/hepflow/runtime/engine.py": 1412,
     "lines::src/hepflow/api.py::normalise_workflow_file": 90,
     "lines::src/hepflow/api.py::run_plan_file": 134,
