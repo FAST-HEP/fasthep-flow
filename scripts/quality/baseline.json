@@ -8,7 +8,6 @@
     "file::src/hepflow/api.py": 843,
     "file::src/hepflow/compiler/data_flow.py": 1692,
     "file::src/hepflow/compiler/lower_graph.py": 829,
-    "file::src/hepflow/runtime/engine.py": 1412,
     "lines::src/hepflow/api.py::normalise_workflow_file": 90,
     "lines::src/hepflow/api.py::run_plan_file": 134,
     "lines::src/hepflow/compiler/artifacts.py::write_plan_artifacts": 81,

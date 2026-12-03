@@ -8,7 +8,7 @@ import pytest
 
 from hepflow.api import compile_workflow_file, run_plan_file
 from hepflow.model.plan import ExecutionNode, ExecutionPlan
-from hepflow.runtime import engine
+from hepflow.runtime import nodes
 from hepflow.utils import write_yaml
 
 
@@ -87,10 +87,10 @@ def test_a_source_reads_metadata_only_for_the_datasets_the_compiler_listed(
         seen.append(dict(params))
         return {}
 
-    monkeypatch.setattr(engine, "run_source", run_source)
+    monkeypatch.setattr(nodes, "run_source", run_source)
 
     for dataset_name in ("listed", "other"):
-        call = engine._role_call(
+        call = nodes.role_call(
             node,
             plan=plan,
             registry_cfg={},
