@@ -13,8 +13,8 @@ from hepflow.runtime.artifacts import (
     merge_artifact_products,
     validate_artifact_reference_like,
 )
-from hepflow.runtime.engine import _store_node_outputs
 from hepflow.runtime.handlers import run_sink_impl
+from hepflow.runtime.node_outputs import store_node_outputs
 
 NODE = "plot.Heat"
 
@@ -50,7 +50,7 @@ def _run(
         meta={"node_id": NODE},
     )
     store: dict[tuple[str, str], Any] = {}
-    _store_node_outputs(
+    store_node_outputs(
         NODE,
         {"artifact": "artifact"},
         result,

@@ -318,13 +318,13 @@ def test_a_transform_runs_after_node_before_the_store_the_other_roles_after(
     """A transform's ``after_node`` can amend the outputs it is about to store
     (execution modifiers add fields there); the other roles store first."""
     events: list[str] = []
-    store_outputs = engine._store_node_outputs
+    store_outputs = engine.store_node_outputs
 
     def recording_store(node_id: str, *args: Any, **kwargs: Any) -> None:
         events.append(f"store {node_id}")
         store_outputs(node_id, *args, **kwargs)
 
-    monkeypatch.setattr(engine, "_store_node_outputs", recording_store)
+    monkeypatch.setattr(engine, "store_node_outputs", recording_store)
 
     engine.execute_plan_partition(_chain(), ctx={}, hook_manager=_hooks(events))
 

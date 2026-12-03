@@ -10,7 +10,7 @@ from tests.builders import write_file
 from hepflow.model.io import ArtifactManifest, OutputResult
 from hepflow.model.products import OperationResult
 from hepflow.runtime import artifacts
-from hepflow.runtime.engine import _store_node_outputs
+from hepflow.runtime.node_outputs import store_node_outputs
 
 
 def _norm(uri: str, outdir: str | Path) -> str:
@@ -99,7 +99,7 @@ def _ctx(outdir: str) -> dict[str, Any]:
 
 def _store(result: Any, kind: str, ctx: dict[str, Any] | None) -> Any:
     store: dict[tuple[str, str], Any] = {}
-    _store_node_outputs("n", {"artifact": kind}, result, store, ctx=ctx)
+    store_node_outputs("n", {"artifact": kind}, result, store, ctx=ctx)
     return store[("n", "artifact")]
 
 
