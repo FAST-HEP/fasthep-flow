@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from hepflow.compiler.normalize import normalize_registry
+from hepflow.compiler.normalize_registry import normalize_registry
 
 CASES = [
     ("x", "registry must be a mapping"),

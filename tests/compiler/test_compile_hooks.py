@@ -12,7 +12,7 @@ from hepflow.api import compile_workflow_file
 from hepflow.build_layout import BuildPaths, ensure_build_layout
 from hepflow.compiler.artifacts import write_compile_artifacts
 from hepflow.compiler.compile_hooks import run_compile_hooks
-from hepflow.compiler.normalize import normalize_registry
+from hepflow.compiler.normalize_registry import normalize_registry
 from hepflow.model.plan import ExecutionPlan
 from hepflow.registry.merge import RegistryLayer, merge_registry_layers
 from hepflow.utils import write_yaml
