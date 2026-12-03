@@ -20,7 +20,7 @@ from hepflow.api import (
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler import unit_artifacts
 from hepflow.compiler.dataset_units import PublishConflict, unit_dir
-from hepflow.runtime.provenance.store import _workflow_references
+from hepflow.runtime.provenance.artifact import _workflow_references
 from hepflow.utils import read_yaml
 
 
