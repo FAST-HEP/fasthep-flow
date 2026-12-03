@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from hepflow.compiler.input_paths import is_uri
+from hepflow.model.io import is_uri
 from hepflow.model.persistence import (
     PersistenceCapability,
     PersistenceSettings,

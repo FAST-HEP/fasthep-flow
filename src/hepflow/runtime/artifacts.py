@@ -6,12 +6,12 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from hepflow.compiler.input_paths import is_uri
 from hepflow.model.io import (
     DELIVERY_STATUSES,
     ArtifactManifest,
     ArtifactReference,
     OutputResult,
+    is_uri,
 )
 from hepflow.model.plan import ExecutionNode
 

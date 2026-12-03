@@ -147,7 +147,6 @@ ignore_imports = [
   "hepflow.compiler.plan -> hepflow.backends.loaders",
   "hepflow.compiler.artifacts -> hepflow.backends.loaders",
   "hepflow.compiler.unit_artifacts -> hepflow.backends.loaders",
-  "hepflow.model.io -> hepflow.compiler.input_paths",
   "hepflow.model.plan_applicability -> hepflow.registry.loaders",
   "hepflow.runtime.partition_runs -> hepflow.backends.model",
   "hepflow.runtime.config -> hepflow.backends.loaders",

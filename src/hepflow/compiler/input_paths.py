@@ -19,7 +19,6 @@ Rules (see fasthep-flow#86):
 from __future__ import annotations
 
 import os
-import re
 import stat
 import warnings
 from dataclasses import dataclass
@@ -28,7 +27,7 @@ from typing import Any
 
 from fasthep_toolbench.misc import file_fingerprint
 
-_URI_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]+://")
+from hepflow.model.io import is_uri
 
 
 @dataclass(frozen=True)
@@ -79,11 +78,6 @@ def resolve_path_value(
         ]
         return [entry.resolved for entry in entries], entries
     raise TypeError(f"{label or role} must be a string or a list of strings")
-
-
-def is_uri(value: str) -> bool:
-    """Return whether ``value`` has a ``scheme://`` form (drive letters are not URIs)."""
-    return bool(_URI_PATTERN.match(value))
 
 
 def resolve_input_path(
