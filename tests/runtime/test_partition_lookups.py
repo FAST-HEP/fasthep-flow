@@ -4,9 +4,8 @@ from typing import Any
 
 import pytest
 
-from hepflow.runtime import engine
 from hepflow.runtime.context import ComponentContext
-from hepflow.runtime.provenance import recorder
+from hepflow.runtime.partition_ref import PartitionRef
 
 # ctx -> (dataset name, partition id, partition index, partition key)
 # The dataset name falls back to partition["dataset"]; the id is partition["id"] only; the index
@@ -51,12 +50,8 @@ CASES: list[tuple[str, dict[str, Any] | None, tuple[Any, Any, Any, Any]]] = [
 def test_the_partition_lookups_of_a_context(
     name: str, ctx: dict[str, Any] | None, expected: tuple[Any, Any, Any, Any]
 ) -> None:
+    where = PartitionRef.from_ctx(ctx)
+    assert (where.dataset_name, where.id, where.index, where.key) == expected
     partition = None if ctx is None else ctx.get("partition")
-    component = ComponentContext(dict(ctx or {})).partition_id
-    assert (
-        engine._ctx_dataset_name(ctx),
-        engine._ctx_partition_id(ctx),
-        engine._ctx_partition_index(ctx),
-        recorder._partition_id(partition),
-    ) == expected
-    assert component == expected[3]
+    assert PartitionRef.from_partition(partition).key == expected[3]
+    assert ComponentContext(dict(ctx or {})).partition_id == expected[3]

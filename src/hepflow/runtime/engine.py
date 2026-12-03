@@ -51,6 +51,7 @@ from hepflow.runtime.handlers import (
 )
 from hepflow.runtime.hooks.manager import HookDispatchError, HookManager
 from hepflow.runtime.materialize import materialize_final_products
+from hepflow.runtime.partition_ref import PartitionRef
 from hepflow.runtime.persistence.evidence import EvidenceLedger
 from hepflow.runtime.persistence.reuse import ReuseReport, reuse_partition_products
 from hepflow.runtime.persistence.save import (
@@ -272,7 +273,7 @@ def _role_call(
 
         def call_source() -> tuple[Any, dict[str, Any]]:
             params = _resolve_source_params(node.params, plan=plan, plan_ctx=ctx)
-            if _ctx_dataset_name(ctx) in node.metadata_only_datasets:
+            if PartitionRef.from_ctx(ctx).dataset_name in node.metadata_only_datasets:
                 params["metadata_only"] = True
             result = run_source(
                 source_name=node.impl,
@@ -1147,15 +1148,16 @@ def _normalize_artifact_list(
             artifact_root=artifact_root,
         )
         return converted
+    where = PartitionRef.from_ctx(ctx)
     for reference in references:
         reference.producer_node = reference.producer_node or node_id
         reference.output_name = reference.output_name or output_name
         if reference.dataset_name is None:
-            reference.dataset_name = _ctx_dataset_name(ctx)
+            reference.dataset_name = where.dataset_name
         if reference.partition_id is None:
-            reference.partition_id = _ctx_partition_id(ctx)
+            reference.partition_id = where.id
         if reference.partition_index is None:
-            reference.partition_index = _ctx_partition_index(ctx)
+            reference.partition_index = where.index
     _localise_artifact_product(
         references,
         "artifact",
@@ -1169,7 +1171,7 @@ def _normalize_artifact_list(
         references,
         node_id=node_id,
         output_name=output_name,
-        dataset_name=_ctx_dataset_name(ctx),
+        dataset_name=where.dataset_name,
         root=root,
     )
 
@@ -1234,43 +1236,15 @@ def _normalize_artifact_dict(
         and isinstance(result.get("path"), str)
     ):
         metadata = {key: value for key, value in result.items() if key != "path"}
+        where = PartitionRef.from_ctx(ctx)
         return OutputResult(
             kind="artifact",
             path=str(result["path"]),
             metadata=metadata,
             producer_node=node_id,
             output_name=output_name,
-            dataset_name=_ctx_dataset_name(ctx),
-            partition_id=_ctx_partition_id(ctx),
-            partition_index=_ctx_partition_index(ctx),
+            dataset_name=where.dataset_name,
+            partition_id=where.id,
+            partition_index=where.index,
         )
     return result
-
-
-def _ctx_dataset_name(ctx: dict[str, Any] | None) -> str | None:
-    if ctx is None:
-        return None
-    partition = dict(ctx.get("partition") or {})
-    dataset_name = ctx.get("dataset_name") or partition.get("dataset")
-    return str(dataset_name) if dataset_name is not None else None
-
-
-def _ctx_partition_id(ctx: dict[str, Any] | None) -> str | None:
-    if ctx is None:
-        return None
-    partition = dict(ctx.get("partition") or {})
-    partition_id = partition.get("id")
-    return str(partition_id) if partition_id is not None else None
-
-
-def _ctx_partition_index(ctx: dict[str, Any] | None) -> int | None:
-    if ctx is None:
-        return None
-    partition = dict(ctx.get("partition") or {})
-    part = str(partition.get("part") or "")
-    if not part:
-        return None
-    try:
-        return int(part.rsplit("_", 1)[-1])
-    except ValueError:
-        return None
