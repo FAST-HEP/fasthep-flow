@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from typing import Any
@@ -30,6 +31,8 @@ from hepflow.runtime.provenance import (
     ensure_runtime_provenance,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def _dispatch_node_error(
     *,
@@ -40,12 +43,14 @@ def _dispatch_node_error(
     exc: BaseException,
 ) -> None:
     if not hook_manager.has_event("on_node_error"):
-        print(f"Runtime error in node {node.id}: {type(exc).__name__}: {exc}")  # noqa: T201
+        logger.error(
+            "Runtime error in node %s: %s: %s", node.id, type(exc).__name__, exc
+        )
         return
     try:
         hook_manager.on_node_error(node=node, inputs=inputs, ctx=ctx, exc=exc)
     except HookDispatchError as hook_exc:
-        print(f"Error hook {hook_exc.kind} failed: {hook_exc.cause}")  # noqa: T201
+        logger.error("Error hook %s failed: %s", hook_exc.kind, hook_exc.cause)
 
 
 NodeCall = Callable[[], tuple[Any, dict[str, Any]]]

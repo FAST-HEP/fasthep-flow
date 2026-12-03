@@ -208,8 +208,8 @@ def test_partition_dispatches_the_error_and_reraises(
     assert "partition_end" not in events
 
 
-def test_partition_without_error_hook_prints_and_reraises(
-    operations: dict[str, Any], capsys: pytest.CaptureFixture[str]
+def test_partition_without_error_hook_logs_and_reraises(
+    operations: dict[str, Any], caplog: pytest.LogCaptureFixture
 ) -> None:
     operations["fail"] = "toy.transform"
     with pytest.raises(RuntimeError):
@@ -219,10 +219,7 @@ def test_partition_without_error_hook_prints_and_reraises(
             hook_manager=_hooks([], error_hook=False),
         )
 
-    assert (
-        "Runtime error in node tr: RuntimeError: toy.transform failed"
-        in capsys.readouterr().out
-    )
+    assert "Runtime error in node tr: RuntimeError: toy.transform failed" in caplog.text
 
 
 def test_partition_skips_other_sink_timings_and_rejects_unsupported_ones(
