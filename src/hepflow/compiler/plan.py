@@ -21,6 +21,7 @@ from hepflow.compiler.execution import (
     validate_stage_execution_resource_references,
 )
 from hepflow.compiler.file_access import resolve_file_access
+from hepflow.compiler.inactive_inputs import validate_plan_applicability
 from hepflow.compiler.inline_variations import apply_inline_variation_branches_to_graph
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.metadata_only import apply_metadata_only_to_sources
@@ -48,7 +49,6 @@ from hepflow.model.plan import (
     PlanInputRef,
     Scope,
 )
-from hepflow.model.plan_applicability import validate_plan_applicability
 
 
 def build_execution_plan(

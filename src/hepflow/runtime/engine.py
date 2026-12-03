@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from hepflow.build_layout import BuildPaths, artifact_root_from_context
+from hepflow.compiler.inactive_inputs import inactive_inputs_behavior_for_node
 from hepflow.model.io import ArtifactReference, OutputResult
 from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.plan import (
@@ -17,7 +18,6 @@ from hepflow.model.plan import (
 )
 from hepflow.model.plan_applicability import (
     active_plan_nodes_for_context,
-    inactive_inputs_behavior_for_node,
     node_applies_to_plan_dataset,
     resolve_active_input_ref,
 )

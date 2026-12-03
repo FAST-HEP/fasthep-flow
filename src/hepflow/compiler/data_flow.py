@@ -8,18 +8,19 @@ from itertools import chain
 from typing import Any, TypedDict, Unpack
 
 from hepflow.compiler.expr_symbols import data_symbols_in_expr
+from hepflow.compiler.inactive_inputs import inactive_inputs_behavior_for_node
 from hepflow.model.component_spec import RuntimeComponentSpec
 from hepflow.model.data_flow import DataDependencyResult, DependencyContext
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
 from hepflow.model.plan_applicability import (
     active_plan_nodes_for_dataset,
-    inactive_inputs_behavior_for_node,
     resolve_active_input_ref,
 )
 from hepflow.registry.defaults import (
     builtin_registry,
 )
 from hepflow.registry.loaders import load_object
+from hepflow.registry.node_specs import component_spec_for_node
 from hepflow.runtime.hooks.loaders import hook_spec_context_symbols, load_hook_spec
 
 
@@ -1034,29 +1035,6 @@ def _merge_custom_dependency_parser(
     result.consumes.update(parsed.consumes)
     result.produces.update(parsed.produces)
     return result
-
-
-def component_spec_for_node(
-    node: ExecutionNode,
-    registry: dict[str, Any],
-) -> RuntimeComponentSpec | None:
-    category = {
-        "transform": "transforms",
-        "sink": "sinks",
-    }.get(node.role)
-    if category is None:
-        return None
-    entries = registry.get(category) or {}
-    entry = entries.get(node.impl)
-    if not isinstance(entry, dict):
-        return None
-
-    spec_ref = entry.get("spec")
-    if not isinstance(spec_ref, str):
-        return None
-
-    spec = load_object(spec_ref)
-    return RuntimeComponentSpec.from_obj(spec)
 
 
 def _required_symbols_from_spec(
