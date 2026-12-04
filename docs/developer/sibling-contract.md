@@ -47,6 +47,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.compiler.context` | `CompileContext` (distributed) |
 | `hepflow.compiler.stream_flow` | `context_symbols_from_plan` (curator (tests)) |
 | `hepflow.compiler.dependency_rules` | `parse_component_data_dependencies` (carpenter) |
+| `hepflow.expr` | `eval_expr` (carpenter, workshop) |
 | `hepflow.compiler.expr_symbols` | `data_symbols_in_expr` (carpenter) |
 | `hepflow.compiler.hooks.runner` | `run_phase_hooks` (curator (tests)) |
 | `hepflow.compiler.input_paths` | `is_uri` (distributed) |
@@ -69,7 +70,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.runtime.artifacts` | `apply_delivery_status` (distributed) |
 | `hepflow.runtime.boundary` | `ProductAccumulator` (distributed), `extract_boundary_products` (distributed), `plan_partition_boundary` (distributed) |
 | `hepflow.runtime.config` | `runtime_execution_with_overrides` (distributed (tests)) |
-| `hepflow.runtime.engine` | `build_dataset_context` (distributed), `build_partition_context` (distributed), `eval_expr` (carpenter, workshop), `execute_dataset_sinks` (distributed), `execute_final_nodes` (distributed), `execute_global_side_product_nodes` (distributed), `execute_plan_partition` (distributed, render (tests)) |
+| `hepflow.runtime.engine` | `build_dataset_context` (distributed), `build_partition_context` (distributed), `execute_dataset_sinks` (distributed), `execute_final_nodes` (distributed), `execute_global_side_product_nodes` (distributed), `execute_plan_partition` (distributed, render (tests)) |
 | `hepflow.runtime.hooks.manager` | `HookManager` (distributed, curator (tests)) |
 | `hepflow.runtime.materialize` | `materialize_final_products` (distributed), `product_id` (carpenter, curator) |
 | `hepflow.runtime.persistence.evidence` | `EvidenceLedger` (distributed) |

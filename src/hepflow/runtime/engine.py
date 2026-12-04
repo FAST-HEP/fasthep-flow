@@ -56,56 +56,6 @@ from hepflow.runtime.provenance import (
 from hepflow.runtime.writer_manifests import write_writer_manifests
 
 
-def build_expr_scope(
-    data: Any,
-    ctx: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    if hasattr(data, "fields"):
-        scope = {k: data[k] for k in data.fields}
-    elif isinstance(data, dict):
-        scope = dict(data)
-    else:
-        raise TypeError(
-            f"Cannot build expression scope from {type(data).__name__}; "
-            "expected object with .fields or mapping"
-        )
-
-    reg = (ctx or {}).get("expr_registry") or default_expr_registry()
-    scope.update(reg.functions)
-    scope.update(reg.constants)
-    if ctx:
-        scope.update(ctx)
-    return scope
-
-
-def eval_expr(
-    events: Any,
-    expr: str,
-    ctx: dict[str, Any] | None = None,
-) -> Any:
-    """
-    v1 expression evaluator:
-    - intended for internal prototype use
-    - uses eval with restricted builtins
-    - variables resolve to event columns
-
-    TODO: move expression evaluation into a package-owned expression helper
-    layer once the extension boundary settles.
-    """
-    scope = build_expr_scope(events, ctx)
-    expr = expr.replace("&&", " and ").replace("||", " or ").strip()
-    try:
-        return eval(expr, {"__builtins__": {}}, scope)
-    except NameError as exc:
-        symbols = sorted(str(k) for k in scope)
-        shown = symbols[:50]
-        suffix = " ..." if len(symbols) > 50 else ""
-        raise NameError(
-            f"{exc}. While evaluating expression {expr!r}. "
-            f"Available symbols include: {shown}{suffix}"
-        ) from exc
-
-
 def execute_plan_partition(
     plan: ExecutionPlan,
     *,

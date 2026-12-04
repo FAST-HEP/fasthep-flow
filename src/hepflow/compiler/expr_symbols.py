@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import ast
 
+from hepflow.expr import replace_logical_operators
+
 PYTHON_CONSTANT_SYMBOLS: set[str] = {
     "False",
     "None",
@@ -10,7 +12,7 @@ PYTHON_CONSTANT_SYMBOLS: set[str] = {
 
 
 def symbols_in_expr(expr: str) -> set[str]:
-    normalised = str(expr).replace("&&", " and ").replace("||", " or ")
+    normalised = replace_logical_operators(expr)
     tree = ast.parse(normalised, mode="eval")
     return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
 
