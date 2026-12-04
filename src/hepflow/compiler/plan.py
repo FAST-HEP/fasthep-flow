@@ -8,10 +8,6 @@ from hepflow.build_layout import validate_build_relative_path
 from hepflow.compiler.compile_hooks import counting_hook_names, run_param_compile_hooks
 from hepflow.compiler.component_defaults import apply_component_param_defaults
 from hepflow.compiler.context import CompileContext
-from hepflow.compiler.data_flow import (
-    apply_data_flow_to_sources,
-    infer_data_flow,
-)
 from hepflow.compiler.execution import (
     normalize_global_execution,
     validate_stage_execution_resource_references,
@@ -33,6 +29,10 @@ from hepflow.compiler.per_dataset import (
     validate_dataset_selection,
     validate_per_dataset_plan,
     with_per_dataset,
+)
+from hepflow.compiler.stream_flow import (
+    apply_data_flow_to_sources,
+    infer_data_flow,
 )
 from hepflow.model.graph import get_graph_node
 from hepflow.model.lifecycle import WHEN_ALIASES

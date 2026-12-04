@@ -1,3 +1,9 @@
+"""Stream analysis of a plan: which fields flow through which streams, and what each source must read.
+
+``infer_data_flow`` walks the plan, asks :mod:`hepflow.compiler.dependency_rules` what each node
+consumes and produces, and ``apply_data_flow_to_sources`` writes the result into the sources.
+"""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -60,7 +66,6 @@ def infer_data_flow(
     *,
     registry_cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    # TODO: rename this module once the public data-flow model stabilizes.
     registry = builtin_registry(registry_cfg or plan.registry or {})
 
     known_functions, known_constants = expression_registry_symbol_names(registry)

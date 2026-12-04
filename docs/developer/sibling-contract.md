@@ -45,7 +45,8 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.build_layout` | `BuildPaths` (carpenter, curator, distributed, render), `compile_dir` (cli), `graph_dir` (cli), `normalized_path` (cli), `partition_output_roots` (distributed), `plan_path` (cli) |
 | `hepflow.compiler.compile_hooks` | `CompileHookContext` (curator (tests)) |
 | `hepflow.compiler.context` | `CompileContext` (distributed) |
-| `hepflow.compiler.data_flow` | `DependencyContext` (carpenter), `context_symbols_from_plan` (curator (tests)), `parse_component_data_dependencies` (carpenter) |
+| `hepflow.compiler.stream_flow` | `context_symbols_from_plan` (curator (tests)) |
+| `hepflow.compiler.dependency_rules` | `parse_component_data_dependencies` (carpenter) |
 | `hepflow.compiler.expr_symbols` | `data_symbols_in_expr` (carpenter) |
 | `hepflow.compiler.hooks.runner` | `run_phase_hooks` (curator (tests)) |
 | `hepflow.compiler.input_paths` | `is_uri` (distributed) |
@@ -53,7 +54,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.compiler.plan` | `build_plan_from_normalized` (carpenter (tests)) |
 | `hepflow.compiler.profiles` | `load_profile_config` (curator (tests), distributed (tests), render (tests), workshop (tests)) |
 | `hepflow.compiler.workflow_config` | `resolve_workflow_config` (distributed) |
-| `hepflow.model.data_flow` | `DataDependencyResult` (carpenter) |
+| `hepflow.model.data_flow` | `DataDependencyResult` (carpenter), `DependencyContext` (carpenter) |
 | `hepflow.model.hooks` | `ExecutionHook` (curator) |
 | `hepflow.model.io` | `ArtifactManifest` (distributed), `ArtifactReference` (distributed), `OutputResult` (carpenter, curator, render, workshop, distributed (tests)) |
 | `hepflow.model.issues` | `FlowIssue` (render), `IssueLevel` (render) |
