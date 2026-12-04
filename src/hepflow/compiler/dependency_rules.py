@@ -7,6 +7,8 @@ analysis in :mod:`hepflow.compiler.stream_flow` uses the result; it does not rea
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from hepflow.compiler.expr_symbols import data_symbols_in_expr
@@ -75,6 +77,106 @@ def _merge_custom_dependency_parser(
     return result
 
 
+@dataclass(frozen=True)
+class _RuleUse:
+    """One ``requires.symbols`` rule with what its handler needs to read it."""
+
+    rule: dict[str, Any]
+    source: str
+    params: dict[str, Any]
+    spec: RuntimeComponentSpec
+    dep_ctx: DependencyContext
+    produced: set[str]
+
+
+def _symbols_in(
+    expression: str, dep_ctx: DependencyContext, produced: set[str]
+) -> set[str]:
+    return data_symbols_in_expr(
+        expression,
+        known_functions=dep_ctx.known_functions,
+        known_constants=dep_ctx.known_constants,
+        context_symbols=dep_ctx.context_symbols,
+        produced=produced,
+    )
+
+
+def _field_list_symbols(value: Any, use: _RuleUse) -> set[str]:
+    return _field_names(value, source=use.source, spec_name=use.spec.name)
+
+
+def _field_prefix_symbols(value: Any, use: _RuleUse) -> set[str]:
+    suffixes = _suffixes_for_rule(use.rule, params=use.params, spec=use.spec)
+    return {
+        f"{prefix}_{suffix}"
+        for prefix in _field_names(value, source=use.source, spec_name=use.spec.name)
+        for suffix in suffixes
+    }
+
+
+def _relative_expr_symbols(value: Any, use: _RuleUse) -> set[str]:
+    prefix_source = use.rule.get("prefix_from")
+    if not isinstance(prefix_source, str) or not prefix_source.startswith("params."):
+        raise ValueError(
+            f"relative_expr rule for {use.spec.name!r} requires "
+            "'prefix_from' referencing params.*"
+        )
+    prefixes = _param_field_names(
+        use.params,
+        source=prefix_source,
+        spec=use.spec,
+        param_name="prefix_from",
+    )
+    symbols: set[str] = set()
+    for expression in _expression_values(value, source=use.source, spec=use.spec):
+        fields = _symbols_in(expression, use.dep_ctx, use.produced)
+        symbols.update(f"{prefix}_{field}" for prefix in prefixes for field in fields)
+    return symbols
+
+
+def _scoped_expr_symbols(value: Any, use: _RuleUse) -> set[str]:
+    symbols: set[str] = set()
+    for expression in _expression_values(value, source=use.source, spec=use.spec):
+        symbols.update(
+            _scoped_expression_dependencies(
+                expression,
+                rule=use.rule,
+                params=use.params,
+                spec=use.spec,
+                dep_ctx=use.dep_ctx,
+            )
+        )
+    return symbols
+
+
+def _cutflow_symbols(value: Any, use: _RuleUse) -> set[str]:
+    symbols: set[str] = set()
+    for expression in _cutflow_expressions(value):
+        symbols.update(_symbols_in(expression, use.dep_ctx, use.produced))
+    return symbols
+
+
+def _expr_symbols(value: Any, use: _RuleUse) -> set[str]:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(
+            f"{use.source} for {use.spec.name!r} must be a non-empty string "
+            f"for kind {use.rule.get('kind')!r}"
+        )
+    return _symbols_in(value, use.dep_ctx, use.produced)
+
+
+#: One handler per ``requires.symbols`` rule kind: the symbols one parameter value requires.
+_RULE_HANDLERS: dict[str, Callable[[Any, _RuleUse], set[str]]] = {
+    "cutflow": _cutflow_symbols,
+    "expr": _expr_symbols,
+    "expr_or_field": _expr_symbols,
+    "field_list": _field_list_symbols,
+    "field_prefix": _field_prefix_symbols,
+    "relative_expr": _relative_expr_symbols,
+    "scoped_expr": _scoped_expr_symbols,
+}
+
+
 def _required_symbols_from_spec(
     spec: RuntimeComponentSpec,
     *,
@@ -93,112 +195,27 @@ def _required_symbols_from_spec(
                 f"requires.symbols[{index}] for {spec.name!r} must be a mapping"
             )
         kind = rule.get("kind")
-        source = rule.get("from")
-        if kind not in {
-            "cutflow",
-            "expr",
-            "expr_or_field",
-            "field_list",
-            "field_prefix",
-            "relative_expr",
-            "scoped_expr",
-        }:
+        handler = _RULE_HANDLERS.get(kind) if isinstance(kind, str) else None
+        if handler is None:
             raise ValueError(
                 f"Unsupported requires.symbols kind for {spec.name!r}: {kind!r}"
             )
-        if not isinstance(source, str) or not source.startswith("params."):
-            raise ValueError(
-                f"requires.symbols[{index}].from for {spec.name!r} must reference params.*"
-            )
+        source = _param_ref(rule.get("from"), f"requires.symbols[{index}].from", spec)
         if _rule_should_skip(rule, params=params, spec=spec):
             continue
-        values = _values_from_param_reference(params, source=source, spec=spec)
-        for value in values:
-            if value is None:
+        use = _RuleUse(rule, source, params, spec, dep_ctx, produced)
+        for value in _values_from_param_reference(params, source=source, spec=spec):
+            if value is None or value == "__variation__":
                 continue
-            if value == "__variation__":
-                continue
-            if kind == "field_list":
-                symbols.update(_field_names(value, source=source, spec_name=spec.name))
-                continue
-            if kind == "field_prefix":
-                suffixes = _suffixes_for_rule(rule, params=params, spec=spec)
-                symbols.update(
-                    f"{prefix}_{suffix}"
-                    for prefix in _field_names(
-                        value,
-                        source=source,
-                        spec_name=spec.name,
-                    )
-                    for suffix in suffixes
-                )
-                continue
-            if kind == "relative_expr":
-                prefix_source = rule.get("prefix_from")
-                if not isinstance(prefix_source, str) or not prefix_source.startswith(
-                    "params."
-                ):
-                    raise ValueError(
-                        f"relative_expr rule for {spec.name!r} requires "
-                        "'prefix_from' referencing params.*"
-                    )
-                prefixes = _param_field_names(
-                    params,
-                    source=prefix_source,
-                    spec=spec,
-                    param_name="prefix_from",
-                )
-                for expression in _expression_values(value, source=source, spec=spec):
-                    fields = data_symbols_in_expr(
-                        expression,
-                        known_functions=dep_ctx.known_functions,
-                        known_constants=dep_ctx.known_constants,
-                        context_symbols=dep_ctx.context_symbols,
-                        produced=produced,
-                    )
-                    symbols.update(
-                        f"{prefix}_{field}" for prefix in prefixes for field in fields
-                    )
-                continue
-            if kind == "scoped_expr":
-                for expression in _expression_values(value, source=source, spec=spec):
-                    symbols.update(
-                        _scoped_expression_dependencies(
-                            expression,
-                            rule=rule,
-                            params=params,
-                            spec=spec,
-                            dep_ctx=dep_ctx,
-                        )
-                    )
-                continue
-            if kind == "cutflow":
-                for expression in _cutflow_expressions(value):
-                    symbols.update(
-                        data_symbols_in_expr(
-                            expression,
-                            known_functions=dep_ctx.known_functions,
-                            known_constants=dep_ctx.known_constants,
-                            context_symbols=dep_ctx.context_symbols,
-                            produced=produced,
-                        )
-                    )
-                continue
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(
-                    f"{source} for {spec.name!r} must be a non-empty string "
-                    f"for kind {kind!r}"
-                )
-            symbols.update(
-                data_symbols_in_expr(
-                    value,
-                    known_functions=dep_ctx.known_functions,
-                    known_constants=dep_ctx.known_constants,
-                    context_symbols=dep_ctx.context_symbols,
-                    produced=produced,
-                )
-            )
+            symbols.update(handler(value, use))
     return symbols
+
+
+def _param_ref(value: Any, what: str, spec: RuntimeComponentSpec) -> str:
+    """Return ``value`` if it is a ``params.*`` reference, else raise naming ``what``."""
+    if not isinstance(value, str) or not value.startswith("params."):
+        raise ValueError(f"{what} for {spec.name!r} must reference params.*")
+    return value
 
 
 def _values_from_param_reference(
@@ -257,12 +274,7 @@ def _suffixes_for_rule(
             "'suffixes' and 'suffixes_from'"
         )
     if suffixes_from is not None:
-        if not isinstance(suffixes_from, str) or not suffixes_from.startswith(
-            "params."
-        ):
-            raise ValueError(
-                f"field_prefix suffixes_from for {spec.name!r} must reference params.*"
-            )
+        _param_ref(suffixes_from, "field_prefix suffixes_from", spec)
         resolved = _param_field_names(
             params,
             source=suffixes_from,
@@ -280,11 +292,7 @@ def _suffixes_for_rule(
         resolved = {item.strip() for item in suffixes}
     exclude_from = rule.get("exclude_suffixes_from")
     if exclude_from is not None:
-        if not isinstance(exclude_from, str) or not exclude_from.startswith("params."):
-            raise ValueError(
-                f"field_prefix exclude_suffixes_from for {spec.name!r} "
-                "must reference params.*"
-            )
+        _param_ref(exclude_from, "field_prefix exclude_suffixes_from", spec)
         resolved -= _param_field_names(
             params,
             source=exclude_from,
@@ -324,8 +332,7 @@ def _rule_should_skip(
     skip_if_false = rule.get("skip_if_false")
     if skip_if_false is None:
         return False
-    if not isinstance(skip_if_false, str) or not skip_if_false.startswith("params."):
-        raise ValueError(f"skip_if_false for {spec.name!r} must reference params.*")
+    _param_ref(skip_if_false, "skip_if_false", spec)
     return any(
         value is False
         for value in _values_from_param_reference(
@@ -368,13 +375,7 @@ def _scoped_expression_dependencies(
     spec: RuntimeComponentSpec,
     dep_ctx: DependencyContext,
 ) -> set[str]:
-    symbols = data_symbols_in_expr(
-        expression,
-        known_functions=dep_ctx.known_functions,
-        known_constants=dep_ctx.known_constants,
-        context_symbols=dep_ctx.context_symbols,
-        produced=set(),
-    )
+    symbols = _symbols_in(expression, dep_ctx, set())
     allowed = {str(item) for item in list(rule.get("allowed") or [])}
     runtime_symbols = {str(item) for item in list(rule.get("runtime_symbols") or [])}
     symbol_prefixes = [str(item) for item in list(rule.get("symbol_prefixes") or [])]
@@ -450,10 +451,7 @@ def _provided_symbols_from_spec(
         if kind == "template":
             symbols.update(_template_provided_symbols(rule, params=params, spec=spec))
             continue
-        if not isinstance(source, str) or not source.startswith("params."):
-            raise ValueError(
-                f"provides.symbols[{index}].from for {spec.name!r} must reference params.*"
-            )
+        source = _param_ref(source, f"provides.symbols[{index}].from", spec)
         if _rule_should_skip(rule, params=params, spec=spec):
             continue
         for value in _values_from_param_reference(params, source=source, spec=spec):
@@ -510,10 +508,7 @@ def _template_provided_symbols(
 ) -> set[str]:
     when_true = rule.get("when_true")
     if when_true is not None:
-        if not isinstance(when_true, str) or not when_true.startswith("params."):
-            raise ValueError(
-                f"template when_true for {spec.name!r} must reference params.*"
-            )
+        _param_ref(when_true, "template when_true", spec)
         try:
             values = _values_from_param_reference(params, source=when_true, spec=spec)
         except TypeError:
@@ -523,10 +518,7 @@ def _template_provided_symbols(
 
     condition = rule.get("unless_false")
     if condition is not None:
-        if not isinstance(condition, str) or not condition.startswith("params."):
-            raise ValueError(
-                f"template unless_false for {spec.name!r} must reference params.*"
-            )
+        _param_ref(condition, "template unless_false", spec)
         if any(
             value is False
             for value in _values_from_param_reference(
@@ -537,8 +529,7 @@ def _template_provided_symbols(
 
     source = rule.get("from")
     if source is not None:
-        if not isinstance(source, str) or not source.startswith("params."):
-            raise ValueError(f"template from for {spec.name!r} must reference params.*")
+        _param_ref(source, "template from", spec)
         values = _values_from_param_reference(params, source=source, spec=spec)
         resolved = {
             str(value).strip()
@@ -565,10 +556,7 @@ def _format_param_template(
     values: dict[str, str] = {}
     for raw in template.split("{")[1:]:
         token = raw.split("}", 1)[0]
-        if not token.startswith("params."):
-            raise ValueError(
-                f"Template token {token!r} for {spec.name!r} must reference params.*"
-            )
+        _param_ref(token, f"Template token {token!r}", spec)
         resolved = _values_from_param_reference(params, source=token, spec=spec)
         names = [
             str(value).strip()
