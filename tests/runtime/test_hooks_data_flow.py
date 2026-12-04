@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from hepflow.api import compile_workflow_file, run_plan_file
-from hepflow.compiler.data_flow import parse_component_data_dependencies
+from hepflow.compiler.dependency_rules import parse_component_data_dependencies
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_execution_plan
