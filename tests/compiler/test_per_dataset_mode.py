@@ -3,9 +3,26 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from tests.builders import plan_from, source_workflow
 
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_plan_from_normalized
+
+DATASETS: list[dict[str, Any]] = [
+    {
+        "name": "alpha",
+        "group": "mc",
+        "files": ["a0.root", "a1.root"],
+        "file_nevents": [10, 7],
+    },
+    {
+        "name": "beta",
+        "group": "data",
+        "files": ["b0.root"],
+        "file_nevents": [6],
+        "chunk_size": 3,
+    },
+]
 
 
 def _workflow(
@@ -15,45 +32,14 @@ def _workflow(
     stages: list[dict[str, Any]] | None = None,
     observers: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    workflow: dict[str, Any] = {
-        "version": "1.0",
-        "registry": registry,
-        "data": {
-            "datasets": [
-                {
-                    "name": "alpha",
-                    "group": "mc",
-                    "files": ["a0.root", "a1.root"],
-                    "file_nevents": [10, 7],
-                },
-                {
-                    "name": "beta",
-                    "group": "data",
-                    "files": ["b0.root"],
-                    "file_nevents": [6],
-                    "chunk_size": 3,
-                },
-            ]
-        },
-        "sources": {
-            "events": {
-                "kind": "toy.source",
-                "stream_type": "event_stream",
-                "branches": ["pt"],
-            }
-        },
-    }
-    if per_dataset is not None:
-        workflow["execution"] = {"partitioning": {"per_dataset": per_dataset}}
-    if stages is not None:
-        workflow["analysis"] = {"stages": stages}
-    if observers is not None:
-        workflow["observers"] = observers
-    return workflow
-
-
-def _plan(workflow: dict[str, Any], **kwargs: Any) -> Any:
-    return build_plan_from_normalized(normalize_workflow(workflow), **kwargs)[1]
+    partitioning = {"per_dataset": per_dataset}
+    return source_workflow(
+        registry,
+        DATASETS,
+        execution={"partitioning": partitioning} if per_dataset is not None else None,
+        analysis={"stages": stages} if stages is not None else None,
+        observers=observers,
+    )
 
 
 def test_per_dataset_flag_is_kept_in_the_normalized_execution(
@@ -70,13 +56,13 @@ def test_per_dataset_flag_must_be_boolean(toy_registry: dict[str, Any]) -> None:
     workflow["execution"]["partitioning"]["per_dataset"] = "yes"
 
     with pytest.raises(ValueError, match="per_dataset"):
-        _plan(workflow)
+        plan_from(workflow)
 
 
 def test_selected_dataset_gets_local_one_based_partition_numbers(
     toy_registry: dict[str, Any],
 ) -> None:
-    plan = _plan(_workflow(toy_registry), dataset="alpha", chunk_size=5)
+    plan = plan_from(_workflow(toy_registry), dataset="alpha", chunk_size=5)
 
     assert [(p.dataset, p.part, p.start, p.stop) for p in plan.partitions] == [
         ("alpha", "1", 0, 5),
@@ -88,7 +74,7 @@ def test_selected_dataset_gets_local_one_based_partition_numbers(
 
 
 def test_other_datasets_stay_as_metadata_stubs(toy_registry: dict[str, Any]) -> None:
-    plan = _plan(_workflow(toy_registry), dataset="alpha", chunk_size=5)
+    plan = plan_from(_workflow(toy_registry), dataset="alpha", chunk_size=5)
 
     datasets = plan.context["datasets"]
     assert list(datasets) == ["alpha", "beta"]
@@ -101,7 +87,7 @@ def test_other_datasets_stay_as_metadata_stubs(toy_registry: dict[str, Any]) -> 
 def test_dataset_chunk_size_applies_to_the_selected_dataset(
     toy_registry: dict[str, Any],
 ) -> None:
-    plan = _plan(_workflow(toy_registry), dataset="beta")
+    plan = plan_from(_workflow(toy_registry), dataset="beta")
 
     assert [(p.part, p.start, p.stop) for p in plan.partitions] == [
         ("1", 0, 3),
@@ -112,7 +98,7 @@ def test_dataset_chunk_size_applies_to_the_selected_dataset(
 def test_cli_chunk_size_overrides_the_dataset_value(
     toy_registry: dict[str, Any],
 ) -> None:
-    plan = _plan(_workflow(toy_registry), dataset="beta", chunk_size=6)
+    plan = plan_from(_workflow(toy_registry), dataset="beta", chunk_size=6)
 
     assert [(p.part, p.start, p.stop) for p in plan.partitions] == [("1", 0, 6)]
 
@@ -120,7 +106,7 @@ def test_cli_chunk_size_overrides_the_dataset_value(
 def test_per_dataset_without_selection_numbers_each_dataset_from_one(
     toy_registry: dict[str, Any],
 ) -> None:
-    plan = _plan(_workflow(toy_registry), chunk_size=5)
+    plan = plan_from(_workflow(toy_registry), chunk_size=5)
 
     assert [(p.dataset, p.part) for p in plan.partitions] == [
         ("alpha", "1"),
@@ -134,11 +120,11 @@ def test_per_dataset_without_selection_numbers_each_dataset_from_one(
 
 def test_dataset_requires_per_dataset_mode(toy_registry: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="not per-dataset"):
-        _plan(_workflow(toy_registry, per_dataset=None), dataset="alpha")
+        plan_from(_workflow(toy_registry, per_dataset=None), dataset="alpha")
 
 
 def test_per_dataset_argument_enables_the_mode(toy_registry: dict[str, Any]) -> None:
-    plan = _plan(
+    plan = plan_from(
         _workflow(toy_registry, per_dataset=None),
         dataset="alpha",
         per_dataset=True,
@@ -152,7 +138,7 @@ def test_per_dataset_argument_enables_the_mode(toy_registry: dict[str, Any]) -> 
 def test_per_dataset_argument_overrides_the_workflow_value(
     toy_registry: dict[str, Any],
 ) -> None:
-    plan = _plan(_workflow(toy_registry, per_dataset=True), per_dataset=False)
+    plan = plan_from(_workflow(toy_registry, per_dataset=True), per_dataset=False)
 
     assert plan.partitions[0].part == "0_0"
     assert not plan.execution["partitioning"].get("per_dataset")
@@ -162,11 +148,11 @@ def test_unknown_dataset_lists_the_available_names(
     toy_registry: dict[str, Any],
 ) -> None:
     with pytest.raises(ValueError, match=r"Unknown dataset 'gamma'.*alpha, beta"):
-        _plan(_workflow(toy_registry), dataset="gamma")
+        plan_from(_workflow(toy_registry), dataset="gamma")
 
 
 def test_old_mode_numbering_is_unchanged(toy_registry: dict[str, Any]) -> None:
-    plan = _plan(_workflow(toy_registry, per_dataset=None), chunk_size=5)
+    plan = plan_from(_workflow(toy_registry, per_dataset=None), chunk_size=5)
 
     assert [(p.dataset, p.part) for p in plan.partitions][:2] == [
         ("alpha", "0_0"),
@@ -184,7 +170,7 @@ def test_global_observer_is_rejected_in_per_dataset_mode(
     )
 
     with pytest.raises(ValueError, match=r"per-dataset.*aggregation"):
-        _plan(workflow, dataset="alpha")
+        plan_from(workflow, dataset="alpha")
 
 
 def test_run_end_sink_is_rejected_in_per_dataset_mode(
@@ -203,7 +189,7 @@ def test_run_end_sink_is_rejected_in_per_dataset_mode(
     )
 
     with pytest.raises(ValueError, match=r"per-dataset.*run_end"):
-        _plan(workflow, dataset="alpha")
+        plan_from(workflow, dataset="alpha")
 
 
 def test_partition_end_writer_is_accepted_in_per_dataset_mode(
@@ -223,6 +209,6 @@ def test_partition_end_writer_is_accepted_in_per_dataset_mode(
         ],
     )
 
-    plan = _plan(workflow, dataset="alpha", chunk_size=5)
+    plan = plan_from(workflow, dataset="alpha", chunk_size=5)
 
     assert len(plan.partitions) == 4

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import plan_from
 
 from hepflow.api import compile_workflow_file
 from hepflow.compiler.context import CompileContext
@@ -206,7 +207,7 @@ def test_plan_from_an_old_normalized_file_records_the_entry_dir_as_root(
 def test_plan_without_a_workflow_path_has_no_context_keys(
     toy_workflow: dict[str, Any],
 ) -> None:
-    _graph, plan = build_plan_from_normalized(normalize_workflow(toy_workflow))
+    plan = plan_from(toy_workflow)
 
     assert "workflow_path" not in plan.context
     assert "project_root" not in plan.context

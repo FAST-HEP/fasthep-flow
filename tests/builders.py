@@ -8,10 +8,14 @@ toy registry) and state only what a test changes.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
+
+from hepflow.compiler.normalize import normalize_workflow
+from hepflow.compiler.plan import build_plan_from_normalized
+from hepflow.model.plan import ExecutionPlan
 
 
 def modified(base: Mapping[str, Any], **changes: Any) -> dict[str, Any]:
@@ -54,6 +58,70 @@ def _apply(target: dict[str, Any], changes: Mapping[str, Any]) -> None:
             _apply(target[key], value)
         else:
             target[key] = deepcopy(value)
+
+
+def toy_source(branches: Sequence[str] | None = ("pt",)) -> dict[str, Any]:
+    """The ``toy.source`` entry of ``sources``; ``branches=None`` leaves the key out."""
+    source: dict[str, Any] = {"kind": "toy.source", "stream_type": "event_stream"}
+    if branches is not None:
+        source["branches"] = list(branches)
+    return source
+
+
+def source_workflow(
+    registry: Mapping[str, Any],
+    datasets: Sequence[Mapping[str, Any]],
+    *,
+    branches: Sequence[str] | None = ("pt",),
+    **changes: Any,
+) -> dict[str, Any]:
+    """A workflow with the toy source over ``datasets`` and no stages.
+
+    Start from this when a test is about datasets and sources; ``changes`` follow the rules of
+    ``modified`` (``execution={"file_access": [...]}``, ``analysis={"stages": [...]}``).
+    """
+    workflow: dict[str, Any] = {
+        "version": "1.0",
+        "registry": deepcopy(dict(registry)),
+        "data": {"datasets": [deepcopy(dict(item)) for item in datasets]},
+        "sources": {"events": toy_source(branches)},
+    }
+    return modified(workflow, **changes)
+
+
+def plan_from(workflow: Mapping[str, Any], **kwargs: Any) -> ExecutionPlan:
+    """The execution plan of ``workflow``: normalise, lower, plan.
+
+    ``kwargs`` go to ``build_plan_from_normalized`` (``chunk_size=...``). Use the two calls
+    themselves when the test needs the graph as well.
+    """
+    _graph, plan = build_plan_from_normalized(
+        normalize_workflow(dict(workflow)), **kwargs
+    )
+    return plan
+
+
+def stage_plan(
+    registry: Mapping[str, Any],
+    stages: list[dict[str, Any]],
+    *,
+    fields: Sequence[str],
+    datasets: Sequence[Mapping[str, Any]] | None = None,
+    sources: Mapping[str, Any] | None = None,
+) -> ExecutionPlan:
+    """The plan of ``stages`` over the toy source reading ``fields``.
+
+    ``datasets`` default to one Monte Carlo sample; ``sources`` replaces the single toy source.
+    """
+    workflow = source_workflow(
+        registry,
+        datasets or [{"name": "sample", "files": ["sample.root"], "eventtype": "mc"}],
+        branches=fields,
+        analysis={"stages": stages},
+    )
+    if sources is not None:
+        workflow["sources"] = deepcopy(dict(sources))
+    return plan_from(workflow)
 
 
 def write_file(path: Path, content: str | bytes = b"") -> Path:

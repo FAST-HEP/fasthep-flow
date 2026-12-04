@@ -4,11 +4,10 @@ from copy import deepcopy
 from typing import Any
 
 import pytest
-from tests.builders import modified_stage
+from tests.builders import modified_stage, plan_from
 
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.normalize import normalize_workflow
-from hepflow.compiler.plan import build_plan_from_normalized
 from hepflow.model.applicability import (
     applicability_is_empty,
     intersect_applicability,
@@ -90,7 +89,7 @@ def test_active_plan_nodes_omit_mc_only_nodes_for_data(
     toy_workflow: dict[str, Any],
 ) -> None:
     workflow = _applicability_workflow(toy_workflow)
-    _graph, plan = build_plan_from_normalized(normalize_workflow(workflow))
+    plan = plan_from(workflow)
 
     data_nodes = [
         node.id
@@ -120,7 +119,7 @@ def test_runtime_skips_mc_only_linear_stage_for_data(
     toy_workflow: dict[str, Any],
 ) -> None:
     workflow = _applicability_workflow(toy_workflow)
-    _graph, plan = build_plan_from_normalized(normalize_workflow(workflow))
+    plan = plan_from(workflow)
     data_partition = next(
         partition for partition in plan.partitions if partition.dataset == "data"
     )
@@ -155,7 +154,7 @@ def test_active_plan_nodes_omit_data_only_nodes_for_mc(
     toy_workflow: dict[str, Any],
 ) -> None:
     workflow = _data_only_workflow(toy_workflow)
-    _graph, plan = build_plan_from_normalized(normalize_workflow(workflow))
+    plan = plan_from(workflow)
 
     data_nodes = [
         node.id
@@ -205,7 +204,7 @@ def test_data_flow_routes_mc_only_branches_only_to_mc_datasets(
         },
     ]
 
-    _graph, plan = build_plan_from_normalized(normalize_workflow(workflow))
+    plan = plan_from(workflow)
     source = plan.get_node("read.events")
 
     assert source.params["branches_by_dataset"] == {
@@ -250,7 +249,7 @@ def test_unsupported_applicability_bypass_raises_clear_error(
     ]
 
     with pytest.raises(ValueError, match="output is not an event_stream"):
-        build_plan_from_normalized(normalize_workflow(workflow))
+        plan_from(workflow)
 
 
 def test_run_end_sink_can_consume_data_and_mc_specific_products(
@@ -298,7 +297,7 @@ def test_run_end_sink_can_consume_data_and_mc_specific_products(
         },
     ]
 
-    _graph, plan = build_plan_from_normalized(normalize_workflow(workflow))
+    plan = plan_from(workflow)
 
     assert plan.get_node("render.Compare.0").params["when"] == "run_end"
 
@@ -625,9 +624,7 @@ def _group_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
 def test_active_plan_nodes_follow_the_dataset_group(
     toy_workflow: dict[str, Any],
 ) -> None:
-    _graph, plan = build_plan_from_normalized(
-        normalize_workflow(_group_workflow(toy_workflow))
-    )
+    plan = plan_from(_group_workflow(toy_workflow))
 
     def active(name: str) -> list[str]:
         dataset = dict(plan.context["datasets"][name])
