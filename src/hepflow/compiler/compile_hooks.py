@@ -5,17 +5,17 @@ from typing import Any
 
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.context import CompileContext
-from hepflow.compiler.data_flow import (
-    DependencyContext,
-    context_symbols_from_plan,
-    expression_registry_symbol_names,
-    input_stream_fields_by_context,
-)
 from hepflow.compiler.hooks.model import CompileHookContext
 from hepflow.compiler.hooks.registry import HookScope, phase_compile_hook_entries
 from hepflow.compiler.hooks.runner import (
     run_parameter_hook_chains_for_node,
     run_phase_hooks,
+)
+from hepflow.compiler.stream_flow import (
+    DependencyContext,
+    context_symbols_from_plan,
+    expression_registry_symbol_names,
+    input_stream_fields_by_context,
 )
 from hepflow.model.plan import ExecutionPlan
 from hepflow.model.plan_applicability import active_plan_nodes_for_dataset

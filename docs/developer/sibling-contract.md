@@ -45,7 +45,9 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.build_layout` | `BuildPaths` (carpenter, curator, distributed, render), `compile_dir` (cli), `graph_dir` (cli), `normalized_path` (cli), `partition_output_roots` (distributed), `plan_path` (cli) |
 | `hepflow.compiler.compile_hooks` | `CompileHookContext` (curator (tests)) |
 | `hepflow.compiler.context` | `CompileContext` (distributed) |
-| `hepflow.compiler.data_flow` | `DependencyContext` (carpenter), `context_symbols_from_plan` (curator (tests)), `parse_component_data_dependencies` (carpenter) |
+| `hepflow.compiler.stream_flow` | `context_symbols_from_plan` (curator (tests)) |
+| `hepflow.compiler.dependency_rules` | `parse_component_data_dependencies` (carpenter) |
+| `hepflow.expr` | `eval_expr` (carpenter, workshop) |
 | `hepflow.compiler.expr_symbols` | `data_symbols_in_expr` (carpenter) |
 | `hepflow.compiler.hooks.runner` | `run_phase_hooks` (curator (tests)) |
 | `hepflow.compiler.input_paths` | `is_uri` (distributed) |
@@ -53,7 +55,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.compiler.plan` | `build_plan_from_normalized` (carpenter (tests)) |
 | `hepflow.compiler.profiles` | `load_profile_config` (curator (tests), distributed (tests), render (tests), workshop (tests)) |
 | `hepflow.compiler.workflow_config` | `resolve_workflow_config` (distributed) |
-| `hepflow.model.data_flow` | `DataDependencyResult` (carpenter) |
+| `hepflow.model.data_flow` | `DataDependencyResult` (carpenter), `DependencyContext` (carpenter) |
 | `hepflow.model.hooks` | `ExecutionHook` (curator) |
 | `hepflow.model.io` | `ArtifactManifest` (distributed), `ArtifactReference` (distributed), `OutputResult` (carpenter, curator, render, workshop, distributed (tests)) |
 | `hepflow.model.issues` | `FlowIssue` (render), `IssueLevel` (render) |
@@ -68,7 +70,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.runtime.artifacts` | `apply_delivery_status` (distributed) |
 | `hepflow.runtime.boundary` | `ProductAccumulator` (distributed), `extract_boundary_products` (distributed), `plan_partition_boundary` (distributed) |
 | `hepflow.runtime.config` | `runtime_execution_with_overrides` (distributed (tests)) |
-| `hepflow.runtime.engine` | `build_dataset_context` (distributed), `build_partition_context` (distributed), `eval_expr` (carpenter, workshop), `execute_dataset_sinks` (distributed), `execute_final_nodes` (distributed), `execute_global_side_product_nodes` (distributed), `execute_plan_partition` (distributed, render (tests)) |
+| `hepflow.runtime.engine` | `build_dataset_context` (distributed), `build_partition_context` (distributed), `execute_dataset_sinks` (distributed), `execute_final_nodes` (distributed), `execute_global_side_product_nodes` (distributed), `execute_plan_partition` (distributed, render (tests)) |
 | `hepflow.runtime.hooks.manager` | `HookManager` (distributed, curator (tests)) |
 | `hepflow.runtime.materialize` | `materialize_final_products` (distributed), `product_id` (carpenter, curator) |
 | `hepflow.runtime.persistence.evidence` | `EvidenceLedger` (distributed) |
@@ -77,6 +79,5 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.runtime.persistence.select` | `PersistenceSelection` (distributed, carpenter (tests), curator (tests)), `global_side_product_nodes` (distributed), `resolve_persistence` (distributed) |
 | `hepflow.runtime.products` | `register_product_bindings` (distributed) |
 | `hepflow.runtime.provenance` | `ProvenanceRecorder` (distributed), `ensure_runtime_provenance` (distributed) |
-| `hepflow.runtime.records` | `branch_to_segments` (carpenter), `get_field_by_branch` (carpenter) |
 | `hepflow.runtime.writer_manifests` | `WRITER_MANIFEST_SCHEMA_VERSION` (carpenter (tests)), `write_writer_manifests` (distributed) |
 | `hepflow.utils` | `now_iso` (render), `read_json` (render), `read_pickle` (render, carpenter (tests)), `read_yaml` (render, carpenter (tests)), `to_dict` (render), `write_json` (carpenter, curator, distributed), `write_pickle` (carpenter, render (tests)) |

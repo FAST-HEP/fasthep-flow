@@ -11,8 +11,10 @@ from typing import Any
 
 import pytest
 
-from hepflow.compiler import data_flow
-from hepflow.compiler.data_flow import (
+from hepflow.compiler import source_routing
+from hepflow.compiler.lower_graph import lower_workflow_to_graph
+from hepflow.compiler.normalize import normalize_workflow
+from hepflow.compiler.stream_flow import (
     StreamRef,
     StreamState,
     _dependency_origin,
@@ -22,8 +24,6 @@ from hepflow.compiler.data_flow import (
     _public_origins,
     apply_data_flow_to_sources,
 )
-from hepflow.compiler.lower_graph import lower_workflow_to_graph
-from hepflow.compiler.normalize import normalize_workflow
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
 
 _STREAM = {"stream": "event_stream"}
@@ -397,4 +397,4 @@ def test_a_source_is_named_by_its_meta_or_its_node_id(
     apply_data_flow_to_sources(plan)
 
     assert source.params["branches"] == ["keep", "extra"]
-    assert data_flow._primary_stream_id(plan) == name
+    assert source_routing.primary_stream_id(plan) == name
