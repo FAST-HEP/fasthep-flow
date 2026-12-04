@@ -64,7 +64,6 @@
     "src/hepflow/runtime/provenance/recorder.py::method record_operation": 1,
     "src/hepflow/runtime/provenance/recorder.py::method record_operation_record": 1,
     "src/hepflow/runtime/provenance/recorder.py::method record_resource_record": 1,
-    "src/hepflow/runtime/records.py::function get_field_by_branch": 1,
     "src/hepflow/runtime/run_accounting.py::variable partitions_expected": 1,
     "src/hepflow/utils.py::function now_iso": 1,
     "src/hepflow/utils.py::function read_pickle": 1,

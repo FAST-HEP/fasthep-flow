@@ -79,6 +79,5 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.runtime.persistence.select` | `PersistenceSelection` (distributed, carpenter (tests), curator (tests)), `global_side_product_nodes` (distributed), `resolve_persistence` (distributed) |
 | `hepflow.runtime.products` | `register_product_bindings` (distributed) |
 | `hepflow.runtime.provenance` | `ProvenanceRecorder` (distributed), `ensure_runtime_provenance` (distributed) |
-| `hepflow.runtime.records` | `branch_to_segments` (carpenter), `get_field_by_branch` (carpenter) |
 | `hepflow.runtime.writer_manifests` | `WRITER_MANIFEST_SCHEMA_VERSION` (carpenter (tests)), `write_writer_manifests` (distributed) |
 | `hepflow.utils` | `now_iso` (render), `read_json` (render), `read_pickle` (render, carpenter (tests)), `read_yaml` (render, carpenter (tests)), `to_dict` (render), `write_json` (carpenter, curator, distributed), `write_pickle` (carpenter, render (tests)) |
