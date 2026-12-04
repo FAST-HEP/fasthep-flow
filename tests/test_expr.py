@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from hepflow.expr import build_expr_scope, eval_expr, replace_logical_operators
@@ -13,11 +15,10 @@ def test_eval_expr_reads_columns_and_logical_operator_spellings() -> None:
 
 
 def test_eval_expr_sees_registry_functions_constants_and_context() -> None:
-    class Registry:
-        functions = {"double": lambda x: 2 * x}
-        constants = {"k": 3}
-
-    ctx = {"expr_registry": Registry(), "extra": 5}
+    registry = SimpleNamespace(
+        functions={"double": lambda x: 2 * x}, constants={"k": 3}
+    )
+    ctx = {"expr_registry": registry, "extra": 5}
 
     assert eval_expr({"x": 4}, "double(x) + k + extra", ctx) == 16
 
