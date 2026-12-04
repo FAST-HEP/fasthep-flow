@@ -18,6 +18,7 @@ codespell = "*"
 twine = "*"
 import-linter = "*"
 hypothesis = "*"
+coverage = "*"
 
 [pypi-dependencies]
 fasthep-flow = { path = ".", editable = true }
@@ -58,6 +59,7 @@ lint = "ruff check src tests"
 lint-fix = "ruff check --fix src tests"
 typecheck = "mypy src tests"
 test = "pytest"
+coverage = "coverage run -m pytest -q && coverage json -q -o build/coverage.json && coverage report"
 test-perf = "FASTHEP_RUN_PERFORMANCE=1 FASTHEP_BENCHMARK_OUT=$PWD/build/benchmark pytest -v -m performance"
 build = "python -m build"
 layers = "lint-imports"
