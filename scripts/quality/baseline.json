@@ -70,17 +70,6 @@
     "src/hepflow/utils.py::function write_pickle": 1
   },
   "repeated-helpers": {
-    "src::_event_stream_input_count": 3,
-    "tests::_compile": 5,
-    "tests::_entry": 4,
-    "tests::_manifest": 5,
-    "tests::_node": 3,
-    "tests::_partition": 4,
-    "tests::_plan": 11,
-    "tests::_project": 4,
-    "tests::_registry": 3,
-    "tests::_run": 8,
-    "tests::_workflow": 7,
-    "tests::_write_workflow": 3
+    "src::_event_stream_input_count": 3
   }
 }
