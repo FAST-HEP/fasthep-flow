@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from hepflow.compiler import stream_flow
+from hepflow.compiler import source_routing
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.stream_flow import (
@@ -397,4 +397,4 @@ def test_a_source_is_named_by_its_meta_or_its_node_id(
     apply_data_flow_to_sources(plan)
 
     assert source.params["branches"] == ["keep", "extra"]
-    assert stream_flow._primary_stream_id(plan) == name
+    assert source_routing.primary_stream_id(plan) == name

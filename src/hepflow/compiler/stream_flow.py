@@ -15,6 +15,12 @@ from typing import Any, TypedDict, Unpack
 
 from hepflow.compiler.dependency_rules import parse_component_data_dependencies
 from hepflow.compiler.inactive_inputs import inactive_inputs_behavior_for_node
+from hepflow.compiler.source_routing import (
+    primary_stream_id,
+    resolve_required_branch,
+    route_required_branches_to_leaf_sources,
+    stream_aliases,
+)
 from hepflow.model.component_spec import RuntimeComponentSpec
 from hepflow.model.data_flow import DataDependencyResult, DependencyContext
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
@@ -76,8 +82,8 @@ def infer_data_flow(
         context_symbols=context_symbols,
     )
 
-    primary_stream = _primary_stream_id(plan)
-    aliases_by_stream = _aliases_by_stream(plan)
+    primary_stream = primary_stream_id(plan)
+    aliases_by_stream = stream_aliases(plan)
 
     has_dataset_applicability = any(
         isinstance(node.meta.get("applies_to"), dict) for node in plan.nodes
@@ -291,7 +297,7 @@ def _analyze_stream_data_flow(
         )
         stream_states[output_state.stream] = output_state
 
-    source_required_branches = _route_required_branches_to_leaf_sources(
+    source_required_branches = route_required_branches_to_leaf_sources(
         plan,
         source_required_branches,
     )
@@ -389,8 +395,8 @@ def input_stream_fields_by_context(
         return cached
 
     input_fields_by_context: dict[str | None, dict[str, list[str]]] = {}
-    primary_stream = _primary_stream_id(plan)
-    aliases_by_stream = _aliases_by_stream(plan)
+    primary_stream = primary_stream_id(plan)
+    aliases_by_stream = stream_aliases(plan)
     for context_name, dataset, active_ids in active_contexts:
         analysis = _analyze_stream_data_flow(
             plan=plan,
@@ -458,7 +464,7 @@ def _source_stream_state(
         field: {
             "kind": "source",
             "stream": source_name,
-            "branch": _resolve_required_branch(
+            "branch": resolve_required_branch(
                 field,
                 stream_id=source_name,
                 aliases_by_stream=aliases_by_stream,
@@ -757,7 +763,7 @@ def _required_source_for_consumed_field(
     required_stream = stream_id if node.impl == "hep.project_fields" else primary_stream
     return (
         required_stream,
-        _resolve_required_branch(
+        resolve_required_branch(
             consumed,
             stream_id=required_stream,
             aliases_by_stream=aliases_by_stream,
@@ -979,82 +985,3 @@ def _string_list(value: Any) -> list[str]:
 
 def _merge_ordered_fields(field_groups: Iterable[Iterable[str]]) -> list[str]:
     return list(dict.fromkeys(chain.from_iterable(field_groups)))
-
-
-def _primary_stream_id(plan: ExecutionPlan) -> str:
-    for node in plan.nodes:
-        if node.role == "source":
-            return node.source_name
-    return "events"
-
-
-def _aliases_by_stream(plan: ExecutionPlan) -> dict[str, dict[str, str]]:
-    aliases: dict[str, dict[str, str]] = defaultdict(dict)
-    for node in plan.nodes:
-        if node.impl != "hep.project_fields":
-            continue
-        stream_id = str(node.params.get("stream_id") or _primary_stream_id(plan))
-        raw_aliases = node.params.get("aliases") or {}
-        if not isinstance(raw_aliases, dict):
-            continue
-        for alias, branch in raw_aliases.items():
-            if isinstance(alias, str) and isinstance(branch, str):
-                aliases[stream_id][alias] = branch
-    return {stream_id: dict(items) for stream_id, items in aliases.items()}
-
-
-def _resolve_required_branch(
-    column: str,
-    *,
-    stream_id: str,
-    aliases_by_stream: dict[str, dict[str, str]],
-) -> str:
-    return aliases_by_stream.get(stream_id, {}).get(column, column)
-
-
-def _route_required_branches_to_leaf_sources(
-    plan: ExecutionPlan,
-    required_branches: dict[str, set[str]],
-) -> dict[str, set[str]]:
-    join_routes = _join_prefix_routes(plan)
-    if not join_routes:
-        return required_branches
-
-    routed: dict[str, set[str]] = defaultdict(set)
-    for stream_id, branches in required_branches.items():
-        prefix_to_source = join_routes.get(stream_id)
-        if not prefix_to_source:
-            routed[stream_id].update(branches)
-            continue
-
-        for branch in branches:
-            if "." not in branch:
-                routed[stream_id].add(branch)
-                continue
-            prefix, leaf_branch = branch.split(".", 1)
-            source_name = prefix_to_source.get(prefix)
-            if source_name is None:
-                routed[stream_id].add(branch)
-                continue
-            routed[source_name].add(leaf_branch)
-
-    return dict(routed)
-
-
-def _join_prefix_routes(plan: ExecutionPlan) -> dict[str, dict[str, str]]:
-    routes: dict[str, dict[str, str]] = {}
-    for node in plan.nodes:
-        if node.impl != "hep.zip_join":
-            continue
-        stream_id = node.id.removeprefix("join.")
-        prefix_to_source: dict[str, str] = {}
-        for item in list(node.params.get("inputs") or []):
-            if not isinstance(item, dict):
-                continue
-            source_name = item.get("name") or item.get("source")
-            prefix = item.get("prefix")
-            if isinstance(source_name, str) and isinstance(prefix, str):
-                prefix_to_source[prefix] = source_name
-        if prefix_to_source:
-            routes[stream_id] = prefix_to_source
-    return routes
