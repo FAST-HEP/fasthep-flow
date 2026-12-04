@@ -6,9 +6,10 @@ from re import escape
 from typing import Any
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.api import compile_workflow_file, run_plan_file
-from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
+from hepflow.model.plan import ExecutionPlan, PlanInputRef
 from hepflow.runtime.engine import execute_plan_partition
 from hepflow.runtime.hooks.manager import HookDispatchError, HookManager
 from hepflow.utils import write_yaml
@@ -212,25 +213,21 @@ def _plan_with_modifier(
 ) -> ExecutionPlan:
     plan = ExecutionPlan(registry=_registry_with_modifiers(registry))
     plan.add_node(
-        ExecutionNode(
-            id="source.Events",
-            graph_node_id="source.Events",
+        execution_node(
+            "source.Events",
             role="source",
             impl="toy.source",
             outputs={"stream": "event_stream"},
         )
     )
     plan.add_node(
-        ExecutionNode(
-            id="stage.Scale",
-            graph_node_id="stage.Scale",
+        execution_node(
+            "stage.Scale",
             role="transform",
             impl="toy.scale",
             inputs=[
                 PlanInputRef(
-                    node_id="source.Events",
-                    output_name="stream",
-                    input_name="stream",
+                    node_id="source.Events", output_name="stream", input_name="stream"
                 )
             ],
             params={"factor": 2},

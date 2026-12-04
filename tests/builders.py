@@ -15,7 +15,7 @@ from typing import Any
 
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_plan_from_normalized
-from hepflow.model.plan import ExecutionPlan
+from hepflow.model.plan import ExecutionNode, ExecutionPlan
 
 
 def modified(base: Mapping[str, Any], **changes: Any) -> dict[str, Any]:
@@ -122,6 +122,15 @@ def stage_plan(
     if sources is not None:
         workflow["sources"] = deepcopy(dict(sources))
     return plan_from(workflow)
+
+
+def execution_node(node_id: str, **fields: Any) -> ExecutionNode:
+    """An ``ExecutionNode`` whose ``graph_node_id`` is its ``id``; ``fields`` are the other fields.
+
+    Pass ``graph_node_id=...`` when a test needs them to differ.
+    """
+    fields.setdefault("graph_node_id", node_id)
+    return ExecutionNode(id=node_id, **fields)
 
 
 def write_file(path: Path, content: str | bytes = b"") -> Path:

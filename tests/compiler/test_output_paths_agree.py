@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.compiler.output_claims import _render_output_claims, _writer_claim_path
 from hepflow.model.plan import ExecutionNode
@@ -22,13 +23,7 @@ NODE_ID = "write.W.0"
 
 
 def _sink_node(**params: object) -> ExecutionNode:
-    return ExecutionNode(
-        id=NODE_ID,
-        graph_node_id=NODE_ID,
-        role="sink",
-        impl="toy.sink",
-        params=dict(params),
-    )
+    return execution_node(NODE_ID, role="sink", impl="toy.sink", params=dict(params))
 
 
 @pytest.mark.parametrize("when", ["partition_end", "run_end"])

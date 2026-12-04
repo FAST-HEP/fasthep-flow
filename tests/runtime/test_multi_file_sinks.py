@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.model.io import ArtifactManifest, ArtifactReference, OutputResult
 from hepflow.model.plan import ExecutionNode
@@ -160,12 +161,8 @@ def test_destination_checksum_is_recorded_for_local_files(tmp_path: Path) -> Non
 
 
 def _node() -> ExecutionNode:
-    return ExecutionNode(
-        id=NODE,
-        graph_node_id=NODE,
-        role="sink",
-        impl="toy",
-        outputs={"artifact": "artifact"},
+    return execution_node(
+        NODE, role="sink", impl="toy", outputs={"artifact": "artifact"}
     )
 
 

@@ -6,17 +6,13 @@ from typing import Any
 
 import yaml
 from tests.builders import write_file
+from tests.bundle_helpers import read_manifest
 
 from hepflow.api import compile_workflow_file
 from hepflow.compiler.bundle import SOURCE_ROLES
 from hepflow.compiler.input_paths import ResolvedInput
 from hepflow.compiler.inputs_manifest import InputCollector, write_inputs_manifest
 from hepflow.utils import write_yaml
-
-
-def _manifest(outdir: Path) -> dict[str, Any]:
-    text = (outdir / "compile" / "inputs.manifest.yaml").read_text(encoding="utf-8")
-    return yaml.safe_load(text)
 
 
 def _row(role: str, declared: str) -> dict[str, Any]:
@@ -76,7 +72,7 @@ def test_workflow_without_inputs_writes_empty_list_and_root(
 
     compile_workflow_file(entry, outdir=tmp_path / "build", root=tmp_path)
 
-    manifest = _manifest(tmp_path / "build")
+    manifest = read_manifest(tmp_path / "build" / "compile")
     assert manifest["version"] == 2
     assert manifest["root"] == str(tmp_path)
     assert [row["role"] for row in manifest["inputs"]] == ["workflow"]
@@ -126,7 +122,7 @@ def test_manifest_lists_resources_params_and_mapping_files_with_hashes(
 
     compile_workflow_file(entry, outdir=tmp_path / "build", root=tmp_path)
 
-    manifest = _manifest(tmp_path / "build")
+    manifest = read_manifest(tmp_path / "build" / "compile")
     assert manifest["root"] == str(tmp_path)
     by_role = {
         row["role"]: row
@@ -157,8 +153,8 @@ def test_manifest_is_deterministic(tmp_path: Path) -> None:
     compile_workflow_file(entry, outdir=tmp_path / "build-1", root=tmp_path)
     compile_workflow_file(entry, outdir=tmp_path / "build-2", root=tmp_path)
 
-    first = _manifest(tmp_path / "build-1")
-    second = _manifest(tmp_path / "build-2")
+    first = read_manifest(tmp_path / "build-1" / "compile")
+    second = read_manifest(tmp_path / "build-2" / "compile")
     # The invocation (outdir, timestamp, hostname) differs on every compile by design.
     first.pop("invocation")
     second.pop("invocation")
@@ -314,7 +310,7 @@ def test_manifest_has_one_row_for_a_param_that_is_both_a_path_and_a_mapping_file
 
     rows = [
         row
-        for row in _manifest(tmp_path / "build")["inputs"]
+        for row in read_manifest(tmp_path / "build" / "compile")["inputs"]
         if row["role"] not in SOURCE_ROLES
     ]
     assert [(row["role"], row["declared"]) for row in rows] == [

@@ -5,8 +5,10 @@ import zlib
 from pathlib import Path
 from typing import Any
 
+from tests.builders import execution_node
+
 from hepflow.model.io import OutputResult
-from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.model.plan import ExecutionPlan
 from hepflow.runtime.handlers import run_sink_impl
 from hepflow.runtime.node_outputs import store_node_outputs
 from hepflow.runtime.writer_manifests import write_writer_manifests
@@ -151,9 +153,8 @@ def test_run_manifest_records_the_uri_and_checksum(tmp_path: Path) -> None:
     )
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="write.Selected",
-            graph_node_id="write.Selected",
+        execution_node(
+            "write.Selected",
             role="sink",
             impl="root_tree",
             outputs={"artifact": "artifact"},

@@ -6,6 +6,7 @@ import weakref
 from typing import Any, Literal
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.api import compile_workflow_file, run_plan_file
 from hepflow.model.io import ArtifactManifest, OutputResult
@@ -1010,16 +1011,13 @@ def _add_node(
     params: dict[str, Any] | None = None,
 ) -> None:
     plan.add_node(
-        ExecutionNode(
-            id=node_id,
-            graph_node_id=node_id,
+        execution_node(
+            node_id,
             role=role,
             impl=node_id,
             inputs=[
                 PlanInputRef(
-                    node_id=upstream,
-                    output_name=output,
-                    input_name=input_name,
+                    node_id=upstream, output_name=output, input_name=input_name
                 )
                 for upstream, output, input_name in inputs or []
             ],

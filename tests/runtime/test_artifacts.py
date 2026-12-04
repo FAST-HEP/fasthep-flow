@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.model.io import ArtifactManifest, ArtifactReference, OutputResult
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
@@ -153,16 +154,13 @@ def test_output_result_is_artifact_reference_compatibility_adapter() -> None:
 def test_writer_manifest_accepts_dataset_artifact_manifest(tmp_path) -> None:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="write.Selected",
-            graph_node_id="write.Selected",
+        execution_node(
+            "write.Selected",
             role="sink",
             impl="root_tree",
             inputs=[
                 PlanInputRef(
-                    node_id="stage.Selected",
-                    output_name="stream",
-                    input_name="target",
+                    node_id="stage.Selected", output_name="stream", input_name="target"
                 )
             ],
             outputs={"artifact": "artifact"},
@@ -252,9 +250,8 @@ def _writer_reference(
 
 
 def _node() -> ExecutionNode:
-    return ExecutionNode(
-        id="write.Selected",
-        graph_node_id="write.Selected",
+    return execution_node(
+        "write.Selected",
         role="sink",
         impl="root_tree",
         outputs={"artifact": "artifact"},

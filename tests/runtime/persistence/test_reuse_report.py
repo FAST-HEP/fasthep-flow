@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from tests.builders import execution_node
 from tests.toy_components.persistence import (
     ALL,
     REUSE,
@@ -17,7 +18,7 @@ from tests.toy_components.persistence import (
     write_persistence_workflow,
 )
 
-from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.model.plan import ExecutionPlan
 from hepflow.model.products import BoundaryOutputSpec
 from hepflow.runtime.persistence.evidence import EvidenceLedger
 from hepflow.runtime.persistence.reuse import ReuseReport, reuse_partition_products
@@ -103,14 +104,7 @@ def test_execution_hooks_are_named(tmp_path: Path) -> None:
 def test_sinks_and_observers_are_named(tmp_path: Path) -> None:
     plan = histogram_plan("A", "B")
     partition, selection, settings = publish_two(tmp_path, plan)
-    plan.add_node(
-        ExecutionNode(
-            id="stage.Write",
-            graph_node_id="stage.Write",
-            role="sink",
-            impl="hep.write",
-        )
-    )
+    plan.add_node(execution_node("stage.Write", role="sink", impl="hep.write"))
 
     _, report = _reuse(plan, partition, selection, settings, tmp_path)
 

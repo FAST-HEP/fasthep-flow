@@ -16,7 +16,7 @@ from hepflow.model.persistence import (
     SavedPayload,
     SaveOutcome,
 )
-from hepflow.model.plan import ExecutionNode, ExecutionPartition, ExecutionPlan
+from hepflow.model.plan import ExecutionPartition, ExecutionPlan
 from hepflow.model.products import (
     BoundaryOutputSpec,
     BoundaryProduct,
@@ -27,6 +27,7 @@ from hepflow.runtime import engine
 from hepflow.runtime.persistence.save import persist_boundary_products
 from hepflow.runtime.persistence.select import PersistenceSelection
 from hepflow.utils import write_yaml
+from tests.builders import execution_node
 
 
 def save_toy_counts(
@@ -228,9 +229,8 @@ def histogram_plan(*outputs: str) -> ExecutionPlan:
     plan = ExecutionPlan()
     for name in outputs:
         plan.add_node(
-            ExecutionNode(
-                id=f"stage.{name}",
-                graph_node_id=f"stage.{name}",
+            execution_node(
+                f"stage.{name}",
                 role="transform",
                 impl="hep.hist",
                 outputs={"hist": "histogram"},
