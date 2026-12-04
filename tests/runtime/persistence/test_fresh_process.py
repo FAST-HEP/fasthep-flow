@@ -9,9 +9,14 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.toy_components.persistence import persistence_workflow
+from tests.toy_components.persistence import (
+    ALL,
+    REUSE,
+    compile_and_run,
+    count_partition_runs,
+    write_persistence_workflow,
+)
 
-from hepflow.api import compile_workflow_file
 from hepflow.runtime import engine
 from hepflow.runtime.persistence.manifest import MANIFEST_NAME
 from hepflow.runtime.provenance import PROVENANCE_VERSION, load_provenance_document
@@ -65,19 +70,10 @@ def _env() -> dict[str, str]:
     return {**os.environ, "PYTHONPATH": path, "GIT_WORK_TREE": ""}
 
 
-def _write_workflow(
-    toy_workflow: dict[str, Any], tmp_path: Path, **persistence: Any
-) -> Path:
-    path = tmp_path / "workflow.yaml"
-    config = {"mode": "all", **persistence}
-    write_yaml(persistence_workflow(toy_workflow, config), path)
-    return path
-
-
 def test_save_in_one_process_restore_in_another(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
-    workflow = _write_workflow(toy_workflow, tmp_path)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, ALL)
     build, saved, restored = (
         tmp_path / "build",
         tmp_path / "s.json",
@@ -98,46 +94,21 @@ def test_save_in_one_process_restore_in_another(
     assert sorted(again.values(), key=str) == sorted(native.values(), key=str)
 
 
-def _run(workflow: Path, build: Path) -> Any:
-    plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
-    return engine.execute_plan_locally(
-        plan,
-        ctx={"outdir": str(build)},
-        partitions=plan.partitions,
-    )
-
-
-def _count_partition_runs(
-    monkeypatch: pytest.MonkeyPatch, fail_on: int | None = None
-) -> list[str]:
-    calls: list[str] = []
-    real = engine.execute_plan_partition
-
-    def counting(plan: Any, *, ctx: dict[str, Any], **kwargs: Any) -> Any:
-        calls.append(ctx["partition"]["id"])
-        if fail_on is not None and len(calls) == fail_on:
-            raise RuntimeError("killed")
-        return real(plan, ctx=ctx, **kwargs)
-
-    monkeypatch.setattr(engine, "execute_plan_partition", counting)
-    return calls
-
-
 def test_restart_does_not_rerun_finished_producers(
     toy_workflow: dict[str, Any],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    workflow = _write_workflow(toy_workflow, tmp_path, reuse=True)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     build = tmp_path / "build"
-    first = _count_partition_runs(monkeypatch, fail_on=2)
+    first = count_partition_runs(monkeypatch, fail_on=2)
     with pytest.raises(RuntimeError, match="killed"):
-        _run(workflow, build)
+        compile_and_run(workflow, build)
     assert len(first) == 2
 
     monkeypatch.undo()
-    second = _count_partition_runs(monkeypatch)
-    _run(workflow, build)
+    second = count_partition_runs(monkeypatch)
+    compile_and_run(workflow, build)
 
     assert len(second) == 1
     assert second[0] == first[1]
@@ -149,11 +120,11 @@ def test_reuse_is_off_unless_asked(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    workflow = _write_workflow(toy_workflow, tmp_path)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, ALL)
     build = tmp_path / "build"
-    _run(workflow, build)
-    calls = _count_partition_runs(monkeypatch)
-    _run(workflow, build)
+    compile_and_run(workflow, build)
+    calls = count_partition_runs(monkeypatch)
+    compile_and_run(workflow, build)
 
     assert len(calls) == 2
 
@@ -163,15 +134,15 @@ def test_a_changed_plan_is_not_reused(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    workflow = _write_workflow(toy_workflow, tmp_path, reuse=True)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     build = tmp_path / "build"
-    _run(workflow, build)
+    compile_and_run(workflow, build)
     document = yaml.safe_load(workflow.read_text())
     document["analysis"]["stages"][0]["params"]["name"] = "changed"
     write_yaml(document, workflow)
-    calls = _count_partition_runs(monkeypatch)
+    calls = count_partition_runs(monkeypatch)
 
-    _run(workflow, build)
+    compile_and_run(workflow, build)
 
     assert len(calls) == 2
 
@@ -181,14 +152,14 @@ def test_a_corrupted_set_is_not_reused(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    workflow = _write_workflow(toy_workflow, tmp_path, reuse=True)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     build = tmp_path / "build"
-    _run(workflow, build)
+    compile_and_run(workflow, build)
     payload = next((build / "artifacts" / "products").rglob("counts.json"))
     payload.write_text('{"entries": 999}', encoding="utf-8")
-    calls = _count_partition_runs(monkeypatch)
+    calls = count_partition_runs(monkeypatch)
 
-    _run(workflow, build)
+    compile_and_run(workflow, build)
 
     assert len(calls) == 1
 
@@ -207,7 +178,7 @@ def test_an_operation_that_changes_the_plan_fails_the_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A plan is not changed after compile (carpenter#34: hep.hist filled its axis)."""
-    workflow = _write_workflow(toy_workflow, tmp_path, reuse=True)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     real = engine.execute_plan_partition
 
     def mutating(plan: Any, *, ctx: dict[str, Any], **kwargs: Any) -> Any:
@@ -218,4 +189,4 @@ def test_an_operation_that_changes_the_plan_fails_the_run(
     monkeypatch.setattr(engine, "execute_plan_partition", mutating)
 
     with pytest.raises(engine.PlanChangedDuringRun, match="changed while it ran"):
-        _run(workflow, tmp_path / "build")
+        compile_and_run(workflow, tmp_path / "build")

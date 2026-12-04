@@ -5,14 +5,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.toy_components.persistence import KIND_CFG, persistence_workflow
+from tests.toy_components.persistence import (
+    KIND_CFG,
+    compile_and_run,
+    persistence_workflow,
+    write_persistence_workflow,
+)
 
 from hepflow.api import compile_workflow_file
 from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.plan import ExecutionPlan
 from hepflow.model.products import BoundaryOutputSpec, ProductBoundaryPolicy
 from hepflow.registry.loaders import runtime_registry_from_config
-from hepflow.runtime.engine import execute_plan_locally
 from hepflow.runtime.persistence.manifest import read_manifest
 from hepflow.runtime.persistence.select import resolve_persistence
 from hepflow.utils import write_yaml
@@ -98,24 +102,17 @@ def test_mode_off_overrides_a_kind_default() -> None:
     assert selection.persisted == {}
 
 
-def _run(
+def _run_persisted(
     toy_workflow: dict[str, Any], tmp_path: Path, persistence: dict[str, Any] | None
-) -> tuple[ExecutionPlan, Any]:
-    path = tmp_path / "workflow.yaml"
-    write_yaml(persistence_workflow(toy_workflow, persistence), path)
-    plan = compile_workflow_file(path, outdir=tmp_path / "build", chunk_size=2)
-    results = execute_plan_locally(
-        plan,
-        ctx={"outdir": str(tmp_path / "build")},
-        partitions=plan.partitions,
-    )
-    return plan, results
+) -> ExecutionPlan:
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, persistence)
+    return compile_and_run(workflow, tmp_path / "build").plan
 
 
 def test_mode_all_publishes_one_product_set_per_partition(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
-    plan, _ = _run(toy_workflow, tmp_path, {"mode": "all"})
+    plan = _run_persisted(toy_workflow, tmp_path, {"mode": "all"})
 
     manifests = sorted(
         (tmp_path / "build" / "artifacts" / "products").rglob("manifest.json")
@@ -133,7 +130,7 @@ def test_mode_all_publishes_one_product_set_per_partition(
 
 
 def test_mode_off_changes_nothing(toy_workflow: dict[str, Any], tmp_path: Path) -> None:
-    plan, _ = _run(toy_workflow, tmp_path, None)
+    plan = _run_persisted(toy_workflow, tmp_path, None)
 
     assert "persistence" not in plan.execution
     assert not (tmp_path / "build" / "artifacts" / "products").exists()
@@ -143,7 +140,7 @@ def test_persistence_root_is_configurable(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
     target = tmp_path / "elsewhere"
-    _run(toy_workflow, tmp_path, {"mode": "all", "root": f"file://{target}"})
+    _run_persisted(toy_workflow, tmp_path, {"mode": "all", "root": f"file://{target}"})
 
     assert len(list(target.rglob("manifest.json"))) == 2
 
@@ -152,7 +149,9 @@ def test_remote_root_is_refused_with_a_clear_error(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
     with pytest.raises(NotImplementedError, match="root://"):
-        _run(toy_workflow, tmp_path, {"mode": "all", "root": "root://eos.example//p"})
+        _run_persisted(
+            toy_workflow, tmp_path, {"mode": "all", "root": "root://eos.example//p"}
+        )
 
 
 def test_backend_summary_lists_persisted_and_unpersisted_products(
@@ -175,7 +174,7 @@ def test_backend_summary_lists_persisted_and_unpersisted_products(
 def test_published_evidence_names_the_producing_partition(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
-    _run(toy_workflow, tmp_path, {"mode": "all"})
+    _run_persisted(toy_workflow, tmp_path, {"mode": "all"})
 
     manifests = sorted(
         (tmp_path / "build" / "artifacts" / "products").rglob("manifest.json")

@@ -5,26 +5,24 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from tests.runtime.persistence.test_review_fixes import (
-    _plan,
-    _publish_two,
-    _spec,
-)
 from tests.toy_components.persistence import (
-    persistence_workflow,
+    ALL,
+    REUSE,
+    compile_and_run,
+    histogram_plan,
+    histogram_spec,
+    publish_two,
     registry_with,
     toy_capability,
+    write_persistence_workflow,
 )
 
-from hepflow.api import compile_workflow_file
-from hepflow.model.plan import ExecutionNode
+from hepflow.model.plan import ExecutionNode, ExecutionPlan
 from hepflow.model.products import BoundaryOutputSpec
-from hepflow.runtime import engine
 from hepflow.runtime.persistence.evidence import EvidenceLedger
 from hepflow.runtime.persistence.reuse import ReuseReport, reuse_partition_products
 from hepflow.runtime.persistence.save import persistence_root, product_folder
 from hepflow.runtime.provenance.recorder import ProvenanceRecorder
-from hepflow.utils import write_yaml
 
 
 def _reuse(
@@ -40,7 +38,9 @@ def _reuse(
     result = reuse_partition_products(
         plan,
         partition,
-        boundary=[_spec("A"), _spec("B")] if boundary is None else boundary,
+        boundary=[histogram_spec("A"), histogram_spec("B")]
+        if boundary is None
+        else boundary,
         selection=selection,
         settings=settings,
         registry=registry_with(toy_capability()),
@@ -57,8 +57,8 @@ def _skipped(report: ReuseReport) -> list[tuple[str, str]]:
 
 
 def test_a_reused_partition_is_counted_as_reused(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
 
     result, report = _reuse(plan, partition, selection, settings, tmp_path)
 
@@ -67,8 +67,8 @@ def test_a_reused_partition_is_counted_as_reused(tmp_path: Path) -> None:
 
 
 def test_reuse_off(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     settings = type(settings)(mode="all", reuse=False)
 
     _, report = _reuse(plan, partition, selection, settings, tmp_path)
@@ -77,8 +77,8 @@ def test_reuse_off(tmp_path: Path) -> None:
 
 
 def test_no_boundary_products(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
 
     _, report = _reuse(plan, partition, selection, settings, tmp_path, boundary=[])
 
@@ -86,8 +86,8 @@ def test_no_boundary_products(tmp_path: Path) -> None:
 
 
 def test_execution_hooks_are_named(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     plan.execution_hooks = [
         {"kind": "hep.dataset_context", "events": ["partition_start"]},
         {"kind": "hep.error_report", "events": ["on_node_error"]},
@@ -101,8 +101,8 @@ def test_execution_hooks_are_named(tmp_path: Path) -> None:
 
 
 def test_sinks_and_observers_are_named(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     plan.add_node(
         ExecutionNode(
             id="stage.Write",
@@ -120,19 +120,19 @@ def test_sinks_and_observers_are_named(tmp_path: Path) -> None:
 
 
 def test_products_not_all_persisted(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
 
     _, report = _reuse(
-        plan, partition, selection, settings, tmp_path, boundary=[_spec("A")]
+        plan, partition, selection, settings, tmp_path, boundary=[histogram_spec("A")]
     )
 
     assert _skipped(report) == [(partition.id, "products_not_all_persisted")]
 
 
 def test_not_published(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     root = persistence_root(settings, tmp_path)
     (
         product_folder(root, "stage.B", "hist", "toy", partition.id) / "manifest.json"
@@ -144,8 +144,8 @@ def test_not_published(tmp_path: Path) -> None:
 
 
 def test_plan_hash_differs(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     plan.nodes[0].params["changed"] = True
 
     _, report = _reuse(plan, partition, selection, settings, tmp_path)
@@ -154,8 +154,8 @@ def test_plan_hash_differs(tmp_path: Path) -> None:
 
 
 def test_identity_differs(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     other_kind = BoundaryOutputSpec(
         node_id="stage.B", output_name="hist", kind="cutflow"
     )
@@ -166,7 +166,7 @@ def test_identity_differs(tmp_path: Path) -> None:
         selection,
         settings,
         tmp_path,
-        boundary=[_spec("A"), other_kind],
+        boundary=[histogram_spec("A"), other_kind],
     )
 
     [item] = report.to_dict()["skipped"]
@@ -175,8 +175,8 @@ def test_identity_differs(tmp_path: Path) -> None:
 
 
 def test_validation_failed_carries_the_error(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     root = persistence_root(settings, tmp_path)
     (
         product_folder(root, "stage.A", "hist", "toy", partition.id) / "manifest.json"
@@ -190,13 +190,13 @@ def test_validation_failed_carries_the_error(tmp_path: Path) -> None:
 
 
 def test_a_caller_without_a_report_still_reuses(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
 
     result = reuse_partition_products(
         plan,
         partition,
-        boundary=[_spec("A"), _spec("B")],
+        boundary=[histogram_spec("A"), histogram_spec("B")],
         selection=selection,
         settings=settings,
         registry=registry_with(toy_capability()),
@@ -208,32 +208,18 @@ def test_a_caller_without_a_report_still_reuses(tmp_path: Path) -> None:
     assert result is not None
 
 
-def _compile_run(
-    workflow: Path, build: Path, *, change_plan: bool = False
-) -> dict[str, Any]:
-    plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
-    if change_plan:
-        plan.nodes[0].params["changed"] = True
-    ctx: dict[str, Any] = {"outdir": str(build)}
-    engine.execute_plan_locally(plan, ctx=ctx, partitions=plan.partitions)
-    return ctx
-
-
-def _toy_workflow_file(toy_workflow: dict[str, Any], tmp_path: Path) -> Path:
-    path = tmp_path / "workflow.yaml"
-    document = persistence_workflow(toy_workflow, {"mode": "all", "reuse": True})
-    write_yaml(document, path)
-    return path
+def _change_first_node(plan: ExecutionPlan) -> None:
+    plan.nodes[0].params["changed"] = True
 
 
 def test_the_run_summary_reports_reuse(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
-    workflow = _toy_workflow_file(toy_workflow, tmp_path)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     build = tmp_path / "build"
 
-    first = _compile_run(workflow, build)
-    second = _compile_run(workflow, build)
+    first = compile_and_run(workflow, build).ctx
+    second = compile_and_run(workflow, build).ctx
 
     assert first["_persistence"]["reuse"]["reused"] == 0
     assert {s["reason"] for s in first["_persistence"]["reuse"]["skipped"]} == {
@@ -246,11 +232,11 @@ def test_the_run_summary_reports_reuse(
 def test_a_changed_plan_names_its_reason_in_the_summary(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
-    workflow = _toy_workflow_file(toy_workflow, tmp_path)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     build = tmp_path / "build"
-    _compile_run(workflow, build)
+    compile_and_run(workflow, build)
 
-    changed = _compile_run(workflow, build, change_plan=True)
+    changed = compile_and_run(workflow, build, alter=_change_first_node).ctx
 
     assert {s["reason"] for s in changed["_persistence"]["reuse"]["skipped"]} == {
         "plan_hash_differs"
@@ -260,10 +246,8 @@ def test_a_changed_plan_names_its_reason_in_the_summary(
 def test_no_reuse_section_when_reuse_is_off(
     toy_workflow: dict[str, Any], tmp_path: Path
 ) -> None:
-    path = tmp_path / "workflow.yaml"
-    document = persistence_workflow(toy_workflow, {"mode": "all"})
-    write_yaml(document, path)
+    path = write_persistence_workflow(toy_workflow, tmp_path, ALL)
 
-    ctx = _compile_run(path, tmp_path / "build")
+    ctx = compile_and_run(path, tmp_path / "build").ctx
 
     assert "reuse" not in ctx["_persistence"]
