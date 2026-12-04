@@ -18,7 +18,7 @@ _TOY = "tests.toy_components.compile_hooks"
 _COUNTS = {"toy://a0": 5, "toy://a1": 4}
 
 
-def _workflow(
+def _hooked_workflow(
     tmp_path: Path,
     toy_workflow: dict[str, Any],
     *,
@@ -69,7 +69,7 @@ def _unit(out: Path, name: str = "alpha") -> Path:
 def test_without_a_counting_hook_the_chunk_check_is_unchanged(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(tmp_path, toy_workflow)
+    workflow = _hooked_workflow(tmp_path, toy_workflow)
 
     with pytest.raises(ValueError, match="only a dataset-level 'nevents'") as error:
         compile_workflow_file(
@@ -82,7 +82,7 @@ def test_without_a_counting_hook_the_chunk_check_is_unchanged(
 def test_hook_counts_reach_the_manifest_and_chunk_the_partitions(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": _COUNTS, "add_per_file": True}
     )
     out = tmp_path / "out"
@@ -105,7 +105,7 @@ def test_hook_counts_reach_the_manifest_and_chunk_the_partitions(
 def test_a_counting_hook_without_per_file_entries_fails_naming_the_option(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(tmp_path, toy_workflow, hook={"counts": _COUNTS})
+    workflow = _hooked_workflow(tmp_path, toy_workflow, hook={"counts": _COUNTS})
 
     with pytest.raises(ValueError, match=r"toy\.file_counts.*add_per_file"):
         compile_workflow_file(
@@ -118,7 +118,7 @@ def test_a_counting_hook_without_per_file_entries_fails_naming_the_option(
 def test_uncounted_files_warn_and_suggest_the_hook(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path,
         toy_workflow,
         hook={"counts": {}, "add_per_file": True},
@@ -137,7 +137,7 @@ def test_uncounted_files_warn_and_suggest_the_hook(
 def test_the_hook_sees_only_the_selected_dataset(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": _COUNTS, "add_per_file": True}
     )
     out = tmp_path / "out"
@@ -151,7 +151,7 @@ def test_the_hook_sees_only_the_selected_dataset(
 def test_an_identical_recompile_does_not_conflict_on_hook_counts(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": _COUNTS, "add_per_file": True}
     )
     out = tmp_path / "out"
@@ -167,11 +167,11 @@ def test_a_changed_declared_count_still_conflicts(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
     out = tmp_path / "out"
-    first = _workflow(
+    first = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": _COUNTS, "add_per_file": True}
     )
     compile_workflow_file(first, outdir=out, dataset="alpha", chunk_size=4)
-    changed = _workflow(
+    changed = _hooked_workflow(
         tmp_path,
         toy_workflow,
         hook={"counts": _COUNTS, "add_per_file": True},
@@ -185,7 +185,7 @@ def test_a_changed_declared_count_still_conflicts(
 def test_a_declared_count_is_kept_when_the_hook_disagrees(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path,
         toy_workflow,
         hook={"counts": {"toy://a0": 6, "toy://a1": 4}, "add_per_file": True},
@@ -205,7 +205,7 @@ def test_a_declared_count_is_kept_when_the_hook_disagrees(
 def test_listing_agrees_with_the_compiled_partitions(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": _COUNTS, "add_per_file": True}
     )
     out = tmp_path / "out"
@@ -248,7 +248,7 @@ def test_phase_hooks_can_be_selected_by_scope() -> None:
 def test_partial_hook_counts_leave_the_other_files_whole(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": {"toy://a0": 5}, "add_per_file": True}
     )
     out = tmp_path / "out"
@@ -272,7 +272,7 @@ def test_partial_hook_counts_leave_the_other_files_whole(
 def test_the_compile_api_returns_the_partitions_a_job_loads(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": _COUNTS, "add_per_file": True}
     )
     out = tmp_path / "out"
@@ -290,7 +290,7 @@ def test_the_compile_api_returns_the_partitions_a_job_loads(
 def test_listing_says_that_hook_counts_are_known_only_after_compile(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path, toy_workflow, hook={"counts": _COUNTS, "add_per_file": True}
     )
 
@@ -303,7 +303,7 @@ def test_listing_says_that_hook_counts_are_known_only_after_compile(
 def test_after_compile_hooks_see_only_the_selected_dataset(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(
+    workflow = _hooked_workflow(
         tmp_path,
         toy_workflow,
         alpha={"file_nevents": [5, 4], "nevents": 9},
@@ -324,7 +324,9 @@ def test_after_compile_hooks_see_only_the_selected_dataset(
 def test_the_hint_names_add_per_file_only_for_a_hook_that_has_it(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _workflow(tmp_path, toy_workflow, hook={}, counting="plain_counts")
+    workflow = _hooked_workflow(
+        tmp_path, toy_workflow, hook={}, counting="plain_counts"
+    )
 
     with pytest.raises(
         ValueError, match=r"toy\.plain_counts.*returned no per-file counts"

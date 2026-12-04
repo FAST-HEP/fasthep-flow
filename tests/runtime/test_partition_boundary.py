@@ -242,7 +242,7 @@ def test_artifact_reference_boundary_product_wraps_output_result_identity() -> N
     )
     registry = resolve_runtime_registry({})
     boundary = plan_partition_boundary(plan, runtime_registry=registry)
-    partition = _partition()
+    partition = _toy_partition()
     output = OutputResult(kind="root_tree", path="artifacts/files/part001.root")
     value_store: dict[tuple[str, str], Any] = {
         ("write.skim", "artifact"): output,
@@ -282,7 +282,7 @@ def test_extract_boundary_products_wraps_only_selected_values() -> None:
     products = extract_boundary_products(
         plan,
         value_store,
-        partition=_partition(),
+        partition=_toy_partition(),
         boundary=boundary,
         runtime_registry=registry,
     )
@@ -309,7 +309,7 @@ def test_boundary_extraction_keeps_only_boundary_values() -> None:
     products = extract_boundary_products(
         plan,
         value_store,
-        partition=_partition(),
+        partition=_toy_partition(),
         boundary=boundary,
         runtime_registry=registry,
     )
@@ -337,7 +337,7 @@ def test_transient_partition_values_are_collectible_after_boundary_extraction() 
     products = extract_boundary_products(
         plan,
         value_store,
-        partition=_partition(),
+        partition=_toy_partition(),
         boundary=boundary,
         runtime_registry=registry,
     )
@@ -369,7 +369,7 @@ def test_extract_boundary_products_rejects_unimplemented_materialize_mode() -> N
         extract_boundary_products(
             plan,
             {("stage.Large", "large"): object()},
-            partition=_partition(),
+            partition=_toy_partition(),
             boundary=boundary,
             runtime_registry=registry,
         )
@@ -391,7 +391,7 @@ def test_reference_boundary_rejects_plain_in_memory_values() -> None:
         extract_boundary_products(
             plan,
             {("write.skim", "artifact"): {"path": "plain-dict.root"}},
-            partition=_partition(),
+            partition=_toy_partition(),
             boundary=boundary,
             runtime_registry=registry,
         )
@@ -413,7 +413,7 @@ def test_value_boundary_carries_plain_values_without_materialization() -> None:
     [product] = extract_boundary_products(
         plan,
         {("stage.Payload", "payload"): value},
-        partition=_partition(),
+        partition=_toy_partition(),
         boundary=boundary,
         runtime_registry=registry,
     )
@@ -464,7 +464,7 @@ def test_materialize_boundary_invokes_materializer_once_and_validates_result() -
     [product] = extract_boundary_products(
         plan,
         {("stage.Payload", "artifact"): object()},
-        partition=_partition(),
+        partition=_toy_partition(),
         boundary=boundary,
         runtime_registry=registry,
         ctx={"outdir": "build/test"},
@@ -495,7 +495,7 @@ def test_materialize_boundary_rejects_non_reference_result() -> None:
         extract_boundary_products(
             plan,
             {("stage.Payload", "artifact"): object()},
-            partition=_partition(),
+            partition=_toy_partition(),
             boundary=boundary,
             runtime_registry=registry,
             ctx={"outdir": "build/test"},
@@ -522,7 +522,7 @@ def test_product_accumulator_combines_histograms_incrementally() -> None:
     )
 
     for index in range(100):
-        partition = _partition(index=index)
+        partition = _toy_partition(index=index)
         accumulator.add_result(
             PartitionBoundaryResult(
                 partition=partition,
@@ -561,7 +561,7 @@ def test_product_accumulator_collects_event_streams_until_final_merge() -> None:
     )
 
     for index in range(4):
-        partition = _partition(index=index)
+        partition = _toy_partition(index=index)
         accumulator.add_result(
             PartitionBoundaryResult(
                 partition=partition,
@@ -635,7 +635,7 @@ def test_product_accumulator_merges_artifacts_and_writer_manifests_list_them(
         for index in range(2)
     ]
     for index, output in enumerate(outputs):
-        partition = _partition(index=index)
+        partition = _toy_partition(index=index)
         accumulator.add_result(
             PartitionBoundaryResult(
                 partition=partition,
@@ -668,7 +668,7 @@ def test_product_accumulator_merges_artifacts_and_writer_manifests_list_them(
     write_writer_manifests(
         plan,
         stores=[{("write.skim", "artifact"): output} for output in outputs],
-        partitions=[_partition(index=index) for index in range(2)],
+        partitions=[_toy_partition(index=index) for index in range(2)],
         outdir=tmp_path,
     )
     manifest = json.loads(
@@ -708,8 +708,8 @@ def test_product_accumulator_add_result_is_atomic_when_combine_fails() -> None:
     accumulator = ProductAccumulator(
         plan, runtime_registry=registry, dataset_name="toy"
     )
-    first_partition = _partition(index=0)
-    second_partition = _partition(index=1)
+    first_partition = _toy_partition(index=0)
+    second_partition = _toy_partition(index=1)
 
     accumulator.add_result(
         PartitionBoundaryResult(
@@ -888,7 +888,7 @@ def test_partition_writer_manifest_uses_boundary_artifact_references(
     )
     registry = resolve_runtime_registry({})
     boundary = plan_partition_boundary(plan, runtime_registry=registry)
-    partition = _partition()
+    partition = _toy_partition()
     output = OutputResult(
         kind="root_tree",
         path="artifacts/files/skim/toy/0_0.root",
@@ -1105,7 +1105,7 @@ def _boundary_product(
     )
 
 
-def _partition(index: int = 0) -> ExecutionPartition:
+def _toy_partition(index: int = 0) -> ExecutionPartition:
     return ExecutionPartition(
         id=f"events__toy__{index}",
         dataset="toy",

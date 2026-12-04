@@ -10,7 +10,7 @@ from hepflow.api import compile_workflow_file
 from hepflow.utils import write_yaml
 
 
-def _project(tmp_path: Path, toy_workflow: dict[str, Any]) -> Path:
+def _entry_project(tmp_path: Path, toy_workflow: dict[str, Any]) -> Path:
     project = tmp_path / "proj"
     (project / "data").mkdir(parents=True)
     (project / "data" / "x.json").write_text('{"x": 1}', encoding="utf-8")
@@ -29,7 +29,7 @@ def _project(tmp_path: Path, toy_workflow: dict[str, Any]) -> Path:
 def test_compile_from_another_cwd_with_root_gives_same_plan_paths(
     tmp_path: Path, toy_workflow: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _entry_project(tmp_path, toy_workflow)
     project = entry.parent.parent
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()

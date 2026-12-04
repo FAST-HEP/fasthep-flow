@@ -4,10 +4,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.sink_harness import run_sink
 
 from hepflow.model.io import OutputResult
 from hepflow.runtime.context import component_context
-from hepflow.runtime.handlers import allocate_artifact_root, run_sink_impl
+from hepflow.runtime.handlers import allocate_artifact_root
 
 
 def _echo_sink(seen: dict[str, Any]) -> Any:
@@ -20,32 +21,29 @@ def _echo_sink(seen: dict[str, Any]) -> Any:
     return sink
 
 
-def _run(tmp_path: Path, params: dict[str, Any], **extra: Any) -> dict[str, Any]:
+def _run_echo_sink(
+    tmp_path: Path, params: dict[str, Any], **extra: Any
+) -> dict[str, Any]:
     seen: dict[str, Any] = {}
-    run_sink_impl(
-        sink_name="toy",
-        impl=_echo_sink(seen),
-        target={"x": 1},
+    run_sink(
+        tmp_path,
+        _echo_sink(seen),
         params={"when": "partition_end", **params},
-        ctx={
-            "outdir": str(tmp_path / "build"),
-            "partition": {"id": "p", "dataset": "ds", "part": "0_0"},
-            "dataset_name": "ds",
-            **extra,
-        },
-        meta={"node_id": "write.Selected"},
+        node_id="write.Selected",
+        partition_id="p",
+        **extra,
     )
     return seen
 
 
 def test_writer_root_is_writer_folder_under_files(tmp_path: Path) -> None:
-    seen = _run(tmp_path, {"path": "skims/x.root"})
+    seen = _run_echo_sink(tmp_path, {"path": "skims/x.root"})
 
     assert seen["root"] == str(tmp_path / "build" / "artifacts" / "files" / "skims")
 
 
 def test_token_path_root_is_first_folder(tmp_path: Path) -> None:
-    seen = _run(tmp_path, {"path": "{dataset}/{part}.root"})
+    seen = _run_echo_sink(tmp_path, {"path": "{dataset}/{part}.root"})
 
     assert seen["root"] == str(tmp_path / "build" / "artifacts" / "files" / "ds")
 
@@ -62,14 +60,14 @@ def test_path_directly_below_files_uses_the_family(tmp_path: Path) -> None:
 def test_path_outside_the_bundle_uses_its_folder(tmp_path: Path) -> None:
     other = tmp_path / "elsewhere" / "x.root"
 
-    seen = _run(tmp_path, {"path": str(other)})
+    seen = _run_echo_sink(tmp_path, {"path": str(other)})
 
     # partition_end writers get <stem>/<dataset>/<part> below an absolute path too
     assert seen["root"] == str(other.with_suffix("") / "ds")
 
 
 def test_render_root_is_the_folder_holding_the_output_file(tmp_path: Path) -> None:
-    seen = _run(tmp_path, {"out": "NumberMuons_heatmap.png"})
+    seen = _run_echo_sink(tmp_path, {"out": "NumberMuons_heatmap.png"})
 
     plots = tmp_path / "build" / "artifacts" / "plots"
     # The root holds the output file and the folder a multi-file sink writes next to it.
@@ -79,10 +77,12 @@ def test_render_root_is_the_folder_holding_the_output_file(tmp_path: Path) -> No
 
 
 def test_backend_root_moves_only_the_files_family(tmp_path: Path) -> None:
-    files = _run(
+    files = _run_echo_sink(
         tmp_path, {"path": "skims/x.root"}, artifact_root=str(tmp_path / "job")
     )
-    plots = _run(tmp_path, {"out": "a.png"}, artifact_root=str(tmp_path / "job"))
+    plots = _run_echo_sink(
+        tmp_path, {"out": "a.png"}, artifact_root=str(tmp_path / "job")
+    )
 
     assert files["root"] == str(tmp_path / "job" / "skims")
     assert plots["root"] == str(tmp_path / "build" / "artifacts" / "plots")
@@ -93,7 +93,7 @@ def test_relative_backend_root_resolves_against_cwd_and_does_not_nest(
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    seen = _run(tmp_path, {"path": "skims/x.root"}, artifact_root=".")
+    seen = _run_echo_sink(tmp_path, {"path": "skims/x.root"}, artifact_root=".")
 
     assert seen["root"] == str(tmp_path / "skims")
     assert seen["params"]["path"] == str(tmp_path / "skims" / "x" / "ds" / "0_0.root")
@@ -102,7 +102,7 @@ def test_relative_backend_root_resolves_against_cwd_and_does_not_nest(
 def test_sink_receives_its_own_root_without_nesting_twice(tmp_path: Path) -> None:
     job = tmp_path / "job"
 
-    seen = _run(tmp_path, {"path": "skims/x.root"}, artifact_root=str(job))
+    seen = _run_echo_sink(tmp_path, {"path": "skims/x.root"}, artifact_root=str(job))
 
     assert seen["root"] == str(job / "skims")
     assert seen["params"]["path"] == str(job / "skims" / "x" / "ds" / "0_0.root")

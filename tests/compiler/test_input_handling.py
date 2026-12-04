@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.runtime.test_per_dataset_run import _write_workflow
+from tests.dataset_runs import write_dataset_workflow
 
 from hepflow.api import compile_workflow_file, make_plan_file
 from hepflow.compiler.hooks.load_mapping import load_mapping
@@ -84,7 +84,7 @@ def test_an_unreadable_file_under_the_root_names_role_and_path(tmp_path: Path) -
 def test_make_plan_file_rejects_an_old_normalized_file(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow, per_dataset=False)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow, per_dataset=False)
     out = tmp_path / "out"
     compile_workflow_file(workflow, outdir=out)
     normalized = yaml.safe_load((out / "compile" / "normalized.yaml").read_text())

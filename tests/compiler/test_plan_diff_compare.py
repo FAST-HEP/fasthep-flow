@@ -19,7 +19,7 @@ P = DiffSection.PROVENANCE
 U = DiffSection.UNKNOWN
 
 
-def _node(node_id: str, **params: Any) -> dict[str, Any]:
+def _node_doc(node_id: str, **params: Any) -> dict[str, Any]:
     return {
         "id": node_id,
         "role": "transform",
@@ -29,7 +29,7 @@ def _node(node_id: str, **params: Any) -> dict[str, Any]:
     }
 
 
-def _partition(file_index: int, part: int = 0) -> dict[str, Any]:
+def _partition_doc(file_index: int, part: int = 0) -> dict[str, Any]:
     return {
         "id": f"events__ds__{file_index}_{part}",
         "source": "events",
@@ -39,15 +39,15 @@ def _partition(file_index: int, part: int = 0) -> dict[str, Any]:
     }
 
 
-def _plan() -> dict[str, Any]:
+def _plan_doc() -> dict[str, Any]:
     return {
         "context": {
             "workflow_path": "/a/wf.yaml",
             "project_root": "/a",
             "datasets": {"ds": {"files": ["f0.root", "f1.root"]}},
         },
-        "nodes": [_node("n1"), _node("n2")],
-        "partitions": [_partition(0), _partition(1)],
+        "nodes": [_node_doc("n1"), _node_doc("n2")],
+        "partitions": [_partition_doc(0), _partition_doc(1)],
         "reports": [{"id": "r1", "outputs": [{"path": "a.png", "format": "png"}]}],
         "execution": {"backend": "local"},
         "execution_hooks": [{"events": ["start"]}, {"events": ["end"]}],
@@ -66,21 +66,21 @@ def _diff(old: dict[str, Any], new: dict[str, Any]) -> PlanDiffReport:
 
 
 def _mutated(mutate: Any) -> dict[str, Any]:
-    plan = copy.deepcopy(_plan())
+    plan = copy.deepcopy(_plan_doc())
     mutate(plan)
     return plan
 
 
 def test_equal_plans_have_no_entries() -> None:
-    report = _diff(_plan(), _plan())
+    report = _diff(_plan_doc(), _plan_doc())
     assert report.equal
     assert report.semantically_equal
     assert report.entries == ()
 
 
 def test_mapping_key_order_is_irrelevant() -> None:
-    reordered = dict(reversed(list(_plan().items())))
-    assert _diff(_plan(), reordered).equal
+    reordered = dict(reversed(list(_plan_doc().items())))
+    assert _diff(_plan_doc(), reordered).equal
 
 
 def test_provenance_only_difference_is_not_semantic() -> None:
@@ -88,7 +88,7 @@ def test_provenance_only_difference_is_not_semantic() -> None:
         plan["context"]["workflow_path"] = "/b/wf.yaml"
         plan["provenance"]["root"] = "/b"
 
-    report = _diff(_plan(), _mutated(mutate))
+    report = _diff(_plan_doc(), _mutated(mutate))
     assert not report.equal
     assert report.semantically_equal
     assert {e.section for e in report.entries} == {P}
@@ -112,13 +112,13 @@ def test_floats_have_no_tolerance() -> None:
 
 def test_null_versus_absent_is_added_or_removed() -> None:
     with_null = _mutated(lambda p: p["nodes"][0]["params"].update(y=None))
-    report = _diff(_plan(), with_null)
+    report = _diff(_plan_doc(), with_null)
     (entry,) = report.entries
     assert entry.kind is DiffKind.ADDED
     assert entry.new_present
     assert entry.new is None
     assert not entry.old_present
-    (back,) = _diff(with_null, _plan()).entries
+    (back,) = _diff(with_null, _plan_doc()).entries
     assert back.kind is DiffKind.REMOVED
     assert back.old_present
     assert back.old is None
@@ -133,13 +133,13 @@ def test_changed_unknown_field_is_unknown_and_semantic() -> None:
 
 
 def test_new_top_level_key_is_unknown() -> None:
-    report = _diff(_plan(), _mutated(lambda p: p.update(extra={"a": 1})))
+    report = _diff(_plan_doc(), _mutated(lambda p: p.update(extra={"a": 1})))
     (entry,) = report.entries
     assert (entry.section, entry.kind) == (U, DiffKind.ADDED)
 
 
 def test_one_node_parameter_change_is_one_graph_entry() -> None:
-    report = _diff(_plan(), _mutated(lambda p: p["nodes"][0]["params"].update(x=2)))
+    report = _diff(_plan_doc(), _mutated(lambda p: p["nodes"][0]["params"].update(x=2)))
     (entry,) = report.entries
     assert (entry.section, entry.kind) == (G, DiffKind.CHANGED)
     assert entry.rendered_location == "nodes[id='n1'].params.x"
@@ -147,7 +147,9 @@ def test_one_node_parameter_change_is_one_graph_entry() -> None:
 
 
 def test_inserted_node_is_one_added_entry_keyed_by_id() -> None:
-    report = _diff(_plan(), _mutated(lambda p: p["nodes"].insert(1, _node("mid", x=9))))
+    report = _diff(
+        _plan_doc(), _mutated(lambda p: p["nodes"].insert(1, _node_doc("mid", x=9)))
+    )
     (entry,) = report.entries
     assert (entry.section, entry.kind) == (G, DiffKind.ADDED)
     assert entry.identity == {"id": "mid"}
@@ -156,26 +158,26 @@ def test_inserted_node_is_one_added_entry_keyed_by_id() -> None:
 
 
 def test_removed_node_is_one_removed_entry() -> None:
-    report = _diff(_plan(), _mutated(lambda p: p["nodes"].pop(0)))
+    report = _diff(_plan_doc(), _mutated(lambda p: p["nodes"].pop(0)))
     (entry,) = report.entries
     assert (entry.kind, entry.identity) == (DiffKind.REMOVED, {"id": "n1"})
 
 
 def test_node_reorder_is_equal() -> None:
-    assert _diff(_plan(), _mutated(lambda p: p["nodes"].reverse())).equal
+    assert _diff(_plan_doc(), _mutated(lambda p: p["nodes"].reverse())).equal
 
 
 def test_partition_matched_by_source_dataset_file_part() -> None:
     # Inserting file f0 first shifts the file index embedded in every partition id,
     # but not the identities: f0 is one addition and the two shifted ids are leaf changes.
     old_partitions = [
-        dict(_partition(1), id="events__ds__0_0"),
-        dict(_partition(2), id="events__ds__1_0"),
+        dict(_partition_doc(1), id="events__ds__0_0"),
+        dict(_partition_doc(2), id="events__ds__1_0"),
     ]
     new_partitions = [
-        dict(_partition(0), id="events__ds__0_0"),
-        dict(_partition(1), id="events__ds__1_0"),
-        dict(_partition(2), id="events__ds__2_0"),
+        dict(_partition_doc(0), id="events__ds__0_0"),
+        dict(_partition_doc(1), id="events__ds__1_0"),
+        dict(_partition_doc(2), id="events__ds__2_0"),
     ]
     old = _mutated(lambda p: p.update(partitions=old_partitions))
     new = _mutated(lambda p: p.update(partitions=new_partitions))
@@ -193,7 +195,7 @@ def test_partition_matched_by_source_dataset_file_part() -> None:
 
 def test_node_input_matched_by_node_id_and_input_name() -> None:
     report = _diff(
-        _plan(),
+        _plan_doc(),
         _mutated(lambda p: p["nodes"][0]["inputs"][0].update(output_name="other")),
     )
     (entry,) = report.entries
@@ -205,7 +207,7 @@ def test_node_input_matched_by_node_id_and_input_name() -> None:
 
 def test_report_matched_by_id() -> None:
     report = _diff(
-        _plan(),
+        _plan_doc(),
         _mutated(lambda p: p["reports"].insert(0, {"id": "r0", "outputs": []})),
     )
     (entry,) = report.entries
@@ -218,7 +220,7 @@ def test_report_matched_by_id() -> None:
 
 def test_provenance_input_rows_matched_by_role_and_declared() -> None:
     report = _diff(
-        _plan(),
+        _plan_doc(),
         _mutated(lambda p: p["provenance"]["inputs"][0].update(resolved="/b/wf.yaml")),
     )
     (entry,) = report.entries
@@ -229,7 +231,7 @@ def test_exact_duplicate_provenance_rows_collapse() -> None:
     def duplicate(plan: dict[str, Any]) -> None:
         plan["provenance"]["inputs"].append(dict(plan["provenance"]["inputs"][0]))
 
-    assert _diff(_plan(), _mutated(duplicate)).equal
+    assert _diff(_plan_doc(), _mutated(duplicate)).equal
 
 
 def test_non_identical_duplicate_rows_give_identity_conflict_and_fallback_entries() -> (
@@ -239,7 +241,7 @@ def test_non_identical_duplicate_rows_give_identity_conflict_and_fallback_entrie
         row = dict(plan["provenance"]["inputs"][0], resolved="/elsewhere/wf.yaml")
         plan["provenance"]["inputs"].append(row)
 
-    report = _diff(_plan(), _mutated(duplicate))
+    report = _diff(_plan_doc(), _mutated(duplicate))
     kinds = [e.kind for e in report.entries]
     assert DiffKind.IDENTITY_CONFLICT in kinds
     assert all(
@@ -258,14 +260,14 @@ def test_layer_lists_matched_by_kind_and_name() -> None:
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda p: p["nodes"].append(_node("n1")),
-        lambda p: p["partitions"].append(_partition(0)),
+        lambda p: p["nodes"].append(_node_doc("n1")),
+        lambda p: p["partitions"].append(_partition_doc(0)),
         lambda p: p["reports"].append({"id": "r1"}),
     ],
 )
 def test_duplicate_strict_identities_are_invalid(mutate: Any) -> None:
     with pytest.raises(InvalidPlan):
-        _diff(_plan(), _mutated(mutate))
+        _diff(_plan_doc(), _mutated(mutate))
 
 
 def test_anonymous_insertion_in_the_middle_is_one_added() -> None:
@@ -283,14 +285,14 @@ def test_anonymous_insertion_in_the_middle_is_one_added() -> None:
 
 def test_anonymous_pure_reorder_is_a_difference() -> None:
     new = _mutated(lambda p: p["execution_hooks"].reverse())
-    report = _diff(_plan(), new)
+    report = _diff(_plan_doc(), new)
     assert not report.equal
     assert {e.section for e in report.entries} == {DiffSection.EXECUTION}
 
 
 def test_changed_anonymous_item_is_a_leaf_change_at_its_index() -> None:
     new = _mutated(lambda p: p["execution_hooks"][1].update(events=["stop"]))
-    (entry,) = _diff(_plan(), new).entries
+    (entry,) = _diff(_plan_doc(), new).entries
     assert entry.kind is DiffKind.CHANGED
     assert entry.rendered_location == "execution_hooks[1].events[0]"
 
@@ -313,7 +315,7 @@ def test_compile_hooks_record_changes_are_provenance_only() -> None:
 
 def test_flow_version_mismatch_warns_and_adds_provenance_entry() -> None:
     report = _diff(
-        _plan(),
+        _plan_doc(),
         _mutated(lambda p: p["provenance"]["compilation"].update(flow_version="2.0")),
     )
     (entry,) = report.entries
@@ -326,7 +328,7 @@ def test_flow_version_mismatch_warns_and_adds_provenance_entry() -> None:
 
 def test_flow_version_unknown_names_the_missing_side() -> None:
     new = _mutated(lambda p: p["provenance"].pop("compilation"))
-    (warning,) = _diff(_plan(), new).warnings
+    (warning,) = _diff(_plan_doc(), new).warnings
     assert warning.code == "flow_version_unknown"
     assert warning.details == {"missing": ["new"]}
     both = _diff(new, new)
@@ -334,16 +336,16 @@ def test_flow_version_unknown_names_the_missing_side() -> None:
 
 
 def test_warnings_do_not_change_equality() -> None:
-    same = _diff(_plan(), _plan())
+    same = _diff(_plan_doc(), _plan_doc())
     assert same.warnings == ()
     assert same.equal
 
 
 def test_large_plan_inserting_one_node_yields_exactly_one_addition() -> None:
-    old = _plan()
-    old["nodes"] = [_node(f"n{i}", x=i) for i in range(5000)]
+    old = _plan_doc()
+    old["nodes"] = [_node_doc(f"n{i}", x=i) for i in range(5000)]
     new = copy.deepcopy(old)
-    new["nodes"].insert(2500, _node("inserted", x=-1))
+    new["nodes"].insert(2500, _node_doc("inserted", x=-1))
     (entry,) = _diff(old, new).entries
     assert entry.kind is DiffKind.ADDED
     assert entry.identity == {"id": "inserted"}
@@ -351,7 +353,7 @@ def test_large_plan_inserting_one_node_yields_exactly_one_addition() -> None:
 
 def test_diff_plan_files_rejects_non_mapping_root_and_bad_yaml(tmp_path: Path) -> None:
     good = tmp_path / "good.yaml"
-    good.write_text(yaml.safe_dump(_plan()), encoding="utf-8")
+    good.write_text(yaml.safe_dump(_plan_doc()), encoding="utf-8")
     for name, text in {
         "list.yaml": "- 1\n- 2\n",
         "bad.yaml": "a: [unclosed\n",
@@ -428,7 +430,8 @@ def test_changed_path_leaf_carries_displays_relative_to_each_root() -> None:
 
 def test_non_path_leaf_gets_no_display() -> None:
     (entry,) = _diff(
-        _plan(), _mutated(lambda p: p["nodes"][0]["params"].update(path="b.txt", x=1))
+        _plan_doc(),
+        _mutated(lambda p: p["nodes"][0]["params"].update(path="b.txt", x=1)),
     ).entries
     assert entry.old_display is None
     assert entry.new_display is None
@@ -452,14 +455,14 @@ def test_root_fields_are_displayed_as_written_with_the_root_label() -> None:
 
 def test_a_directory_is_not_a_plan_file(tmp_path: Path) -> None:
     good = tmp_path / "good.yaml"
-    good.write_text(yaml.safe_dump(_plan()), encoding="utf-8")
+    good.write_text(yaml.safe_dump(_plan_doc()), encoding="utf-8")
     with pytest.raises(InvalidPlan):
         diff_plan_files(good, tmp_path)
 
 
 def test_unreadable_plan_file_is_invalid_plan(tmp_path: Path) -> None:
     good = tmp_path / "good.yaml"
-    good.write_text(yaml.safe_dump(_plan()), encoding="utf-8")
+    good.write_text(yaml.safe_dump(_plan_doc()), encoding="utf-8")
     binary = tmp_path / "binary.yaml"
     binary.write_bytes(b"\xff\xfe\x00not utf-8")
     with pytest.raises(InvalidPlan):

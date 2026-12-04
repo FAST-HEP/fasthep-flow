@@ -78,7 +78,7 @@ def test_workflow_without_inputs_writes_empty_list_and_root(
     assert [row["role"] for row in manifest["inputs"]] == ["workflow"]
 
 
-def _project(tmp_path: Path) -> tuple[Path, dict[str, bytes]]:
+def _resource_project(tmp_path: Path) -> tuple[Path, dict[str, bytes]]:
     contents = {
         "kfactor": b'{"kfactor": 1}',
         "x": b'{"x": 1}',
@@ -118,7 +118,7 @@ def _project(tmp_path: Path) -> tuple[Path, dict[str, bytes]]:
 def test_manifest_lists_resources_params_and_mapping_files_with_hashes(
     tmp_path: Path,
 ) -> None:
-    entry, contents = _project(tmp_path)
+    entry, contents = _resource_project(tmp_path)
 
     compile_workflow_file(entry, outdir=tmp_path / "build", root=tmp_path)
 
@@ -148,7 +148,7 @@ def test_manifest_lists_resources_params_and_mapping_files_with_hashes(
 
 
 def test_manifest_is_deterministic(tmp_path: Path) -> None:
-    entry, _ = _project(tmp_path)
+    entry, _ = _resource_project(tmp_path)
 
     compile_workflow_file(entry, outdir=tmp_path / "build-1", root=tmp_path)
     compile_workflow_file(entry, outdir=tmp_path / "build-2", root=tmp_path)

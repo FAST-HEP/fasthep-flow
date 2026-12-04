@@ -19,7 +19,7 @@ PRODUCT = {"id": "Product", "op": "toy.product", "params": {"dataset": "s"}}
 SCALE = {"id": "Scale", "op": "toy.scale", "params": {"factor": 2}}
 
 
-def _registry() -> dict[str, Any]:
+def _sourceless_registry() -> dict[str, Any]:
     return {
         "transforms": {
             "toy.product": {
@@ -52,10 +52,10 @@ def _registry() -> dict[str, Any]:
     }
 
 
-def _workflow(stages: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
+def _stages_workflow(stages: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
     return {
         "version": "1.0",
-        "registry": _registry(),
+        "registry": _sourceless_registry(),
         "analysis": {"stages": stages},
         **extra,
     }
@@ -70,7 +70,7 @@ def _sources(graph: Any) -> list[str]:
 
 
 def test_empty_sources_with_a_product_stage_lowers_without_a_source() -> None:
-    graph = _graph(_workflow([{**PRODUCT, "from": []}], sources={}))
+    graph = _graph(_stages_workflow([{**PRODUCT, "from": []}], sources={}))
 
     assert _sources(graph) == []
     assert list(graph.nodes) == ["stage.Product"]
@@ -79,7 +79,7 @@ def test_empty_sources_with_a_product_stage_lowers_without_a_source() -> None:
 def test_absent_sources_drop_the_implicit_default_when_no_stage_needs_a_stream() -> (
     None
 ):
-    workflow = _workflow([PRODUCT])
+    workflow = _stages_workflow([PRODUCT])
     normalized = normalize_workflow(workflow)
 
     assert normalized["sources"]["events"]["implicit"] is True
@@ -87,7 +87,7 @@ def test_absent_sources_drop_the_implicit_default_when_no_stage_needs_a_stream()
 
 
 def test_absent_sources_keep_the_default_for_a_workflow_that_reads_events() -> None:
-    graph = _graph(_workflow([SCALE]))
+    graph = _graph(_stages_workflow([SCALE]))
 
     assert _sources(graph) == ["read.events"]
     assert "implicit" not in graph.nodes["read.events"]["payload"].params
@@ -97,13 +97,15 @@ def test_absent_sources_keep_the_default_for_a_workflow_that_reads_events() -> N
 def test_an_explicit_source_is_never_dropped() -> None:
     sources = {"events": {"kind": "toy.source", "stream_type": "event_stream"}}
 
-    assert _sources(_graph(_workflow([PRODUCT], sources=sources))) == ["read.events"]
+    assert _sources(_graph(_stages_workflow([PRODUCT], sources=sources))) == [
+        "read.events"
+    ]
 
 
 def test_a_stage_that_names_the_default_source_keeps_it() -> None:
     stage = {**PRODUCT, "from": "events"}
 
-    assert _sources(_graph(_workflow([stage]))) == ["read.events"]
+    assert _sources(_graph(_stages_workflow([stage]))) == ["read.events"]
 
 
 @pytest.mark.parametrize(
@@ -120,7 +122,7 @@ def test_a_stage_that_needs_a_stream_without_a_source_is_an_error_naming_it(
     with pytest.raises(
         ValueError, match=r"Stage 'Scale' \(op 'toy\.scale'\) needs an event stream"
     ) as raised:
-        _graph(_workflow([stage], sources={}))
+        _graph(_stages_workflow([stage], sources={}))
 
     assert "sources:" in str(raised.value)
 
@@ -129,11 +131,11 @@ def test_the_first_stage_that_needs_a_stream_is_named() -> None:
     stages = [{**PRODUCT, "from": []}, SCALE, {**SCALE, "id": "Later"}]
 
     with pytest.raises(ValueError, match="Stage 'Scale' "):
-        _graph(_workflow(stages, sources={}))
+        _graph(_stages_workflow(stages, sources={}))
 
 
 def test_a_stream_stage_after_a_stream_stage_is_unchanged() -> None:
-    graph = _graph(_workflow([SCALE, {**SCALE, "id": "Second"}]))
+    graph = _graph(_stages_workflow([SCALE, {**SCALE, "id": "Second"}]))
 
     assert graph.has_edge("stage.Scale", "stage.Second")
 
@@ -141,7 +143,7 @@ def test_a_stream_stage_after_a_stream_stage_is_unchanged() -> None:
 def test_a_source_less_workflow_runs_with_an_observer_and_a_writer(
     tmp_path: Path,
 ) -> None:
-    workflow = _workflow(
+    workflow = _stages_workflow(
         [{**PRODUCT, "write": [WRITE]}],
         observers=[{"kind": "toy.observe", "at": ["stage.Product"]}],
     )
@@ -158,7 +160,7 @@ def test_a_source_less_workflow_runs_to_completion(
     tmp_path: Path, sources: Any
 ) -> None:
     extra = {} if sources is None else {"sources": sources}
-    workflow = _workflow([{**PRODUCT, "write": [WRITE]}], **extra)
+    workflow = _stages_workflow([{**PRODUCT, "write": [WRITE]}], **extra)
     path = tmp_path / "workflow.yaml"
     write_yaml(workflow, path)
 

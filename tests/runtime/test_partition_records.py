@@ -5,22 +5,16 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.runtime.test_per_dataset_run import _write_workflow
+from tests.dataset_runs import (
+    compile_datasets,
+    compile_with_writer,
+    write_dataset_workflow,
+)
 
 from hepflow.api import compile_workflow_file, run_plan_file
 from hepflow.backends.local import LocalBackend
 from hepflow.compiler.dataset_units import PublishConflict
 from hepflow.utils import write_yaml
-
-
-def _compile(
-    tmp_path: Path, toy_workflow: dict[str, Any], *datasets: str
-) -> tuple[Path, Path]:
-    workflow = _write_workflow(tmp_path, toy_workflow)
-    out = tmp_path / "out"
-    for name in datasets:
-        compile_workflow_file(workflow, outdir=out, dataset=name)
-    return out, out / "compile" / "plan.yaml"
 
 
 def _summary(out: Path, dataset: str, number: int) -> dict[str, Any]:
@@ -31,7 +25,7 @@ def _summary(out: Path, dataset: str, number: int) -> dict[str, Any]:
 def test_every_partition_gets_its_own_summary_and_the_run_root_a_binding(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile(tmp_path, toy_workflow, "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "beta")
 
     run_plan_file(plan, outdir=out, dataset="beta")
 
@@ -54,7 +48,7 @@ def test_every_partition_gets_its_own_summary_and_the_run_root_a_binding(
 def test_selected_partitions_only_leave_their_own_records(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile(tmp_path, toy_workflow, "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "beta")
 
     run_plan_file(plan, outdir=out, dataset="beta", partition_numbers=[2])
 
@@ -67,7 +61,7 @@ def test_selected_partitions_only_leave_their_own_records(
 def test_without_a_dataset_each_dataset_gets_a_run_root(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile(tmp_path, toy_workflow, "alpha", "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "alpha", "beta")
 
     run_plan_file(plan, outdir=out)
 
@@ -79,7 +73,7 @@ def test_without_a_dataset_each_dataset_gets_a_run_root(
 def test_a_rerun_replaces_the_summary_and_keeps_the_earlier_attempt(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile(tmp_path, toy_workflow, "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "beta")
     run_plan_file(plan, outdir=out, dataset="beta", partition_numbers=[1])
     first = _summary(out, "beta", 1)["attempt"]
 
@@ -96,7 +90,7 @@ def test_a_rerun_replaces_the_summary_and_keeps_the_earlier_attempt(
 def test_a_changed_plan_fails_before_any_partition_runs(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile(tmp_path, toy_workflow, "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "beta")
     run_plan_file(plan, outdir=out, dataset="beta", partition_numbers=[1])
     doc = yaml.safe_load(plan.read_text(encoding="utf-8"))
     doc["marker"] = "changed"  # same manifest, different plan
@@ -114,7 +108,7 @@ def test_a_changed_plan_fails_before_any_partition_runs(
 def test_a_failed_partition_leaves_no_summary_and_stops_the_run(
     tmp_path: Path, toy_workflow: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    out, plan = _compile(tmp_path, toy_workflow, "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "beta")
     real = LocalBackend.run
 
     def run(self: LocalBackend, plan: Any, **kwargs: Any) -> Any:
@@ -136,7 +130,7 @@ def test_a_failed_partition_leaves_no_summary_and_stops_the_run(
 def test_a_partition_run_does_not_delete_the_product_manifests_of_other_jobs(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile(tmp_path, toy_workflow, "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "beta")
     other = out / "artifacts" / "histograms" / "manifest.json"
     other.parent.mkdir(parents=True, exist_ok=True)
     other.write_text("{}", encoding="utf-8")
@@ -146,24 +140,10 @@ def test_a_partition_run_does_not_delete_the_product_manifests_of_other_jobs(
     assert other.is_file()
 
 
-def _compile_with_writer(
-    tmp_path: Path, toy_workflow: dict[str, Any]
-) -> tuple[Path, Path]:
-    workflow = _write_workflow(tmp_path, toy_workflow)
-    doc = yaml.safe_load(workflow.read_text(encoding="utf-8"))
-    doc["analysis"]["stages"][0]["write"] = [
-        {"kind": "toy.write_manifest", "path": "skims/part.toy"}
-    ]
-    write_yaml(doc, workflow)
-    out = tmp_path / "out"
-    compile_workflow_file(workflow, outdir=out, dataset="beta")
-    return out, out / "compile" / "plan.yaml"
-
-
 def test_partition_files_are_named_by_n_and_leave_no_temporary_files(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile_with_writer(tmp_path, toy_workflow)
+    out, plan = compile_with_writer(tmp_path, toy_workflow)
 
     run_plan_file(plan, outdir=out, dataset="beta")
 
@@ -179,7 +159,7 @@ def test_a_failed_writer_leaves_no_partial_file_and_a_rerun_replaces_the_file(
 ) -> None:
     from tests.toy_components import sinks  # noqa: PLC0415
 
-    out, plan = _compile_with_writer(tmp_path, toy_workflow)
+    out, plan = compile_with_writer(tmp_path, toy_workflow)
     real = sinks.run_toy_write_manifest
 
     def failing(**kwargs: Any) -> Any:
@@ -201,7 +181,7 @@ def test_a_failed_writer_leaves_no_partial_file_and_a_rerun_replaces_the_file(
 def test_records_of_a_partition_are_written_below_its_run_directory(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out, plan = _compile_with_writer(tmp_path, toy_workflow)
+    out, plan = compile_with_writer(tmp_path, toy_workflow)
 
     run_plan_file(plan, outdir=out, dataset="beta", partition_numbers=[2])
 
@@ -223,7 +203,7 @@ def test_writer_roots_expand_over_the_loaded_dataset_only(
     from hepflow.api import load_plan_file  # noqa: PLC0415
     from hepflow.compiler.output_claims import partition_writer_roots  # noqa: PLC0415
 
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
     doc = yaml.safe_load(workflow.read_text(encoding="utf-8"))
     doc["analysis"]["stages"][0]["write"] = [
         {"kind": "toy.write_manifest", "path": "{dataset}/{part}.toy"}
@@ -254,7 +234,7 @@ def test_a_variation_and_the_nominal_share_an_out_dir_without_colliding(
             }
         ],
     }
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
     out = tmp_path / "out"
     compile_workflow_file(workflow, outdir=out, dataset="beta")
 

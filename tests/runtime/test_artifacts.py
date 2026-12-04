@@ -63,7 +63,7 @@ def test_artifact_merge_produces_ordered_dataset_manifest_without_file_io() -> N
 
     manifest = merge_artifact_products(
         values,
-        node=_node(),
+        node=_sink_node(),
         output_name="artifact",
         dataset_name="data",
     )
@@ -90,7 +90,7 @@ def test_artifact_merge_flattens_nested_manifests() -> None:
 
     manifest = merge_artifact_products(
         [first, second],
-        node=_node(),
+        node=_sink_node(),
         output_name="artifact",
         dataset_name="data",
     )
@@ -105,7 +105,7 @@ def test_artifact_global_merge_preserves_dataset_identity() -> None:
             _reference(dataset="mc", partition_index=0),
             _reference(dataset="data", partition_index=0),
         ],
-        node=_node(),
+        node=_sink_node(),
         output_name="artifact",
         dataset_name=None,
     )
@@ -136,7 +136,7 @@ def test_artifact_merge_rejects_incompatible_sets() -> None:
         with pytest.raises(ValueError, match=message):
             merge_artifact_products(
                 [left, right],
-                node=_node(),
+                node=_sink_node(),
                 output_name="artifact",
                 dataset_name="data",
             )
@@ -249,7 +249,7 @@ def _writer_reference(
     )
 
 
-def _node() -> ExecutionNode:
+def _sink_node() -> ExecutionNode:
     return execution_node(
         "write.Selected",
         role="sink",

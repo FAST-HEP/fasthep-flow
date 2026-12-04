@@ -22,7 +22,7 @@ PARTITION = {"id": "events__ds__0", "dataset": "ds", "part": "0_0"}
 NODE_ID = "write.W.0"
 
 
-def _sink_node(**params: object) -> ExecutionNode:
+def _writer_node(**params: object) -> ExecutionNode:
     return execution_node(NODE_ID, role="sink", impl="toy.sink", params=dict(params))
 
 
@@ -40,7 +40,7 @@ def _sink_node(**params: object) -> ExecutionNode:
 def test_writer_claim_matches_resolved_runtime_path(
     template: str, when: str, tmp_path: Path
 ) -> None:
-    claim = _writer_claim_path(template, when=when, node=_sink_node(path=template))
+    claim = _writer_claim_path(template, when=when, node=_writer_node(path=template))
     assert claim is not None
     expected = (
         claim.as_posix()
@@ -66,7 +66,9 @@ def test_writer_claim_matches_resolved_runtime_path(
 def test_absolute_writer_path_is_kept_by_both(tmp_path: Path) -> None:
     template = str(tmp_path / "out" / "x.root")
 
-    claim = _writer_claim_path(template, when="run_end", node=_sink_node(path=template))
+    claim = _writer_claim_path(
+        template, when="run_end", node=_writer_node(path=template)
+    )
     resolved = _resolve_writer_paths_for_context(
         {"path": template},
         when="run_end",
@@ -91,7 +93,7 @@ def test_absolute_writer_path_is_kept_by_both(tmp_path: Path) -> None:
 def test_render_claim_matches_derived_runtime_path(
     params: dict[str, object], tmp_path: Path
 ) -> None:
-    (claim,) = _render_output_claims(_sink_node(**params), dict(params))
+    (claim,) = _render_output_claims(_writer_node(**params), dict(params))
     derived = _derive_artifact_output_path(
         dict(params), ctx={"outdir": str(tmp_path)}, meta={"node_id": NODE_ID}
     )
@@ -105,6 +107,6 @@ def test_render_claim_matches_derived_runtime_path(
 @pytest.mark.parametrize("template", ["x{.root", "x}.root", "{unknown}/x.root"])
 def test_template_the_compiler_cannot_claim_is_skipped(template: str) -> None:
     assert (
-        _writer_claim_path(template, when="run_end", node=_sink_node(path=template))
+        _writer_claim_path(template, when="run_end", node=_writer_node(path=template))
         is None
     )

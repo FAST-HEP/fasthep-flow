@@ -42,7 +42,7 @@ V2_KEYS = [
 _TOY = "tests.toy_components.compile_hooks"
 
 
-def _project(
+def _hooked_project(
     tmp_path: Path,
     toy_workflow: dict[str, Any],
     extra_hooks: dict[str, Any] | None = None,
@@ -77,7 +77,7 @@ def _set_clock(monkeypatch: pytest.MonkeyPatch, when: datetime) -> None:
 def test_manifest_version_2_keys_in_order(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     out = tmp_path / "build"
 
     compile_workflow_file(
@@ -102,7 +102,7 @@ def test_manifest_version_2_keys_in_order(
 def test_software_listed_not_inlined(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     out = tmp_path / "build"
 
     compile_workflow_file(entry, outdir=out, root=entry.parent)
@@ -121,7 +121,7 @@ def test_software_listed_not_inlined(
 def test_bundle_id_stable_across_outdirs_and_time(
     tmp_path: Path, toy_workflow: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
 
     _set_clock(monkeypatch, datetime(2026, 1, 1, tzinfo=UTC))
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
@@ -140,7 +140,7 @@ def test_bundle_id_stable_across_outdirs_and_time(
 def test_bundle_id_changes_with_an_input_file(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
 
     include = entry.parent / "parts" / "sources.yaml"
@@ -168,7 +168,7 @@ def test_systematics_each_variation_has_a_manifest(
             }
         ],
     }
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     out = tmp_path / "build"
 
     compile_workflow_file(entry, outdir=out, root=entry.parent, chunk_size=5)
@@ -274,7 +274,7 @@ def test_bundle_id_ignores_outdir_dependent_hook_artifacts(
         "spec": f"{_TOY}:OUTDIR_ARTIFACT_HOOK_SPEC",
         "impl": f"{_TOY}:outdir_artifact_hook",
     }
-    entry = _project(tmp_path, toy_workflow, {"toy.outdir_artifact": hook})
+    entry = _hooked_project(tmp_path, toy_workflow, {"toy.outdir_artifact": hook})
 
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
     compile_workflow_file(entry, outdir=tmp_path / "b", root=entry.parent)
@@ -294,7 +294,7 @@ def test_bundle_id_ignores_outdir_dependent_hook_artifacts(
 def test_software_json_still_changes_bundle_id(
     tmp_path: Path, toy_workflow: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
 
     monkeypatch.setattr(software_module, "python_info", lambda: {"version": "3.0"})
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
@@ -323,12 +323,12 @@ def test_bundle_id_counts_hook_artifact_names_not_hashes() -> None:
 def test_failed_recompile_removes_the_old_manifest(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    good = _project(tmp_path / "good", deepcopy(toy_workflow))
+    good = _hooked_project(tmp_path / "good", deepcopy(toy_workflow))
     failing = {
         "spec": f"{_TOY}:FAILING_AFTER_COMPILE_HOOK_SPEC",
         "impl": f"{_TOY}:failing_compile_hook",
     }
-    bad = _project(tmp_path / "bad", toy_workflow, {"toy.fail": failing})
+    bad = _hooked_project(tmp_path / "bad", toy_workflow, {"toy.fail": failing})
     out = tmp_path / "build"
 
     compile_workflow_file(good, outdir=out, root=good.parent)

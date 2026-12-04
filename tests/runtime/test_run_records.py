@@ -20,7 +20,7 @@ from hepflow.runtime.run_records import (
 )
 
 
-def _plan(tmp_path: Path, marker: str = "a") -> Path:
+def _write_plan_file(tmp_path: Path, marker: str = "a") -> Path:
     plan = tmp_path / "plan.yaml"
     plan.write_text(
         yaml.safe_dump({"marker": marker, "partitions": []}), encoding="utf-8"
@@ -28,7 +28,9 @@ def _plan(tmp_path: Path, marker: str = "a") -> Path:
     return plan
 
 
-def _manifest(chunk_size: int | None = 2, files: tuple[str, ...] = ("a.root",)) -> dict:
+def _dataset_manifest(
+    chunk_size: int | None = 2, files: tuple[str, ...] = ("a.root",)
+) -> dict:
     record = {
         "name": "alpha",
         "files": list(files),
@@ -65,7 +67,9 @@ def test_records_of_a_partition_run_live_below_its_directory(tmp_path: Path) -> 
 
 
 def test_binding_is_created_once_and_accepts_the_same_binding(tmp_path: Path) -> None:
-    binding = build_binding(_plan(tmp_path), manifest=_manifest(), variation=None)
+    binding = build_binding(
+        _write_plan_file(tmp_path), manifest=_dataset_manifest(), variation=None
+    )
     target = tmp_path / "runs" / "alpha" / "binding.json"
 
     assert publish_binding(target, binding) is True
@@ -79,10 +83,16 @@ def test_binding_fails_naming_the_field_when_only_the_plan_changed(
     target = tmp_path / "binding.json"
     publish_binding(
         target,
-        build_binding(_plan(tmp_path, "a"), manifest=_manifest(), variation=None),
+        build_binding(
+            _write_plan_file(tmp_path, "a"),
+            manifest=_dataset_manifest(),
+            variation=None,
+        ),
     )
 
-    other = build_binding(_plan(tmp_path, "b"), manifest=_manifest(), variation=None)
+    other = build_binding(
+        _write_plan_file(tmp_path, "b"), manifest=_dataset_manifest(), variation=None
+    )
     with pytest.raises(PublishConflict, match="plan_hash"):
         publish_binding(target, other)
 
@@ -90,40 +100,44 @@ def test_binding_fails_naming_the_field_when_only_the_plan_changed(
 @pytest.mark.parametrize(
     ("manifest", "field"),
     [
-        (_manifest(chunk_size=3), "chunk_size"),
-        (_manifest(files=("b.root",)), "manifest_hash"),
+        (_dataset_manifest(chunk_size=3), "chunk_size"),
+        (_dataset_manifest(files=("b.root",)), "manifest_hash"),
     ],
 )
 def test_binding_fails_on_another_manifest_or_chunk_size(
     tmp_path: Path, manifest: dict, field: str
 ) -> None:
-    plan = _plan(tmp_path)
+    plan = _write_plan_file(tmp_path)
     target = tmp_path / "binding.json"
-    publish_binding(target, build_binding(plan, manifest=_manifest(), variation=None))
+    publish_binding(
+        target, build_binding(plan, manifest=_dataset_manifest(), variation=None)
+    )
 
     with pytest.raises(PublishConflict, match=field):
         publish_binding(target, build_binding(plan, manifest=manifest, variation=None))
 
 
 def test_binding_fails_for_another_variation(tmp_path: Path) -> None:
-    plan = _plan(tmp_path)
+    plan = _write_plan_file(tmp_path)
     target = tmp_path / "binding.json"
-    publish_binding(target, build_binding(plan, manifest=_manifest(), variation=None))
+    publish_binding(
+        target, build_binding(plan, manifest=_dataset_manifest(), variation=None)
+    )
 
     with pytest.raises(PublishConflict, match="variation"):
         publish_binding(
-            target, build_binding(plan, manifest=_manifest(), variation="up")
+            target, build_binding(plan, manifest=_dataset_manifest(), variation="up")
         )
 
 
 def _publish_in_process(args: tuple[str, str]) -> bool:
     plan, target = args
-    binding = build_binding(Path(plan), manifest=_manifest(), variation=None)
+    binding = build_binding(Path(plan), manifest=_dataset_manifest(), variation=None)
     return publish_binding(target, binding)
 
 
 def test_parallel_jobs_create_one_binding(tmp_path: Path) -> None:
-    plan = _plan(tmp_path)
+    plan = _write_plan_file(tmp_path)
     target = tmp_path / "runs" / "alpha" / "binding.json"
 
     with multiprocessing.get_context("fork").Pool(6) as pool:
@@ -145,7 +159,9 @@ def test_attempt_ids_are_utc_and_unique(tmp_path: Path) -> None:
 def test_partition_summary_is_replaced_atomically_by_a_rerun(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs" / "alpha" / "1"
     paths = BuildPaths(root=tmp_path, run_dir=run_dir)
-    binding = build_binding(_plan(tmp_path), manifest=_manifest(), variation=None)
+    binding = build_binding(
+        _write_plan_file(tmp_path), manifest=_dataset_manifest(), variation=None
+    )
 
     for attempt in ("a1", "a2"):
         summary = partition_summary(

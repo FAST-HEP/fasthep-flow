@@ -13,7 +13,9 @@ from hepflow.compiler.hooks.runner import run_single_parameter_hook
 
 
 def test_compile_hook_registry_resolves_parameter_hook() -> None:
-    hook = resolve_compile_hook(_registry(), "flow.expand_field_glob", kind="parameter")
+    hook = resolve_compile_hook(
+        _hook_registry(), "flow.expand_field_glob", kind="parameter"
+    )
 
     assert hook.name == "flow.expand_field_glob"
     assert hook.kind == "parameter"
@@ -22,7 +24,7 @@ def test_compile_hook_registry_resolves_parameter_hook() -> None:
 
 def test_compile_hook_registry_resolves_mapping_matrix_hook() -> None:
     hook = resolve_compile_hook(
-        _registry(), "flow.expand_mapping_matrix", kind="parameter"
+        _hook_registry(), "flow.expand_mapping_matrix", kind="parameter"
     )
 
     assert hook.name == "flow.expand_mapping_matrix"
@@ -32,7 +34,7 @@ def test_compile_hook_registry_resolves_mapping_matrix_hook() -> None:
 
 def test_compile_hook_registry_rejects_wrong_kind() -> None:
     with pytest.raises(TypeError, match="expected 'phase'"):
-        resolve_compile_hook(_registry(), "flow.expand_field_glob", kind="phase")
+        resolve_compile_hook(_hook_registry(), "flow.expand_field_glob", kind="phase")
 
 
 def test_parameter_hook_runner_accepts_mapping_result() -> None:
@@ -276,7 +278,7 @@ def mapping_hook(
     }
 
 
-def _registry() -> dict[str, Any]:
+def _hook_registry() -> dict[str, Any]:
     return {
         "compile_hooks": {
             "flow.expand_field_glob": {

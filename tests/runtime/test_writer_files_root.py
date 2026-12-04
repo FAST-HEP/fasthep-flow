@@ -6,11 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from tests.builders import execution_node
+from tests.sink_harness import run_sink, stored_artifact
 
 from hepflow.model.io import OutputResult
 from hepflow.model.plan import ExecutionPlan
-from hepflow.runtime.handlers import run_sink_impl
-from hepflow.runtime.node_outputs import store_node_outputs
 from hepflow.runtime.writer_manifests import write_writer_manifests
 
 DESTINATION = "root://eosuser.cern.ch//eos/user/x/y/skim/"
@@ -57,36 +56,21 @@ def _fake_root_writer(calls: list[dict[str, Any]]) -> Any:
     return writer
 
 
-def _run(
+def _run_writer(
     tmp_path: Path, extra_ctx: dict[str, Any], path: str = "{dataset}/{part}.root"
 ) -> tuple[OutputResult, list[dict[str, Any]]]:
     """Run the writer and store its result the way the engine does (the funnel)."""
     calls: list[dict[str, Any]] = []
-    ctx = {
-        "outdir": str(tmp_path / "build"),
-        "partition": {"id": "events__ds__0", "dataset": "ds", "part": "0_0"},
-        "dataset_name": "ds",
-        **extra_ctx,
-    }
-    result, root = run_sink_impl(
-        sink_name="fake.root",
-        impl=_fake_root_writer(calls),
-        target={"x": 1},
+    run = run_sink(
+        tmp_path,
+        _fake_root_writer(calls),
         params={"path": path, "when": "partition_end"},
-        ctx=ctx,
-        meta={"node_id": "write.Selected"},
+        node_id="write.Selected",
+        sink_name="fake.root",
+        partition_id="events__ds__0",
+        **extra_ctx,
     )
-    store: dict[tuple[str, str], Any] = {}
-    store_node_outputs(
-        "write.Selected",
-        {"artifact": "artifact"},
-        result,
-        store,
-        ctx=ctx,
-        artifact_root=root,
-        sink="fake.root",
-    )
-    stored = store[("write.Selected", "artifact")]
+    stored = stored_artifact(run, "write.Selected", sink_name="fake.root")
     assert isinstance(stored, OutputResult)
     return stored, calls
 
@@ -96,7 +80,7 @@ def test_writer_writes_below_artifact_root_and_records_the_delivered_uri(
 ) -> None:
     root = tmp_path / "jobdir"
 
-    result, calls = _run(
+    result, calls = _run_writer(
         tmp_path, {"artifact_root": str(root), "output_destination": DESTINATION}
     )
 
@@ -110,7 +94,7 @@ def test_writer_writes_below_artifact_root_and_records_the_delivered_uri(
 
 
 def test_writer_without_artifact_root_keeps_default_layout(tmp_path: Path) -> None:
-    result, calls = _run(tmp_path, {}, path="skims/x.root")
+    result, calls = _run_writer(tmp_path, {}, path="skims/x.root")
 
     expected = tmp_path / "build" / "artifacts" / "files" / "skims" / "x" / "ds"
     assert calls[0]["path"] == str(expected / "0_0.root")
@@ -122,7 +106,7 @@ def test_writer_without_artifact_root_keeps_default_layout(tmp_path: Path) -> No
 def test_writer_outside_artifact_root_is_recorded_absolute(tmp_path: Path) -> None:
     other = tmp_path / "elsewhere" / "ds" / "0_0.root"
 
-    result, _ = _run(
+    result, _ = _run_writer(
         tmp_path,
         {"artifact_root": str(tmp_path / "jobdir"), "output_destination": DESTINATION},
         path=str(other),
@@ -137,7 +121,7 @@ def test_relative_artifact_root_resolves_against_working_directory(
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    result, calls = _run(
+    result, calls = _run_writer(
         tmp_path, {"artifact_root": ".", "output_destination": DESTINATION}
     )
 
@@ -148,7 +132,7 @@ def test_relative_artifact_root_resolves_against_working_directory(
 
 def test_run_manifest_records_the_uri_and_checksum(tmp_path: Path) -> None:
     root = tmp_path / "jobdir"
-    result, _ = _run(
+    result, _ = _run_writer(
         tmp_path, {"artifact_root": str(root), "output_destination": DESTINATION}
     )
     plan = ExecutionPlan()
@@ -182,12 +166,12 @@ def test_run_manifest_records_the_uri_and_checksum(tmp_path: Path) -> None:
 
 
 def test_writer_with_token_stem_is_named_after_its_node(tmp_path: Path) -> None:
-    result, _ = _run(tmp_path, {}, path="{dataset}/{part}.root")
+    result, _ = _run_writer(tmp_path, {}, path="{dataset}/{part}.root")
 
     assert result.metadata["writer_manifest"]["name"] == "Selected"
 
 
 def test_writer_with_plain_stem_keeps_the_stem_as_name(tmp_path: Path) -> None:
-    result, _ = _run(tmp_path, {}, path="skims/hinv_tthmva.root")
+    result, _ = _run_writer(tmp_path, {}, path="skims/hinv_tthmva.root")
 
     assert result.metadata["writer_manifest"]["name"] == "hinv_tthmva"

@@ -19,7 +19,7 @@ from hepflow.compiler.plan_diff.model import (
 )
 
 
-def _entry(
+def _diff_entry(
     section: DiffSection,
     location: tuple,
     kind: DiffKind = DiffKind.CHANGED,
@@ -58,26 +58,26 @@ def test_sections_and_kinds_have_public_order_and_values() -> None:
 
 
 def test_equal_and_semantic_equal_with_provenance_only_entries() -> None:
-    provenance = _entry(DiffSection.PROVENANCE, (Key("provenance"), Key("root")))
+    provenance = _diff_entry(DiffSection.PROVENANCE, (Key("provenance"), Key("root")))
     assert not _report(provenance).equal
     assert _report(provenance).semantically_equal
     assert _report().equal
-    unknown = _entry(DiffSection.UNKNOWN, (Key("foo"),))
+    unknown = _diff_entry(DiffSection.UNKNOWN, (Key("foo"),))
     assert not _report(provenance, unknown).semantically_equal
 
 
 def test_entries_are_sorted_deterministically_regardless_of_input_order() -> None:
-    a = _entry(DiffSection.GRAPH, (Key("nodes"), Selector((("id", "a"),))))
-    b = _entry(DiffSection.GRAPH, (Key("nodes"), Selector((("id", "b"),))))
-    c = _entry(DiffSection.DATA, (Key("partitions"),))
-    d = _entry(DiffSection.PROVENANCE, (Key("provenance"),))
+    a = _diff_entry(DiffSection.GRAPH, (Key("nodes"), Selector((("id", "a"),))))
+    b = _diff_entry(DiffSection.GRAPH, (Key("nodes"), Selector((("id", "b"),))))
+    c = _diff_entry(DiffSection.DATA, (Key("partitions"),))
+    d = _diff_entry(DiffSection.PROVENANCE, (Key("provenance"),))
     first = _report(d, b, c, a)
     second = _report(a, c, d, b)
     assert first.entries == second.entries == (a, b, c, d)
 
 
 def test_counts_are_zero_filled_and_count_entries_not_leaves() -> None:
-    added = _entry(
+    added = _diff_entry(
         DiffSection.GRAPH,
         (Key("nodes"), Selector((("id", "x"),))),
         DiffKind.ADDED,
@@ -98,10 +98,10 @@ def test_counts_are_zero_filled_and_count_entries_not_leaves() -> None:
 
 
 def test_to_dict_is_json_serialisable_and_distinguishes_null_from_absent() -> None:
-    present_null = _entry(
+    present_null = _diff_entry(
         DiffSection.GRAPH, (Key("a"),), DiffKind.CHANGED, old=None, new=1
     )
-    absent = _entry(
+    absent = _diff_entry(
         DiffSection.GRAPH,
         (Key("b"),),
         DiffKind.ADDED,
@@ -122,8 +122,8 @@ def test_to_dict_is_json_serialisable_and_distinguishes_null_from_absent() -> No
 
 
 def test_scoped_applies_include_then_ignore_and_recomputes_equality() -> None:
-    graph = _entry(DiffSection.GRAPH, (Key("nodes"),))
-    prov = _entry(DiffSection.PROVENANCE, (Key("provenance"),))
+    graph = _diff_entry(DiffSection.GRAPH, (Key("nodes"),))
+    prov = _diff_entry(DiffSection.PROVENANCE, (Key("provenance"),))
     report = _report(graph, prov)
     view = report.scoped(
         include=[DiffSection.GRAPH, DiffSection.PROVENANCE],
@@ -173,8 +173,8 @@ def test_render_location() -> None:
 
 
 def test_display_keys_are_omitted_when_none_and_emitted_when_set() -> None:
-    plain = _entry(DiffSection.PROVENANCE, (Key("a"),))
-    shown = _entry(
+    plain = _diff_entry(DiffSection.PROVENANCE, (Key("a"),))
+    shown = _diff_entry(
         DiffSection.PROVENANCE,
         (Key("a"),),
         old_display={"value": "x", "label": "relative"},

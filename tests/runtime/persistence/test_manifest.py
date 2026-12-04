@@ -20,7 +20,7 @@ from hepflow.runtime.persistence.manifest import (
 )
 
 
-def _entry(folder: Path, text: str = '{"a": 1}') -> ProductEntry:
+def _product_entry(folder: Path, text: str = '{"a": 1}') -> ProductEntry:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "counts.json").write_text(text, encoding="utf-8")
     return ProductEntry(
@@ -41,7 +41,7 @@ def _entry(folder: Path, text: str = '{"a": 1}') -> ProductEntry:
 
 
 def test_manifest_round_trips_and_validates(tmp_path: Path) -> None:
-    entry = _entry(tmp_path / "set")
+    entry = _product_entry(tmp_path / "set")
     path = write_product_set(
         tmp_path / "set", [entry], {"records": []}, plan_hash="sha256:abc"
     )
@@ -59,7 +59,7 @@ def test_manifest_written_last_and_atomically(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "set"
-    entry = _entry(folder)
+    entry = _product_entry(folder)
     seen: dict[str, bool] = {}
     real_replace = Path.replace
 
@@ -79,7 +79,7 @@ def test_crash_before_rename_leaves_nothing_published(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "set"
-    entry = _entry(folder)
+    entry = _product_entry(folder)
 
     def boom(self: Path, target: Path) -> Path:
         raise OSError("disk full")
@@ -95,7 +95,7 @@ def test_crash_before_rename_leaves_nothing_published(
 
 def test_missing_manifest_means_unpublished(tmp_path: Path) -> None:
     folder = tmp_path / "set"
-    _entry(folder)
+    _product_entry(folder)
     (folder / "evidence.json").write_text("{}", encoding="utf-8")
 
     with pytest.raises(ManifestNotPublished):
@@ -104,7 +104,7 @@ def test_missing_manifest_means_unpublished(tmp_path: Path) -> None:
 
 def test_missing_payload_names_producer_output_kind(tmp_path: Path) -> None:
     folder = tmp_path / "set"
-    path = write_product_set(folder, [_entry(folder)], {}, plan_hash="h")
+    path = write_product_set(folder, [_product_entry(folder)], {}, plan_hash="h")
     (folder / "counts.json").unlink()
 
     with pytest.raises(MissingPayload) as caught:
@@ -120,7 +120,9 @@ def test_missing_payload_names_producer_output_kind(tmp_path: Path) -> None:
 
 def test_same_size_edit_caught_by_sha256(tmp_path: Path) -> None:
     folder = tmp_path / "set"
-    path = write_product_set(folder, [_entry(folder, '{"a": 1}')], {}, plan_hash="h")
+    path = write_product_set(
+        folder, [_product_entry(folder, '{"a": 1}')], {}, plan_hash="h"
+    )
     (folder / "counts.json").write_text('{"a": 2}', encoding="utf-8")
 
     with pytest.raises(SizeOrHashMismatch, match="sha256"):
@@ -129,7 +131,7 @@ def test_same_size_edit_caught_by_sha256(tmp_path: Path) -> None:
 
 def test_size_mismatch(tmp_path: Path) -> None:
     folder = tmp_path / "set"
-    path = write_product_set(folder, [_entry(folder)], {}, plan_hash="h")
+    path = write_product_set(folder, [_product_entry(folder)], {}, plan_hash="h")
     (folder / "counts.json").write_text('{"a": 1, "b": 2}', encoding="utf-8")
 
     with pytest.raises(SizeOrHashMismatch, match="size"):
@@ -138,7 +140,7 @@ def test_size_mismatch(tmp_path: Path) -> None:
 
 def test_missing_evidence(tmp_path: Path) -> None:
     folder = tmp_path / "set"
-    path = write_product_set(folder, [_entry(folder)], {}, plan_hash="h")
+    path = write_product_set(folder, [_product_entry(folder)], {}, plan_hash="h")
     (folder / "evidence.json").unlink()
 
     with pytest.raises(MissingEvidence):
@@ -147,7 +149,7 @@ def test_missing_evidence(tmp_path: Path) -> None:
 
 def test_evidence_without_manifest_is_ignored_on_restore(tmp_path: Path) -> None:
     folder = tmp_path / "set"
-    _entry(folder)
+    _product_entry(folder)
     (folder / "evidence.json").write_text(json.dumps({"x": 1}), encoding="utf-8")
 
     with pytest.raises(ManifestNotPublished):
