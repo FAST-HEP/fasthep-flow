@@ -1,40 +1,25 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import ExitStack, contextmanager
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from hepflow.build_layout import BuildPaths, artifact_root_from_context
-from hepflow.compiler.inactive_inputs import inactive_inputs_behavior_for_node
-from hepflow.model.io import ArtifactReference, OutputResult
+from hepflow.build_layout import BuildPaths
 from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.plan import (
     ExecutionNode,
     ExecutionPartition,
     ExecutionPlan,
-    resolve_plan_ref,
 )
 from hepflow.model.plan_applicability import (
     active_plan_nodes_for_context,
-    node_applies_to_plan_dataset,
-    resolve_active_input_ref,
 )
-from hepflow.model.products import OperationResult
 from hepflow.progress import ProgressReporter
 from hepflow.registry.defaults import default_expr_registry
 from hepflow.registry.loaders import (
     expr_registry_from_config,
     runtime_registry_from_config,
-)
-from hepflow.runtime.artifacts import (
-    deliver_artifacts,
-    deliver_location,
-    localise_artifacts,
-    normalise_location,
-    stat_artifacts,
-    wrap_artifact_results,
 )
 from hepflow.runtime.boundary import (
     PartitionBoundaryResult,
@@ -43,14 +28,17 @@ from hepflow.runtime.boundary import (
     extract_boundary_products,
     plan_partition_boundary,
 )
-from hepflow.runtime.handlers import (
-    run_observer,
-    run_sink,
-    run_source,
-    run_transform,
-)
-from hepflow.runtime.hooks.manager import HookDispatchError, HookManager
+from hepflow.runtime.hooks.manager import HookManager
 from hepflow.runtime.materialize import materialize_final_products
+from hepflow.runtime.nodes import (
+    collect_input_products,
+    collect_inputs,
+    error_dispatch,
+    execute_sinks,
+    role_call,
+    run_node,
+    validated_sink_when,
+)
 from hepflow.runtime.persistence.evidence import EvidenceLedger
 from hepflow.runtime.persistence.reuse import ReuseReport, reuse_partition_products
 from hepflow.runtime.persistence.save import (
@@ -61,9 +49,8 @@ from hepflow.runtime.persistence.select import (
     global_side_product_nodes,
     resolve_persistence,
 )
-from hepflow.runtime.products import product_bindings, register_product_bindings
+from hepflow.runtime.products import register_product_bindings
 from hepflow.runtime.provenance import (
-    ProvenanceRecorder,
     ensure_runtime_provenance,
 )
 from hepflow.runtime.writer_manifests import write_writer_manifests
@@ -146,24 +133,21 @@ def execute_plan_partition(
         if _node_outputs_already_available(node, value_store):
             continue
         inputs: dict[str, Any] = {}
-        with _error_dispatch(hook_manager, node, inputs, ctx):
+        with error_dispatch(hook_manager, node, inputs, ctx):
             input_products = None
             if node.role != "source":
-                if (
-                    node.role == "sink"
-                    and _validated_sink_when(node) != "partition_end"
-                ):
+                if node.role == "sink" and validated_sink_when(node) != "partition_end":
                     continue
-                inputs.update(_collect_inputs(node, value_store, plan=plan, ctx=ctx))
-                input_products = _collect_input_products(node, plan=plan, ctx=ctx)
-            _run_node(
+                inputs.update(collect_inputs(node, value_store, plan=plan, ctx=ctx))
+                input_products = collect_input_products(node, plan=plan, ctx=ctx)
+            run_node(
                 node,
                 hook_manager=hook_manager,
                 recorder=recorder,
                 ctx=ctx,
                 inputs=inputs,
                 input_products=input_products,
-                call=_role_call(
+                call=role_call(
                     node,
                     plan=plan,
                     registry_cfg=registry_cfg,
@@ -176,187 +160,6 @@ def execute_plan_partition(
 
     hook_manager.partition_end(partition=partition, ctx=ctx, value_store=value_store)
     return value_store
-
-
-def _dispatch_node_error(
-    *,
-    hook_manager: HookManager,
-    node: ExecutionNode,
-    inputs: dict[str, Any],
-    ctx: dict[str, Any],
-    exc: BaseException,
-) -> None:
-    if not hook_manager.has_event("on_node_error"):
-        print(f"Runtime error in node {node.id}: {type(exc).__name__}: {exc}")  # noqa: T201
-        return
-    try:
-        hook_manager.on_node_error(node=node, inputs=inputs, ctx=ctx, exc=exc)
-    except HookDispatchError as hook_exc:
-        print(f"Error hook {hook_exc.kind} failed: {hook_exc.cause}")  # noqa: T201
-
-
-NodeCall = Callable[[], tuple[Any, dict[str, Any]]]
-
-
-@contextmanager
-def _error_dispatch(
-    hook_manager: HookManager,
-    node: ExecutionNode,
-    inputs: dict[str, Any],
-    ctx: dict[str, Any],
-) -> Iterator[None]:
-    """Tell the error hooks about a failure of ``node`` and let it propagate."""
-    try:
-        yield
-    except Exception as exc:
-        _dispatch_node_error(
-            hook_manager=hook_manager,
-            node=node,
-            inputs=inputs,
-            ctx=ctx,
-            exc=exc,
-        )
-        raise
-
-
-def _run_node(
-    node: ExecutionNode,
-    *,
-    hook_manager: HookManager,
-    recorder: ProvenanceRecorder,
-    ctx: dict[str, Any],
-    inputs: dict[str, Any],
-    input_products: dict[str, dict[str, Any]] | None,
-    call: NodeCall,
-    value_store: dict[tuple[str, str], Any],
-    amend_outputs: bool = False,
-) -> None:
-    """Run one node: hooks around the operation, then store its outputs.
-
-    ``call`` returns the operation's result and the extra keywords of
-    ``_store_node_outputs`` (a sink adds its artifact root). With ``amend_outputs``
-    (a transform) ``after_node`` runs before the store, so a hook can amend the
-    outputs that are stored.
-    """
-    with ExitStack() as stack:
-        if input_products is not None:
-            stack.enter_context(_input_products_context(ctx, input_products))
-        stack.enter_context(hook_manager.around_node(node=node, inputs=inputs, ctx=ctx))
-        hook_manager.before_node(node=node, inputs=inputs, ctx=ctx)
-        with _operation_context(recorder, node=node, ctx=ctx):
-            result, store_kwargs = call()
-
-        def store() -> None:
-            _store_node_outputs(
-                node.id, node.outputs, result, value_store, ctx=ctx, **store_kwargs
-            )
-
-        if not amend_outputs:
-            store()
-        hook_manager.after_node(node=node, inputs=inputs, outputs=result, ctx=ctx)
-        if amend_outputs:
-            store()
-
-
-def _role_call(
-    node: ExecutionNode,
-    *,
-    plan: ExecutionPlan,
-    registry_cfg: dict[str, Any],
-    ctx: dict[str, Any],
-    inputs: dict[str, Any],
-    sink_ctx: dict[str, Any] | None = None,
-) -> NodeCall:
-    """The operation of ``node``, run by its role."""
-    if node.role == "source":
-
-        def call_source() -> tuple[Any, dict[str, Any]]:
-            params = _resolve_source_params(node.params, plan=plan, plan_ctx=ctx)
-            if _ctx_dataset_name(ctx) in node.metadata_only_datasets:
-                params["metadata_only"] = True
-            result = run_source(
-                source_name=node.impl,
-                params=params,
-                registry_cfg=registry_cfg,
-                ctx=ctx,
-            )
-            return result, {}
-
-        return call_source
-
-    if node.role == "transform":
-
-        def call_transform() -> tuple[Any, dict[str, Any]]:
-            result = run_transform(
-                transform_name=node.impl,
-                inputs=inputs,
-                params=node.params,
-                registry_cfg=registry_cfg,
-                ctx=ctx,
-            )
-            return result, {}
-
-        return call_transform
-
-    if node.role == "observer":
-
-        def call_observer() -> tuple[Any, dict[str, Any]]:
-            result = run_observer(
-                observer_name=node.impl,
-                target=_default_target(inputs),
-                params=node.params,
-                registry_cfg=registry_cfg,
-                ctx=ctx,
-            )
-            return result, {}
-
-        return call_observer
-
-    if node.role == "sink":
-
-        def call_sink() -> tuple[Any, dict[str, Any]]:
-            result, artifact_root = run_sink(
-                sink_name=node.impl,
-                target=_sink_target(inputs),
-                params=node.params,
-                ctx=ctx if sink_ctx is None else sink_ctx,
-                meta=_node_meta(node),
-                registry_cfg=registry_cfg,
-            )
-            return result, {"artifact_root": artifact_root, "sink": node.impl}
-
-        return call_sink
-
-    raise ValueError(f"Unknown plan node role: {node.role!r}")
-
-
-@contextmanager
-def _operation_context(
-    recorder: ProvenanceRecorder,
-    *,
-    node: ExecutionNode,
-    ctx: dict[str, Any],
-) -> Iterator[None]:
-    partition = ctx.get("partition")
-    if not isinstance(partition, dict):
-        partition = None
-    had_node_id = "node_id" in ctx
-    previous_node_id = ctx.get("node_id")
-    ctx["node_id"] = node.id
-    try:
-        with recorder.operation_context(
-            node_id=node.id,
-            impl=node.impl,
-            role=node.role,
-            dataset=str(ctx["dataset_name"]) if ctx.get("dataset_name") else None,
-            partition=partition,
-        ):
-            yield
-    finally:
-        if had_node_id:
-            ctx["node_id"] = previous_node_id
-        else:
-            ctx.pop("node_id", None)
 
 
 class PlanChangedDuringRun(RuntimeError):
@@ -702,17 +505,17 @@ def execute_global_side_product_nodes(
             continue
         if _node_outputs_already_available(node, value_store):
             continue
-        inputs = _collect_inputs(node, value_store, plan=plan, ctx=ctx)
-        input_products = _collect_input_products(node, plan=plan, ctx=ctx)
-        with _error_dispatch(hook_manager, node, inputs, ctx):
-            _run_node(
+        inputs = collect_inputs(node, value_store, plan=plan, ctx=ctx)
+        input_products = collect_input_products(node, plan=plan, ctx=ctx)
+        with error_dispatch(hook_manager, node, inputs, ctx):
+            run_node(
                 node,
                 hook_manager=hook_manager,
                 recorder=recorder,
                 ctx=ctx,
                 inputs=inputs,
                 input_products=input_products,
-                call=_role_call(
+                call=role_call(
                     node, plan=plan, registry_cfg=registry_cfg, ctx=ctx, inputs=inputs
                 ),
                 value_store=value_store,
@@ -752,7 +555,7 @@ def execute_dataset_sinks(
     hook_manager: HookManager | None = None,
 ) -> dict[tuple[str, str], Any]:
     hook_manager = hook_manager or HookManager.from_plan(plan)
-    _execute_sinks(
+    execute_sinks(
         plan,
         when="dataset_end",
         value_store=dataset_value_store,
@@ -775,7 +578,7 @@ def execute_final_nodes(
     ctx: dict[str, Any],
     hook_manager: HookManager | None = None,
 ) -> None:
-    _execute_sinks(
+    execute_sinks(
         plan,
         when="run_end",
         value_store=value_store,
@@ -783,494 +586,3 @@ def execute_final_nodes(
         sink_ctx=None,
         hook_manager=hook_manager or HookManager.from_plan(plan),
     )
-
-
-_SINK_TIMINGS = ("partition_end", "dataset_end", "run_end")
-
-
-def _validated_sink_when(node: ExecutionNode) -> str:
-    when = node.sink_when
-    if when not in _SINK_TIMINGS:
-        raise ValueError(
-            f"Unsupported sink execution timing for node {node.id!r}: {when!r}"
-        )
-    return when
-
-
-def _execute_sinks(
-    plan: ExecutionPlan,
-    *,
-    when: str,
-    value_store: dict[tuple[str, str], Any],
-    ctx: dict[str, Any],
-    sink_ctx: dict[str, Any] | None,
-    hook_manager: HookManager,
-) -> None:
-    """Run the sinks that are due ``when`` (``dataset_end`` or ``run_end``)."""
-    registry_cfg = plan.registry
-    recorder = ensure_runtime_provenance(ctx)
-
-    for node in active_plan_nodes_for_context(plan, ctx=ctx):
-        if node.role != "sink":
-            continue
-        if _validated_sink_when(node) != when:
-            continue
-
-        inputs = _collect_inputs(node, value_store, plan=plan, ctx=ctx)
-        input_products = _collect_input_products(node, plan=plan, ctx=ctx)
-        with _error_dispatch(hook_manager, node, inputs, ctx):
-            _run_node(
-                node,
-                hook_manager=hook_manager,
-                recorder=recorder,
-                ctx=ctx,
-                inputs=inputs,
-                input_products=input_products,
-                call=_role_call(
-                    node,
-                    plan=plan,
-                    registry_cfg=registry_cfg,
-                    ctx=ctx,
-                    inputs=inputs,
-                    sink_ctx=sink_ctx,
-                ),
-                value_store=value_store,
-            )
-
-
-def _resolve_source_params(
-    params: dict[str, Any],
-    *,
-    plan: ExecutionPlan,
-    plan_ctx: dict[str, Any] | None,
-) -> dict[str, Any]:
-    resolved = dict(params)
-    branches_by_dataset = resolved.pop("branches_by_dataset", None)
-    ref = resolved.pop("datasets_ref", None)
-    if isinstance(branches_by_dataset, dict):
-        dataset_name = None
-        if isinstance(plan_ctx, dict):
-            dataset_name = plan_ctx.get("dataset_name")
-        if dataset_name is not None:
-            dataset_branches = branches_by_dataset.get(str(dataset_name))
-            if dataset_branches is not None:
-                existing = {
-                    str(branch) for branch in list(resolved.get("branches") or [])
-                }
-                resolved["branches"] = sorted(
-                    existing | {str(branch) for branch in list(dataset_branches)}
-                )
-    if ref is None:
-        return resolved
-
-    resolved["datasets"] = resolve_plan_ref(str(ref), plan)
-    return resolved
-
-
-def _collect_inputs(
-    node: ExecutionNode,
-    value_store: dict[tuple[str, str], Any],
-    *,
-    plan: ExecutionPlan | None = None,
-    ctx: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    inputs: dict[str, Any] = {}
-    input_refs = node.inputs
-    omit_inactive_inputs = (
-        plan is not None and inactive_inputs_behavior_for_node(plan, node) == "omit"
-    )
-    event_stream_input_count = (
-        _event_stream_input_count(plan, node) if plan is not None else 0
-    )
-    for ref in input_refs:
-        if ref.input_name == "dependency":
-            continue
-        active_ref = ref
-        if plan is not None and ctx is not None:
-            dataset = ctx.get("dataset")
-            upstream = plan.node_index.get(ref.node_id)
-            if upstream is not None and not node_applies_to_plan_dataset(
-                upstream,
-                dataset=dataset if isinstance(dataset, dict) else None,
-            ):
-                if omit_inactive_inputs:
-                    continue
-                if event_stream_input_count > 1:
-                    raise KeyError(
-                        f"Node {node.id!r} has inactive required input "
-                        f"{ref.node_id!r}; declare input.inactive_inputs: omit "
-                        "to allow contextual omission"
-                    )
-        if (
-            (ref.node_id, ref.output_name) not in value_store
-            and plan is not None
-            and ctx is not None
-        ):
-            dataset = ctx.get("dataset")
-            active_ref = resolve_active_input_ref(
-                plan,
-                ref,
-                dataset=dataset if isinstance(dataset, dict) else None,
-            )
-        key = (active_ref.node_id, active_ref.output_name)
-        if key not in value_store:
-            raise KeyError(
-                f"Missing planned input value: {active_ref.node_id}.{active_ref.output_name}"
-            )
-        if ref.input_name in inputs:
-            raise ValueError(f"Duplicate bound input name: {ref.input_name!r}")
-        inputs[ref.input_name] = value_store[key]
-    return inputs
-
-
-def _collect_input_products(
-    node: ExecutionNode,
-    *,
-    plan: ExecutionPlan | None,
-    ctx: dict[str, Any],
-) -> dict[str, dict[str, Any]]:
-    bindings = product_bindings(ctx)
-    products: dict[str, dict[str, Any]] = {}
-    input_refs = node.inputs
-    omit_inactive_inputs = (
-        plan is not None and inactive_inputs_behavior_for_node(plan, node) == "omit"
-    )
-    event_stream_input_count = (
-        _event_stream_input_count(plan, node) if plan is not None else 0
-    )
-    for ref in input_refs:
-        if ref.input_name == "dependency":
-            continue
-        active_ref = ref
-        if plan is not None:
-            dataset = ctx.get("dataset")
-            dataset_dict = dataset if isinstance(dataset, dict) else None
-            upstream = plan.node_index.get(ref.node_id)
-            if upstream is not None and not node_applies_to_plan_dataset(
-                upstream,
-                dataset=dataset_dict,
-            ):
-                if omit_inactive_inputs:
-                    continue
-                if event_stream_input_count > 1:
-                    raise KeyError(
-                        f"Node {node.id!r} has inactive required input "
-                        f"{ref.node_id!r}; declare input.inactive_inputs: omit "
-                        "to allow contextual omission"
-                    )
-            try:
-                active_ref = resolve_active_input_ref(
-                    plan,
-                    ref,
-                    dataset=dataset_dict,
-                )
-            except (KeyError, ValueError):
-                # The input may have been supplied directly through initial_values.
-                # In that case, no producer/product metadata is available.
-                continue
-        binding = bindings.get((active_ref.node_id, active_ref.output_name))
-        if binding is not None:
-            products[ref.input_name] = binding.to_input_product()
-    return products
-
-
-def _event_stream_input_count(plan: ExecutionPlan, node: ExecutionNode) -> int:
-    count = 0
-    for ref in node.inputs:
-        if ref.input_name == "dependency":
-            continue
-        upstream = plan.node_index.get(ref.node_id)
-        if upstream is None:
-            continue
-        if upstream.outputs.get(ref.output_name) == "event_stream":
-            count += 1
-    return count
-
-
-@contextmanager
-def _input_products_context(
-    ctx: dict[str, Any],
-    input_products: dict[str, dict[str, Any]],
-) -> Iterator[None]:
-    sentinel = object()
-    previous = ctx.get("input_products", sentinel)
-    ctx["input_products"] = input_products
-    try:
-        yield
-    finally:
-        if previous is sentinel:
-            ctx.pop("input_products", None)
-        else:
-            ctx["input_products"] = previous
-
-
-def _node_meta(node: ExecutionNode) -> dict[str, Any]:
-    return {**dict(node.meta or {}), "node_id": node.id}
-
-
-def _sink_target(inputs: dict[str, Any]) -> Any:
-    if len(inputs) > 1:
-        return inputs
-    return _default_target(inputs)
-
-
-def _default_target(inputs: dict[str, Any]) -> Any:
-    if "target" in inputs:
-        return inputs["target"]
-    if "stream" in inputs:
-        return inputs["stream"]
-    if len(inputs) == 1:
-        return next(iter(inputs.values()))
-    raise ValueError(
-        f"Could not infer default target from inputs: {sorted(inputs.keys())}"
-    )
-
-
-def _store_node_outputs(
-    node_id: str,
-    outputs: dict[str, str],
-    result: Any,
-    value_store: dict[tuple[str, str], Any],
-    *,
-    ctx: dict[str, Any] | None = None,
-    artifact_root: str | Path | None = None,
-    sink: str | None = None,
-) -> None:
-    if isinstance(result, OperationResult):
-        for output_name, product in result.products.items():
-            if output_name in outputs:
-                _localise_artifact_product(
-                    product, outputs[output_name], ctx, node_id=node_id, sink=sink
-                )
-                value_store[(node_id, output_name)] = product
-        return
-
-    output_names = list(outputs.keys())
-    if isinstance(result, dict) and set(result.keys()) == set(output_names):
-        for output_name in output_names:
-            value_store[(node_id, output_name)] = _normalize_single_output(
-                result[output_name],
-                node_id=node_id,
-                output_name=output_name,
-                product_kind=outputs[output_name],
-                ctx=ctx,
-                artifact_root=artifact_root,
-                sink=sink,
-            )
-        return
-
-    if len(output_names) == 1:
-        output_name = output_names[0]
-        value_store[(node_id, output_name)] = _normalize_single_output(
-            result,
-            node_id=node_id,
-            output_name=output_name,
-            product_kind=outputs[output_name],
-            ctx=ctx,
-            artifact_root=artifact_root,
-            sink=sink,
-        )
-        return
-
-    raise ValueError(
-        f"Node {node_id!r} returned a single value for multiple outputs {output_names}; "
-        "return a mapping keyed by output port name instead"
-    )
-
-
-def _normalize_single_output(
-    result: Any,
-    *,
-    node_id: str,
-    output_name: str,
-    product_kind: str,
-    ctx: dict[str, Any] | None,
-    artifact_root: str | Path | None = None,
-    sink: str | None = None,
-) -> Any:
-    if product_kind == "artifact" and isinstance(result, list | tuple):
-        return _normalize_artifact_list(
-            list(result),
-            node_id=node_id,
-            output_name=output_name,
-            ctx=ctx,
-            artifact_root=artifact_root,
-            sink=sink,
-        )
-    normalised = _normalize_artifact_dict(
-        result,
-        node_id=node_id,
-        output_name=output_name,
-        product_kind=product_kind,
-        ctx=ctx,
-    )
-    _localise_artifact_product(
-        normalised,
-        product_kind,
-        ctx,
-        node_id=node_id,
-        sink=sink,
-        artifact_root=artifact_root,
-    )
-    return normalised
-
-
-def _normalize_artifact_list(
-    items: list[Any],
-    *,
-    node_id: str,
-    output_name: str,
-    ctx: dict[str, Any] | None,
-    artifact_root: str | Path | None,
-    sink: str | None,
-) -> Any:
-    """One sink output that reported several files: tag, localise, check, then wrap."""
-    converted = [
-        _normalize_artifact_dict(
-            item,
-            node_id=node_id,
-            output_name=output_name,
-            product_kind="artifact",
-            ctx=ctx,
-        )
-        for item in items
-    ]
-    references = [item for item in converted if isinstance(item, ArtifactReference)]
-    if len(references) != len(converted):
-        # Not a list of files (for example manifests of several datasets): keep it.
-        _localise_artifact_product(
-            converted,
-            "artifact",
-            ctx,
-            node_id=node_id,
-            sink=sink,
-            artifact_root=artifact_root,
-        )
-        return converted
-    for reference in references:
-        reference.producer_node = reference.producer_node or node_id
-        reference.output_name = reference.output_name or output_name
-        if reference.dataset_name is None:
-            reference.dataset_name = _ctx_dataset_name(ctx)
-        if reference.partition_id is None:
-            reference.partition_id = _ctx_partition_id(ctx)
-        if reference.partition_index is None:
-            reference.partition_index = _ctx_partition_index(ctx)
-    _localise_artifact_product(
-        references,
-        "artifact",
-        ctx,
-        node_id=node_id,
-        sink=sink,
-        artifact_root=artifact_root,
-    )
-    root = _location_of_root(artifact_root, ctx)
-    return wrap_artifact_results(
-        references,
-        node_id=node_id,
-        output_name=output_name,
-        dataset_name=_ctx_dataset_name(ctx),
-        root=root,
-    )
-
-
-def _location_of_root(
-    artifact_root: str | Path | None, ctx: dict[str, Any] | None
-) -> str | None:
-    outdir = (ctx or {}).get("outdir")
-    if artifact_root is None or not outdir:
-        return None
-    location = normalise_location(str(artifact_root), str(outdir))
-    base, destination = _delivery(ctx)
-    if base is not None and destination is not None:
-        return deliver_location(location, base=base, destination=destination)
-    return location
-
-
-def _delivery(ctx: dict[str, Any] | None) -> tuple[Path | None, str | None]:
-    """A backend's run-level artifact base and the destination it delivers to, if any."""
-    base = artifact_root_from_context(ctx)
-    destination = (ctx or {}).get("output_destination")
-    return base, (str(destination) if destination else None)
-
-
-def _localise_artifact_product(
-    value: Any,
-    product_kind: str,
-    ctx: dict[str, Any] | None,
-    *,
-    node_id: str = "",
-    sink: str | None = None,
-    artifact_root: str | Path | None = None,
-) -> None:
-    """Store artifact locations as Flow records them, in the producing process."""
-    outdir = (ctx or {}).get("outdir")
-    if product_kind != "artifact" or not outdir:
-        return
-    base, destination = _delivery(ctx)
-    localise_artifacts(value, str(outdir), root=artifact_root)
-    stat_artifacts(
-        value,
-        outdir=str(outdir),
-        node_id=node_id,
-        sink=sink or node_id,
-        with_adler32=destination is not None,
-    )
-    if base is not None and destination is not None:
-        deliver_artifacts(value, base=base, destination=destination)
-
-
-def _normalize_artifact_dict(
-    result: Any,
-    *,
-    node_id: str,
-    output_name: str,
-    product_kind: str,
-    ctx: dict[str, Any] | None,
-) -> Any:
-    if (
-        product_kind == "artifact"
-        and isinstance(result, dict)
-        and isinstance(result.get("path"), str)
-    ):
-        metadata = {key: value for key, value in result.items() if key != "path"}
-        return OutputResult(
-            kind="artifact",
-            path=str(result["path"]),
-            metadata=metadata,
-            producer_node=node_id,
-            output_name=output_name,
-            dataset_name=_ctx_dataset_name(ctx),
-            partition_id=_ctx_partition_id(ctx),
-            partition_index=_ctx_partition_index(ctx),
-        )
-    return result
-
-
-def _ctx_dataset_name(ctx: dict[str, Any] | None) -> str | None:
-    if ctx is None:
-        return None
-    partition = dict(ctx.get("partition") or {})
-    dataset_name = ctx.get("dataset_name") or partition.get("dataset")
-    return str(dataset_name) if dataset_name is not None else None
-
-
-def _ctx_partition_id(ctx: dict[str, Any] | None) -> str | None:
-    if ctx is None:
-        return None
-    partition = dict(ctx.get("partition") or {})
-    partition_id = partition.get("id")
-    return str(partition_id) if partition_id is not None else None
-
-
-def _ctx_partition_index(ctx: dict[str, Any] | None) -> int | None:
-    if ctx is None:
-        return None
-    partition = dict(ctx.get("partition") or {})
-    part = str(partition.get("part") or "")
-    if not part:
-        return None
-    try:
-        return int(part.rsplit("_", 1)[-1])
-    except ValueError:
-        return None

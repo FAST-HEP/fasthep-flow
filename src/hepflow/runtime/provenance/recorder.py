@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from hepflow.runtime.partition_ref import PartitionRef
 from hepflow.runtime.provenance.model import (
     ExecutionRecord,
     OperationRecord,
@@ -31,7 +32,7 @@ class ProvenanceRecorder:
         partition: dict[str, Any] | None = None,
     ) -> Iterator[None]:
         previous = self._active
-        partition_id = _partition_id(partition)
+        partition_id = PartitionRef.from_partition(partition).key
         self._active = drop_none(
             {
                 "id": execution_id(node_id, partition_id),
@@ -118,13 +119,6 @@ def ensure_runtime_provenance(ctx: dict[str, Any]) -> ProvenanceRecorder:
     recorder = ProvenanceRecorder()
     ctx["provenance"] = recorder
     return recorder
-
-
-def _partition_id(partition: dict[str, Any] | None) -> str | None:
-    if not isinstance(partition, dict):
-        return None
-    value = partition.get("id") or partition.get("part")
-    return str(value) if value else None
 
 
 __all__ = [

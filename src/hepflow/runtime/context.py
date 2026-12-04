@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from hepflow.model import ResolvedResource
+from hepflow.runtime.partition_ref import PartitionRef
 from hepflow.runtime.provenance import ProvenanceRecorder, ensure_runtime_provenance
 
 
@@ -62,11 +63,7 @@ class ComponentContext(dict[str, Any]):
 
     @property
     def partition_id(self) -> str | None:
-        partition = self.get("partition")
-        if isinstance(partition, Mapping):
-            value = partition.get("id") or partition.get("part")
-            return str(value) if value else None
-        return None
+        return PartitionRef.from_partition(self.get("partition")).key
 
 
 def component_context(ctx: Mapping[str, Any] | None = None) -> ComponentContext:

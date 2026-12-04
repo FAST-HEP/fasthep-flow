@@ -1,7 +1,7 @@
 """Which datasets read a ``root_tree`` source's metadata only.
 
 The expected answers are literals taken from the runtime decision the compiler pass replaced
-(``engine._source_should_read_metadata_only``).
+(``engine._source_should_read_metadata_only``, since removed).
 """
 
 from __future__ import annotations

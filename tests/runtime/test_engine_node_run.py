@@ -15,7 +15,7 @@ from typing import Any, Literal, cast
 import pytest
 
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
-from hepflow.runtime import engine
+from hepflow.runtime import engine, nodes
 from hepflow.runtime.hooks.manager import HookManager
 
 Key = tuple[str, str]
@@ -127,10 +127,10 @@ def operations(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         state["sink_ctx"] = {k: ctx.get(k) for k in ("datasets", "x")}
         return {}, None
 
-    monkeypatch.setattr(engine, "run_source", run_source)
-    monkeypatch.setattr(engine, "run_transform", run_transform)
-    monkeypatch.setattr(engine, "run_observer", run_observer)
-    monkeypatch.setattr(engine, "run_sink", run_sink)
+    monkeypatch.setattr(nodes, "run_source", run_source)
+    monkeypatch.setattr(nodes, "run_transform", run_transform)
+    monkeypatch.setattr(nodes, "run_observer", run_observer)
+    monkeypatch.setattr(nodes, "run_sink", run_sink)
     return state
 
 
@@ -208,8 +208,8 @@ def test_partition_dispatches_the_error_and_reraises(
     assert "partition_end" not in events
 
 
-def test_partition_without_error_hook_prints_and_reraises(
-    operations: dict[str, Any], capsys: pytest.CaptureFixture[str]
+def test_partition_without_error_hook_logs_and_reraises(
+    operations: dict[str, Any], caplog: pytest.LogCaptureFixture
 ) -> None:
     operations["fail"] = "toy.transform"
     with pytest.raises(RuntimeError):
@@ -219,10 +219,7 @@ def test_partition_without_error_hook_prints_and_reraises(
             hook_manager=_hooks([], error_hook=False),
         )
 
-    assert (
-        "Runtime error in node tr: RuntimeError: toy.transform failed"
-        in capsys.readouterr().out
-    )
+    assert "Runtime error in node tr: RuntimeError: toy.transform failed" in caplog.text
 
 
 def test_partition_skips_other_sink_timings_and_rejects_unsupported_ones(
@@ -318,13 +315,13 @@ def test_a_transform_runs_after_node_before_the_store_the_other_roles_after(
     """A transform's ``after_node`` can amend the outputs it is about to store
     (execution modifiers add fields there); the other roles store first."""
     events: list[str] = []
-    store_outputs = engine._store_node_outputs
+    store_outputs = nodes.store_node_outputs
 
     def recording_store(node_id: str, *args: Any, **kwargs: Any) -> None:
         events.append(f"store {node_id}")
         store_outputs(node_id, *args, **kwargs)
 
-    monkeypatch.setattr(engine, "_store_node_outputs", recording_store)
+    monkeypatch.setattr(nodes, "store_node_outputs", recording_store)
 
     engine.execute_plan_partition(_chain(), ctx={}, hook_manager=_hooks(events))
 

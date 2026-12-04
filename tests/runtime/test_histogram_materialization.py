@@ -20,10 +20,10 @@ from hepflow.registry.runtime import RuntimeRegistry
 from hepflow.runtime.boundary import ProductAccumulator
 from hepflow.runtime.engine import (
     _reset_final_product_manifests,
-    _store_node_outputs,
     execute_final_nodes,
 )
 from hepflow.runtime.materialize import materialize_final_products
+from hepflow.runtime.node_outputs import store_node_outputs
 from hepflow.runtime.products import register_product_bindings
 from hepflow.runtime.provenance import (
     format_provenance_artifact,
@@ -55,7 +55,7 @@ def test_product_ref_model_records_operation_product_contract() -> None:
 def test_operation_result_products_are_stored_by_output_name() -> None:
     value_store: dict[tuple[str, str], Any] = {}
 
-    _store_node_outputs(
+    store_node_outputs(
         "stage.NumberMuons",
         {"hist": "histogram"},
         OperationResult(
