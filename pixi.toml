@@ -18,6 +18,7 @@ codespell = "*"
 twine = "*"
 import-linter = "*"
 hypothesis = "*"
+coverage = "*"
 
 [pypi-dependencies]
 fasthep-flow = { path = ".", editable = true }
@@ -58,6 +59,9 @@ lint = "ruff check src tests"
 lint-fix = "ruff check --fix src tests"
 typecheck = "mypy src tests"
 test = "pytest"
+coverage = "coverage run -m pytest -q && coverage json -q -o build/coverage.json && coverage report"
+coverage-check = { cmd = "python scripts/quality/coverage_check.py", depends-on = ["coverage"] }
+coverage-update = { cmd = "python scripts/quality/coverage_check.py --update", depends-on = ["coverage"] }
 test-perf = "FASTHEP_RUN_PERFORMANCE=1 FASTHEP_BENCHMARK_OUT=$PWD/build/benchmark pytest -v -m performance"
 build = "python -m build"
 layers = "lint-imports"
@@ -66,7 +70,7 @@ repeated-helpers = "python scripts/quality/ratchet.py repeated-helpers"
 budgets = "python scripts/quality/ratchet.py budgets"
 quality = { depends-on = ["layers", "dead-code", "repeated-helpers", "budgets"] }
 quality-update = "python scripts/quality/ratchet.py all --update"
-check = { depends-on = ["format-check", "lint", "typecheck", "test"] }
+check = { depends-on = ["format-check", "lint", "typecheck", "coverage-check"] }
 ci = { depends-on = ["check", "build"] }
 check-dist = "twine check dist/*"
 

@@ -118,6 +118,22 @@ required-imports = ["from __future__ import annotations"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["T20", "ARG"]
 
+[tool.coverage.run]
+branch = true
+source = ["hepflow"]
+# One data file per run, under build/ (ignored), so a coverage run never dirties the tree.
+data_file = "build/.coverage"
+
+[tool.coverage.report]
+show_missing = false
+skip_covered = true
+skip_empty = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "\\.\\.\\.$",
+]
+
 [tool.pytest.ini_options]
 minversion = "6.0"
 addopts = [
