@@ -148,3 +148,24 @@ def write_files(root: Path, files: Mapping[str, str | bytes]) -> Path:
     for relative, content in files.items():
         write_file(root / relative, content)
     return root
+
+
+def toy_product_registry() -> dict[str, Any]:
+    return {
+        "transforms": {
+            "toy.product": {
+                "spec": "tests.toy_components.transforms:TOY_PRODUCT_SPEC",
+                "impl": "tests.toy_components.transforms:run_toy_product",
+            },
+            "toy.product_pair": {
+                "spec": "tests.toy_components.transforms:TOY_PRODUCT_PAIR_SPEC",
+                "impl": "tests.toy_components.transforms:run_toy_product_pair",
+            },
+        },
+        "product_handlers": {
+            "toy_product": {
+                "merge": "tests.toy_components.products:merge_toy_products",
+                "materialize": "tests.toy_components.products:materialize_toy_product",
+            }
+        },
+    }
