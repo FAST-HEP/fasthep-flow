@@ -81,6 +81,10 @@ Use Pixi from the repository root.
 - Autofix lint: `pixi run lint-fix`
 - Type-check: `pixi run typecheck`
 - Test: `pixi run test`
+- Coverage of `src` (line and branch): `pixi run coverage` runs the tests and writes
+  `build/coverage.json`; `pixi run coverage-check` fails when coverage fell below
+  `scripts/quality/coverage-baseline.json`; `pixi run coverage-update` rewrites the baseline (a fall
+  needs `python scripts/quality/coverage_check.py --update --allow-drop` and a reason in the PR)
 - Opt-in performance tests:
   `pixi run test-perf`
 - Package build: `pixi run build`
@@ -102,7 +106,8 @@ Current CI runs:
 - Matrix CI: `pixi run --environment py311 ci`,
   `pixi run --environment py313 ci` and
   `pixi run --environment py314 ci`.
-  `ruff format --check src tests`, `ruff check src tests`, `mypy src tests` and `pytest`.
+  `ruff format --check src tests`, `ruff check src tests`, `mypy src tests` and the tests under
+  coverage (`coverage-check`). Each job adds a coverage table to its run summary.
 - CD on release tags: `pixi run build` followed by `pixi run check-dist`.
 
 ## Keeping The Code Small
@@ -126,13 +131,15 @@ and shrink the baseline with `pixi run quality-update`; growth is refused and ne
   extended; split it first (`budgets`).
 - **Tests.** Round-trips, idempotence and invariants use `hypothesis` instead of lists of
   examples. Keep example tests for named regressions.
+- **Coverage.** A change does not lower the coverage of `src` (`coverage-check`). A test cleanup
+  shows coverage before and after in the PR Evidence section.
 - **Evidence.** The PR Evidence section states the net line change per package and, when it
   is positive, why.
 
 ## Validation
 
 Use the smallest relevant test while developing. Before handing off a broad
-change, run `pixi run check` and `pixi run test`.
+change, run `pixi run check` (it runs the tests under coverage).
 
 CI additionally validates the supported Python environments and package
 distributions; keep `pixi.toml` and workflow matrices aligned when changing

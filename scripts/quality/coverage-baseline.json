@@ -1,0 +1,593 @@
+{
+  "files": {
+    "src/hepflow/__init__.py": {
+      "missed": 2,
+      "percent": 60.0
+    },
+    "src/hepflow/_version.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/api.py": {
+      "missed": 10,
+      "percent": 96.02
+    },
+    "src/hepflow/backends/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/backends/loaders.py": {
+      "missed": 4,
+      "percent": 83.33
+    },
+    "src/hepflow/backends/local.py": {
+      "missed": 4,
+      "percent": 90.91
+    },
+    "src/hepflow/backends/model.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/build_layout.py": {
+      "missed": 39,
+      "percent": 87.96
+    },
+    "src/hepflow/compiler/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/_validate.py": {
+      "missed": 2,
+      "percent": 93.1
+    },
+    "src/hepflow/compiler/artifacts.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/bundle.py": {
+      "missed": 5,
+      "percent": 96.15
+    },
+    "src/hepflow/compiler/compile_hooks.py": {
+      "missed": 22,
+      "percent": 84.83
+    },
+    "src/hepflow/compiler/component_defaults.py": {
+      "missed": 31,
+      "percent": 84.88
+    },
+    "src/hepflow/compiler/context.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/d2_graph.py": {
+      "missed": 13,
+      "percent": 90.44
+    },
+    "src/hepflow/compiler/dataset_units.py": {
+      "missed": 11,
+      "percent": 95.13
+    },
+    "src/hepflow/compiler/dependency_rules.py": {
+      "missed": 84,
+      "percent": 82.57
+    },
+    "src/hepflow/compiler/execution.py": {
+      "missed": 31,
+      "percent": 92.62
+    },
+    "src/hepflow/compiler/expr_symbols.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/file_access.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/graph_artifacts.py": {
+      "missed": 16,
+      "percent": 76.81
+    },
+    "src/hepflow/compiler/hist_params.py": {
+      "missed": 17,
+      "percent": 82.11
+    },
+    "src/hepflow/compiler/hooks/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/hooks/expand_field_glob.py": {
+      "missed": 9,
+      "percent": 85.48
+    },
+    "src/hepflow/compiler/hooks/expand_mapping_matrix.py": {
+      "missed": 34,
+      "percent": 77.33
+    },
+    "src/hepflow/compiler/hooks/load_mapping.py": {
+      "missed": 8,
+      "percent": 89.61
+    },
+    "src/hepflow/compiler/hooks/model.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/hooks/registry.py": {
+      "missed": 16,
+      "percent": 84.0
+    },
+    "src/hepflow/compiler/hooks/runner.py": {
+      "missed": 18,
+      "percent": 87.92
+    },
+    "src/hepflow/compiler/hooks/software.py": {
+      "missed": 11,
+      "percent": 93.49
+    },
+    "src/hepflow/compiler/inactive_inputs.py": {
+      "missed": 2,
+      "percent": 97.1
+    },
+    "src/hepflow/compiler/includes.py": {
+      "missed": 26,
+      "percent": 73.47
+    },
+    "src/hepflow/compiler/inline_variations.py": {
+      "missed": 38,
+      "percent": 88.62
+    },
+    "src/hepflow/compiler/input_paths.py": {
+      "missed": 6,
+      "percent": 95.04
+    },
+    "src/hepflow/compiler/inputs_manifest.py": {
+      "missed": 2,
+      "percent": 97.59
+    },
+    "src/hepflow/compiler/layers.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/lower_graph.py": {
+      "missed": 79,
+      "percent": 84.45
+    },
+    "src/hepflow/compiler/lower_nodes.py": {
+      "missed": 9,
+      "percent": 92.86
+    },
+    "src/hepflow/compiler/matrix.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/metadata_only.py": {
+      "missed": 6,
+      "percent": 93.55
+    },
+    "src/hepflow/compiler/normalize.py": {
+      "missed": 84,
+      "percent": 80.09
+    },
+    "src/hepflow/compiler/normalize_registry.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/normalize_systematics.py": {
+      "missed": 22,
+      "percent": 90.83
+    },
+    "src/hepflow/compiler/normalized_view.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/output_claims.py": {
+      "missed": 13,
+      "percent": 91.16
+    },
+    "src/hepflow/compiler/partitioning.py": {
+      "missed": 5,
+      "percent": 95.83
+    },
+    "src/hepflow/compiler/per_dataset.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/plan.py": {
+      "missed": 12,
+      "percent": 95.37
+    },
+    "src/hepflow/compiler/plan_diff/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/plan_diff/classify.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/plan_diff/compare.py": {
+      "missed": 4,
+      "percent": 98.51
+    },
+    "src/hepflow/compiler/plan_diff/errors.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/plan_diff/identity.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/plan_diff/model.py": {
+      "missed": 5,
+      "percent": 97.21
+    },
+    "src/hepflow/compiler/plan_diff/paths.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/plan_diff/validate.py": {
+      "missed": 8,
+      "percent": 94.07
+    },
+    "src/hepflow/compiler/plan_resolution.py": {
+      "missed": 6,
+      "percent": 95.08
+    },
+    "src/hepflow/compiler/profiles.py": {
+      "missed": 39,
+      "percent": 83.95
+    },
+    "src/hepflow/compiler/recompile.py": {
+      "missed": 25,
+      "percent": 90.12
+    },
+    "src/hepflow/compiler/registry_resolution.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/compiler/resource_paths.py": {
+      "missed": 2,
+      "percent": 96.08
+    },
+    "src/hepflow/compiler/snapshot.py": {
+      "missed": 31,
+      "percent": 80.0
+    },
+    "src/hepflow/compiler/source_routing.py": {
+      "missed": 51,
+      "percent": 48.48
+    },
+    "src/hepflow/compiler/spec_resolver.py": {
+      "missed": 4,
+      "percent": 96.67
+    },
+    "src/hepflow/compiler/stream_flow.py": {
+      "missed": 111,
+      "percent": 82.44
+    },
+    "src/hepflow/compiler/styles.py": {
+      "missed": 51,
+      "percent": 54.46
+    },
+    "src/hepflow/compiler/systematics.py": {
+      "missed": 29,
+      "percent": 91.76
+    },
+    "src/hepflow/compiler/unit_artifacts.py": {
+      "missed": 5,
+      "percent": 97.42
+    },
+    "src/hepflow/compiler/workflow_config.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/expr.py": {
+      "missed": 2,
+      "percent": 93.94
+    },
+    "src/hepflow/graph_text.py": {
+      "missed": 1,
+      "percent": 97.56
+    },
+    "src/hepflow/model/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/model/applicability.py": {
+      "missed": 20,
+      "percent": 89.9
+    },
+    "src/hepflow/model/backend.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/model/component_spec.py": {
+      "missed": 6,
+      "percent": 85.71
+    },
+    "src/hepflow/model/data_flow.py": {
+      "missed": 1,
+      "percent": 92.86
+    },
+    "src/hepflow/model/defaults.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/model/execution.py": {
+      "missed": 7,
+      "percent": 92.86
+    },
+    "src/hepflow/model/graph.py": {
+      "missed": 11,
+      "percent": 78.0
+    },
+    "src/hepflow/model/hooks.py": {
+      "missed": 8,
+      "percent": 69.23
+    },
+    "src/hepflow/model/io.py": {
+      "missed": 16,
+      "percent": 88.15
+    },
+    "src/hepflow/model/issues.py": {
+      "missed": 10,
+      "percent": 66.67
+    },
+    "src/hepflow/model/lifecycle.py": {
+      "missed": 3,
+      "percent": 75.0
+    },
+    "src/hepflow/model/persistence.py": {
+      "missed": 14,
+      "percent": 90.85
+    },
+    "src/hepflow/model/plan.py": {
+      "missed": 10,
+      "percent": 90.38
+    },
+    "src/hepflow/model/plan_applicability.py": {
+      "missed": 12,
+      "percent": 78.57
+    },
+    "src/hepflow/model/product_manifest.py": {
+      "missed": 2,
+      "percent": 96.23
+    },
+    "src/hepflow/model/products.py": {
+      "missed": 2,
+      "percent": 96.61
+    },
+    "src/hepflow/model/resources.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/model/worker_environment.py": {
+      "missed": 29,
+      "percent": 69.15
+    },
+    "src/hepflow/model/workflow.py": {
+      "missed": 98,
+      "percent": 77.73
+    },
+    "src/hepflow/profiles/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/profiles/init.py": {
+      "missed": 16,
+      "percent": 86.78
+    },
+    "src/hepflow/progress/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/progress/model.py": {
+      "missed": 8,
+      "percent": 90.59
+    },
+    "src/hepflow/progress/reporter.py": {
+      "missed": 7,
+      "percent": 95.83
+    },
+    "src/hepflow/progress/sink.py": {
+      "missed": 11,
+      "percent": 84.93
+    },
+    "src/hepflow/provenance/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/provenance/compilation_info.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/registry/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/registry/backends.py": {
+      "missed": 23,
+      "percent": 80.34
+    },
+    "src/hepflow/registry/defaults.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/registry/expr.py": {
+      "missed": 1,
+      "percent": 90.91
+    },
+    "src/hepflow/registry/loaders.py": {
+      "missed": 35,
+      "percent": 80.56
+    },
+    "src/hepflow/registry/merge.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/registry/node_specs.py": {
+      "missed": 4,
+      "percent": 84.0
+    },
+    "src/hepflow/registry/refs.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/registry/runtime.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/render/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/render/templates/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/artifacts.py": {
+      "missed": 16,
+      "percent": 94.35
+    },
+    "src/hepflow/runtime/boundary.py": {
+      "missed": 20,
+      "percent": 90.52
+    },
+    "src/hepflow/runtime/config.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/context.py": {
+      "missed": 6,
+      "percent": 89.83
+    },
+    "src/hepflow/runtime/engine.py": {
+      "missed": 10,
+      "percent": 96.53
+    },
+    "src/hepflow/runtime/handlers.py": {
+      "missed": 17,
+      "percent": 91.24
+    },
+    "src/hepflow/runtime/hooks/loaders.py": {
+      "missed": 6,
+      "percent": 83.78
+    },
+    "src/hepflow/runtime/hooks/manager.py": {
+      "missed": 18,
+      "percent": 93.57
+    },
+    "src/hepflow/runtime/materialize.py": {
+      "missed": 15,
+      "percent": 77.27
+    },
+    "src/hepflow/runtime/node_outputs.py": {
+      "missed": 9,
+      "percent": 92.04
+    },
+    "src/hepflow/runtime/nodes.py": {
+      "missed": 33,
+      "percent": 88.96
+    },
+    "src/hepflow/runtime/partition_ref.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/partition_runs.py": {
+      "missed": 2,
+      "percent": 97.3
+    },
+    "src/hepflow/runtime/partitions.py": {
+      "missed": 2,
+      "percent": 97.01
+    },
+    "src/hepflow/runtime/persistence/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/persistence/errors.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/persistence/evidence.py": {
+      "missed": 2,
+      "percent": 98.17
+    },
+    "src/hepflow/runtime/persistence/manifest.py": {
+      "missed": 4,
+      "percent": 95.06
+    },
+    "src/hepflow/runtime/persistence/restore.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/persistence/reuse.py": {
+      "missed": 4,
+      "percent": 96.46
+    },
+    "src/hepflow/runtime/persistence/save.py": {
+      "missed": 8,
+      "percent": 91.67
+    },
+    "src/hepflow/runtime/persistence/select.py": {
+      "missed": 10,
+      "percent": 89.01
+    },
+    "src/hepflow/runtime/products.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/provenance/__init__.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/provenance/artifact.py": {
+      "missed": 13,
+      "percent": 94.09
+    },
+    "src/hepflow/runtime/provenance/inspect.py": {
+      "missed": 31,
+      "percent": 88.21
+    },
+    "src/hepflow/runtime/provenance/model.py": {
+      "missed": 8,
+      "percent": 94.37
+    },
+    "src/hepflow/runtime/provenance/recorder.py": {
+      "missed": 16,
+      "percent": 76.12
+    },
+    "src/hepflow/runtime/provenance/store.py": {
+      "missed": 0,
+      "percent": 100.0
+    },
+    "src/hepflow/runtime/reports.py": {
+      "missed": 36,
+      "percent": 80.33
+    },
+    "src/hepflow/runtime/run_accounting.py": {
+      "missed": 20,
+      "percent": 87.18
+    },
+    "src/hepflow/runtime/run_records.py": {
+      "missed": 2,
+      "percent": 97.62
+    },
+    "src/hepflow/runtime/writer_manifests.py": {
+      "missed": 15,
+      "percent": 91.62
+    },
+    "src/hepflow/utils.py": {
+      "missed": 21,
+      "percent": 80.56
+    }
+  },
+  "total": {
+    "branches": 81.81,
+    "lines": 91.88,
+    "percent": 89.16
+  }
+}
