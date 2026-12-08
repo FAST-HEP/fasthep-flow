@@ -151,8 +151,8 @@ def persistence_workflow(
             "product_handlers": {
                 "histogram": {
                     "boundary": {"retain": True, "representation": "value"},
-                    "combine": "tests.toy_components.transforms:combine_toy_histograms",
-                    "merge": "tests.toy_components.transforms:merge_toy_histograms",
+                    "combine": "tests.toy_components.products:combine_toy_histograms",
+                    "merge": "tests.toy_components.products:merge_toy_histograms",
                     **KIND_CFG,
                 }
             },

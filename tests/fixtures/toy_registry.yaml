@@ -20,8 +20,8 @@ registry:
       spec: tests.toy_components.transforms:TOY_FIELD_GLOB_SPEC
       impl: tests.toy_components.transforms:run_toy_field_glob
     hep.hist:
-      spec: tests.toy_components.transforms:TOY_HIST_SPEC
-      impl: tests.toy_components.transforms:run_toy_hist
+      spec: tests.toy_components.products:TOY_HIST_SPEC
+      impl: tests.toy_components.products:run_toy_hist
   sinks:
     toy.write:
       spec: tests.toy_components.sinks:TOY_WRITE_SPEC

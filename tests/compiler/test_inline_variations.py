@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 import yaml
 from tests.inline_variation_helpers import inline_plan, input_node, scale
-from tests.toy_components import transforms as toy_transforms
+from tests.toy_components import products as toy_products
 
 from hepflow.api import compile_workflow_file, run_plan_file
 from hepflow.model.plan import ExecutionPartition, ExecutionPlan
@@ -161,12 +161,12 @@ def test_global_side_product_is_produced_once_for_partition_run(
             part="1_0",
         ),
     ]
-    toy_transforms.TOY_PRODUCT_CALLS.clear()
+    toy_products.TOY_PRODUCT_CALLS.clear()
 
     summaries = execute_plan_locally(plan, partitions=plan.partitions)
 
     assert len(summaries) == 2
-    assert toy_transforms.TOY_PRODUCT_CALLS == ["weights"]
+    assert toy_products.TOY_PRODUCT_CALLS == ["weights"]
 
 
 def test_inline_variation_preserves_same_field_names_across_streams(
@@ -359,8 +359,8 @@ def test_authored_inline_variation_compiles_to_one_plan_and_runs(
 def _registry_with_product(registry: dict[str, Any]) -> dict[str, Any]:
     registry = deepcopy(registry)
     registry["transforms"]["toy.product"] = {
-        "spec": "tests.toy_components.transforms:TOY_PRODUCT_SPEC",
-        "impl": "tests.toy_components.transforms:run_toy_product",
+        "spec": "tests.toy_components.products:TOY_PRODUCT_SPEC",
+        "impl": "tests.toy_components.products:run_toy_product",
     }
     return registry
 

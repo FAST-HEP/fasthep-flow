@@ -52,7 +52,7 @@ def test_product_handler_combine_loads_when_present() -> None:
         {
             "product_handlers": {
                 "histogram": {
-                    "combine": "tests.toy_components.transforms:combine_toy_histograms"
+                    "combine": "tests.toy_components.products:combine_toy_histograms"
                 }
             }
         }
@@ -503,16 +503,16 @@ def test_materialize_boundary_rejects_non_reference_result() -> None:
 
 
 def test_product_accumulator_combines_histograms_incrementally() -> None:
-    from tests.toy_components import transforms as toy_transforms  # noqa: PLC0415
+    from tests.toy_components import products as toy_products  # noqa: PLC0415
 
-    toy_transforms.TOY_COMBINE_CALLS.clear()
+    toy_products.TOY_COMBINE_CALLS.clear()
     plan = ExecutionPlan()
     _add_node(plan, "stage.RecoilHist", outputs={"hist": "histogram"})
     registry = RuntimeRegistry(
         product_handlers={
             "histogram": ProductHandlerEntry(
-                combine=toy_transforms.combine_toy_histograms,
-                merge=toy_transforms.merge_toy_histograms,
+                combine=toy_products.combine_toy_histograms,
+                merge=toy_products.merge_toy_histograms,
                 boundary=ProductBoundaryPolicy(retain=True, representation="value"),
             )
         }
@@ -538,20 +538,20 @@ def test_product_accumulator_combines_histograms_incrementally() -> None:
             )
         )
 
-    assert len(toy_transforms.TOY_COMBINE_CALLS) == 99
+    assert len(toy_products.TOY_COMBINE_CALLS) == 99
     assert accumulator.finalize() == {("stage.RecoilHist", "hist"): {"entries": 100}}
 
 
 def test_product_accumulator_collects_event_streams_until_final_merge() -> None:
-    from tests.toy_components import transforms as toy_transforms  # noqa: PLC0415
+    from tests.toy_components import products as toy_products  # noqa: PLC0415
 
-    toy_transforms.TOY_EVENT_STREAM_MERGE_CALLS.clear()
+    toy_products.TOY_EVENT_STREAM_MERGE_CALLS.clear()
     plan = ExecutionPlan()
     _add_node(plan, "stage.Scale", outputs={"stream": "event_stream"})
     registry = RuntimeRegistry(
         product_handlers={
             "event_stream": ProductHandlerEntry(
-                merge=toy_transforms.merge_toy_event_streams,
+                merge=toy_products.merge_toy_event_streams,
                 boundary=ProductBoundaryPolicy(retain=False, representation="value"),
             )
         }
@@ -577,16 +577,16 @@ def test_product_accumulator_collects_event_streams_until_final_merge() -> None:
             )
         )
 
-    assert toy_transforms.TOY_EVENT_STREAM_MERGE_CALLS == []
+    assert toy_products.TOY_EVENT_STREAM_MERGE_CALLS == []
     assert accumulator.finalize() == {("stage.Scale", "stream"): {"pt": [0, 1, 2, 3]}}
-    assert len(toy_transforms.TOY_EVENT_STREAM_MERGE_CALLS) == 1
-    assert len(toy_transforms.TOY_EVENT_STREAM_MERGE_CALLS[0]) == 4
+    assert len(toy_products.TOY_EVENT_STREAM_MERGE_CALLS) == 1
+    assert len(toy_products.TOY_EVENT_STREAM_MERGE_CALLS[0]) == 4
 
 
 def test_product_accumulator_merges_artifacts_and_writer_manifests_list_them(
     tmp_path,
 ) -> None:
-    from tests.toy_components import transforms as toy_transforms  # noqa: PLC0415
+    from tests.toy_components import products as toy_products  # noqa: PLC0415
 
     from hepflow.runtime.writer_manifests import write_writer_manifests  # noqa: PLC0415
 
@@ -600,8 +600,8 @@ def test_product_accumulator_merges_artifacts_and_writer_manifests_list_them(
                 boundary=ProductBoundaryPolicy(retain=True, representation="reference"),
             ),
             "histogram": ProductHandlerEntry(
-                combine=toy_transforms.combine_toy_histograms,
-                merge=toy_transforms.merge_toy_histograms,
+                combine=toy_products.combine_toy_histograms,
+                merge=toy_products.merge_toy_histograms,
                 boundary=ProductBoundaryPolicy(retain=True, representation="value"),
             ),
         }
@@ -683,7 +683,7 @@ def test_product_accumulator_merges_artifacts_and_writer_manifests_list_them(
 
 
 def test_product_accumulator_add_result_is_atomic_when_combine_fails() -> None:
-    from tests.toy_components import transforms as toy_transforms  # noqa: PLC0415
+    from tests.toy_components import products as toy_products  # noqa: PLC0415
 
     def failing_combine(left: Any, right: Any, **kwargs: Any) -> Any:
         del left, right, kwargs
@@ -695,8 +695,8 @@ def test_product_accumulator_add_result_is_atomic_when_combine_fails() -> None:
     registry = RuntimeRegistry(
         product_handlers={
             "histogram": ProductHandlerEntry(
-                combine=toy_transforms.combine_toy_histograms,
-                merge=toy_transforms.merge_toy_histograms,
+                combine=toy_products.combine_toy_histograms,
+                merge=toy_products.merge_toy_histograms,
                 boundary=ProductBoundaryPolicy(retain=True, representation="value"),
             ),
             "bad_histogram": ProductHandlerEntry(
@@ -801,13 +801,13 @@ def test_local_histogram_only_execution_prunes_event_streams_before_merge(
         product_handlers={
             "event_stream": {
                 "boundary": {"retain": False, "representation": "value"},
-                "merge": "tests.toy_components.transforms:fail_toy_event_stream_merge",
+                "merge": "tests.toy_components.products:fail_toy_event_stream_merge",
             },
             "histogram": {
                 "boundary": {"retain": True, "representation": "value"},
-                "combine": "tests.toy_components.transforms:combine_toy_histograms",
-                "merge": "tests.toy_components.transforms:merge_toy_histograms",
-                "materialize": "tests.toy_components.transforms:materialize_toy_histogram",
+                "combine": "tests.toy_components.products:combine_toy_histograms",
+                "merge": "tests.toy_components.products:merge_toy_histograms",
+                "materialize": "tests.toy_components.products:materialize_toy_histogram",
             },
         },
     )
@@ -846,7 +846,7 @@ def test_local_execution_retains_wider_scope_event_stream_and_invokes_merge(
             "product_handlers": {
                 "event_stream": {
                     "boundary": {"retain": False, "representation": "value"},
-                    "merge": "tests.toy_components.transforms:merge_toy_event_streams",
+                    "merge": "tests.toy_components.products:merge_toy_event_streams",
                 }
             },
         },
@@ -1068,8 +1068,8 @@ def _histogram_workflow(
             or {
                 "histogram": {
                     "boundary": {"retain": True, "representation": "value"},
-                    "combine": "tests.toy_components.transforms:combine_toy_histograms",
-                    "merge": "tests.toy_components.transforms:merge_toy_histograms",
+                    "combine": "tests.toy_components.products:combine_toy_histograms",
+                    "merge": "tests.toy_components.products:merge_toy_histograms",
                 }
             },
         },

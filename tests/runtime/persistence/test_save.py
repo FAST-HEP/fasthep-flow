@@ -27,8 +27,8 @@ def _save_registry(
 ) -> Any:
     handler: dict[str, Any] = {
         "boundary": {"retain": True, "representation": representation},
-        "combine": "tests.toy_components.transforms:combine_toy_histograms",
-        "merge": "tests.toy_components.transforms:merge_toy_histograms",
+        "combine": "tests.toy_components.products:combine_toy_histograms",
+        "merge": "tests.toy_components.products:merge_toy_histograms",
     }
     if with_capability:
         handler.update(KIND_CFG)
