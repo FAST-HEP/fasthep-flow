@@ -66,61 +66,38 @@ def test_simple_variation_normalizes(toy_workflow: dict[str, Any]) -> None:
     }
 
 
-def test_dataset_applicability_normalizes(toy_workflow: dict[str, Any]) -> None:
-    workflow = {
-        **toy_workflow,
-        "systematics": {
-            "variations": [
-                {
-                    "name": "ttbar_pdf_up",
-                    "applies_to": {"datasets": ["ttbar"]},
-                }
-            ],
-        },
-    }
+@pytest.mark.parametrize(
+    ("variation", "key", "expected"),
+    [
+        (
+            {"name": "ttbar_pdf_up", "applies_to": {"datasets": ["ttbar"]}},
+            "applies_to",
+            {"eventtypes": [], "datasets": ["ttbar"]},
+        ),
+        (
+            {"name": "combined_weight_up", "weight": {"multiply": ["w1_up", "w2_up"]}},
+            "weight",
+            {"multiply": ["w1_up", "w2_up"]},
+        ),
+        (
+            {"name": "jes_up", "replace": {"Jet_Pt": "Jet_Pt_JESUp"}},
+            "replace",
+            {"Jet_Pt": "Jet_Pt_JESUp"},
+        ),
+    ],
+    ids=["dataset-applicability", "weight-multiply-list", "replace-mapping"],
+)
+def test_variation_key_is_normalized(
+    toy_workflow: dict[str, Any],
+    variation: dict[str, Any],
+    key: str,
+    expected: Any,
+) -> None:
+    workflow = {**toy_workflow, "systematics": {"variations": [variation]}}
 
     normalized = normalize_workflow(workflow)
 
-    variation = normalized["systematics"]["variations"][0]
-    assert variation["applies_to"] == {"eventtypes": [], "datasets": ["ttbar"]}
-
-
-def test_weight_multiply_list_is_preserved(toy_workflow: dict[str, Any]) -> None:
-    workflow = {
-        **toy_workflow,
-        "systematics": {
-            "variations": [
-                {
-                    "name": "combined_weight_up",
-                    "weight": {"multiply": ["w1_up", "w2_up"]},
-                }
-            ],
-        },
-    }
-
-    normalized = normalize_workflow(workflow)
-
-    variation = normalized["systematics"]["variations"][0]
-    assert variation["weight"] == {"multiply": ["w1_up", "w2_up"]}
-
-
-def test_replace_mapping_is_preserved(toy_workflow: dict[str, Any]) -> None:
-    workflow = {
-        **toy_workflow,
-        "systematics": {
-            "variations": [
-                {
-                    "name": "jes_up",
-                    "replace": {"Jet_Pt": "Jet_Pt_JESUp"},
-                }
-            ],
-        },
-    }
-
-    normalized = normalize_workflow(workflow)
-
-    variation = normalized["systematics"]["variations"][0]
-    assert variation["replace"] == {"Jet_Pt": "Jet_Pt_JESUp"}
+    assert normalized["systematics"]["variations"][0][key] == expected
 
 
 def test_duplicate_variation_names_error(toy_workflow: dict[str, Any]) -> None:
