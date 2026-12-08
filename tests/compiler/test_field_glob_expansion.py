@@ -10,10 +10,101 @@ from hepflow.compiler.hooks.expand_field_glob import expand_field_glob
 from hepflow.compiler.hooks.model import ParamCompileHookContext
 
 
-def test_field_glob_expands_exact_field(toy_registry: dict[str, Any]) -> None:
-    plan = stage_plan(toy_registry, [_glob_stage(["Foo_a"])], fields=["Foo_a", "Foo_b"])
+def _glob_stage(
+    fields: list[str],
+    *,
+    plain: list[str] | None = None,
+    op: str = "toy.field_glob",
+) -> dict[str, Any]:
+    return {
+        "id": "Glob",
+        "op": op,
+        "params": {
+            "fields": fields,
+            "plain": list(plain or []),
+        },
+    }
 
-    assert _glob_params(plan) == ["Foo_a"]
+
+def _scale_stage(stage_id: str, *, source: str, output: str) -> dict[str, Any]:
+    return {
+        "id": stage_id,
+        "op": "toy.scale",
+        "params": {"source": source, "output": output},
+    }
+
+
+@pytest.mark.parametrize(
+    ("stages", "fields", "expected"),
+    [
+        ([_glob_stage(["Foo_a"])], ["Foo_a", "Foo_b"], ["Foo_a"]),
+        (
+            [_glob_stage(["Foo_*"])],
+            ["Foo_a", "Bar_a", "Foo_b"],
+            ["Foo_a", "Foo_b"],
+        ),
+        ([_glob_stage(["*"])], ["a", "b", "c"], ["a", "b", "c"]),
+        (
+            [_glob_stage(["Muon_pt?"])],
+            ["Muon_pt1", "Muon_pt10", "Muon_eta", "Muon_pt2"],
+            ["Muon_pt1", "Muon_pt2"],
+        ),
+        (
+            [_glob_stage(["Foo_*", "*_pt"])],
+            ["Foo_pt", "Foo_eta", "Bar_pt"],
+            ["Foo_pt", "Foo_eta", "Bar_pt"],
+        ),
+        (
+            [_glob_stage(["Foo_*"])],
+            ["Foo_b", "Foo_a", "Foo_c"],
+            ["Foo_b", "Foo_a", "Foo_c"],
+        ),
+        (
+            [
+                _scale_stage("Produce", source="pt", output="Foo_upstream"),
+                _glob_stage(["Foo_*"]),
+            ],
+            ["pt", "Foo_source"],
+            ["Foo_source", "Foo_upstream"],
+        ),
+        (
+            [
+                _scale_stage("UseInferred", source="Inferred_pt", output="Other"),
+                _glob_stage(["Inferred_*"]),
+            ],
+            [],
+            ["Inferred_pt"],
+        ),
+        (
+            [
+                _scale_stage("UseInferred", source="Inferred_pt", output="Other"),
+                _glob_stage(["*_pt"]),
+            ],
+            ["Auth_pt"],
+            ["Auth_pt", "Inferred_pt"],
+        ),
+    ],
+    ids=[
+        "exact",
+        "star-prefix",
+        "star-all",
+        "question-mark",
+        "overlap-without-duplicates",
+        "input-stream-order",
+        "upstream-produced",
+        "inferred-source",
+        "authored-and-inferred",
+    ],
+)
+def test_field_glob_expansion(
+    toy_registry: dict[str, Any],
+    stages: list[dict[str, Any]],
+    fields: list[str],
+    expected: list[str],
+) -> None:
+    plan = stage_plan(toy_registry, stages, fields=fields)
+
+    assert _glob_params(plan) == expected
 
 
 def test_field_glob_preserves_missing_exact_field(
@@ -23,105 +114,6 @@ def test_field_glob_preserves_missing_exact_field(
 
     assert _glob_params(plan) == ["Missing_field"]
     assert _glob_node(plan).meta["compile_hooks"]["fields"][0]["unmatched"] == []
-
-
-def test_field_glob_expands_star_prefix(toy_registry: dict[str, Any]) -> None:
-    plan = stage_plan(
-        toy_registry,
-        [_glob_stage(["Foo_*"])],
-        fields=["Foo_a", "Bar_a", "Foo_b"],
-    )
-
-    assert _glob_params(plan) == ["Foo_a", "Foo_b"]
-
-
-def test_field_glob_star_matches_all_available_fields(
-    toy_registry: dict[str, Any],
-) -> None:
-    plan = stage_plan(toy_registry, [_glob_stage(["*"])], fields=["a", "b", "c"])
-
-    assert _glob_params(plan) == ["a", "b", "c"]
-
-
-def test_field_glob_question_mark_matches_single_character(
-    toy_registry: dict[str, Any],
-) -> None:
-    plan = stage_plan(
-        toy_registry,
-        [_glob_stage(["Muon_pt?"])],
-        fields=["Muon_pt1", "Muon_pt10", "Muon_eta", "Muon_pt2"],
-    )
-
-    assert _glob_params(plan) == ["Muon_pt1", "Muon_pt2"]
-
-
-def test_field_glob_overlapping_patterns_do_not_duplicate_fields(
-    toy_registry: dict[str, Any],
-) -> None:
-    plan = stage_plan(
-        toy_registry,
-        [_glob_stage(["Foo_*", "*_pt"])],
-        fields=["Foo_pt", "Foo_eta", "Bar_pt"],
-    )
-
-    assert _glob_params(plan) == ["Foo_pt", "Foo_eta", "Bar_pt"]
-
-
-def test_field_glob_output_order_follows_input_stream_order(
-    toy_registry: dict[str, Any],
-) -> None:
-    plan = stage_plan(
-        toy_registry,
-        [_glob_stage(["Foo_*"])],
-        fields=["Foo_b", "Foo_a", "Foo_c"],
-    )
-
-    assert _glob_params(plan) == ["Foo_b", "Foo_a", "Foo_c"]
-
-
-def test_field_glob_can_match_upstream_produced_fields(
-    toy_registry: dict[str, Any],
-) -> None:
-    plan = stage_plan(
-        toy_registry,
-        [
-            _scale_stage("Produce", source="pt", output="Foo_upstream"),
-            _glob_stage(["Foo_*"]),
-        ],
-        fields=["pt", "Foo_source"],
-    )
-
-    assert _glob_params(plan) == ["Foo_source", "Foo_upstream"]
-
-
-def test_field_glob_can_match_inferred_source_fields(
-    toy_registry: dict[str, Any],
-) -> None:
-    plan = stage_plan(
-        toy_registry,
-        [
-            _scale_stage("UseInferred", source="Inferred_pt", output="Other"),
-            _glob_stage(["Inferred_*"]),
-        ],
-        fields=[],
-    )
-
-    assert _glob_params(plan) == ["Inferred_pt"]
-
-
-def test_field_glob_sees_authored_and_inferred_source_fields(
-    toy_registry: dict[str, Any],
-) -> None:
-    plan = stage_plan(
-        toy_registry,
-        [
-            _scale_stage("UseInferred", source="Inferred_pt", output="Other"),
-            _glob_stage(["*_pt"]),
-        ],
-        fields=["Auth_pt"],
-    )
-
-    assert _glob_params(plan) == ["Auth_pt", "Inferred_pt"]
 
 
 def test_field_glob_uses_dataset_specific_inferred_source_fields(
@@ -479,30 +471,6 @@ def test_expand_field_glob_public_contract_does_not_mutate_context() -> None:
 
     assert result.value == ["Foo_a"]
     assert context.input_stream_fields == ("Foo_a",)
-
-
-def _glob_stage(
-    fields: list[str],
-    *,
-    plain: list[str] | None = None,
-    op: str = "toy.field_glob",
-) -> dict[str, Any]:
-    return {
-        "id": "Glob",
-        "op": op,
-        "params": {
-            "fields": fields,
-            "plain": list(plain or []),
-        },
-    }
-
-
-def _scale_stage(stage_id: str, *, source: str, output: str) -> dict[str, Any]:
-    return {
-        "id": stage_id,
-        "op": "toy.scale",
-        "params": {"source": source, "output": output},
-    }
 
 
 def _glob_node(plan: Any) -> Any:

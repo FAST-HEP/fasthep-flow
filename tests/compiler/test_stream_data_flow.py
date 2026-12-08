@@ -309,74 +309,37 @@ def test_spec_can_request_new_event_stream_lineage(
     assert _lineage(plan, "stage.After") == _lineage(plan, "stage.NewLineage")
 
 
-def test_require_equal_lineage_accepts_two_equal_inputs(
-    toy_registry: dict[str, Any],
+@pytest.mark.parametrize(
+    ("branches", "aliases"),
+    [
+        (["a", "b"], ["left", "right"]),
+        (["a", "b", "c"], ["left", "middle", "right"]),
+    ],
+    ids=["two", "many"],
+)
+def test_require_equal_lineage_accepts_equal_inputs(
+    toy_registry: dict[str, Any], branches: list[str], aliases: list[str]
 ) -> None:
-    plan = stage_plan(
-        _registry_with_merge(toy_registry),
-        [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "a", "output": "a_out"},
-            },
-            {
-                "id": "BranchB",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "b", "output": "b_out"},
-            },
-            {
-                "id": "Merge",
-                "op": "hep.merge_fields",
-                "from": [
-                    {"node": "BranchA", "as": "left"},
-                    {"node": "BranchB", "as": "right"},
-                ],
-            },
+    stages = [
+        {
+            "id": f"Branch{name.upper()}",
+            "op": "toy.scale",
+            "from": "events",
+            "params": {"source": name, "output": f"{name}_out"},
+        }
+        for name in branches
+    ]
+    merge = {
+        "id": "Merge",
+        "op": "hep.merge_fields",
+        "from": [
+            {"node": f"Branch{name.upper()}", "as": alias}
+            for name, alias in zip(branches, aliases, strict=True)
         ],
-        fields=["a", "b"],
-    )
+    }
 
-    assert _lineage(plan, "stage.Merge") == _lineage(plan, "read.events")
-
-
-def test_require_equal_lineage_accepts_many_equal_inputs(
-    toy_registry: dict[str, Any],
-) -> None:
     plan = stage_plan(
-        _registry_with_merge(toy_registry),
-        [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "a", "output": "a_out"},
-            },
-            {
-                "id": "BranchB",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "b", "output": "b_out"},
-            },
-            {
-                "id": "BranchC",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "c", "output": "c_out"},
-            },
-            {
-                "id": "Merge",
-                "op": "hep.merge_fields",
-                "from": [
-                    {"node": "BranchA", "as": "left"},
-                    {"node": "BranchB", "as": "middle"},
-                    {"node": "BranchC", "as": "right"},
-                ],
-            },
-        ],
-        fields=["a", "b", "c"],
+        _registry_with_merge(toy_registry), [*stages, merge], fields=branches
     )
 
     assert _lineage(plan, "stage.Merge") == _lineage(plan, "read.events")
