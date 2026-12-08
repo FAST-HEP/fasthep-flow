@@ -20,7 +20,7 @@ def _merge(
     values: Sequence[object], dataset: str | None = None
 ) -> list[ArtifactManifest]:
     merged = merge_artifact_products(
-        values, node=NODE, output_name="artifact", dataset_name=dataset
+        list(values), node=NODE, output_name="artifact", dataset_name=dataset
     )
     return merged if isinstance(merged, list) else [merged]
 
