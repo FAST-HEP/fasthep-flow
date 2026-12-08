@@ -1,14 +1,26 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from hypothesis import HealthCheck, settings
 
 from hepflow.compiler.hooks import software as software_module
 from hepflow.utils import write_yaml
 from tests.builders import modified
+
+# Property tests: a small, deterministic run by default (they share the unit-test budget);
+# CI and ``HYPOTHESIS_PROFILE=ci`` search more. The example database stays in ``.hypothesis/``.
+settings.register_profile(
+    "dev", max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow]
+)
+settings.register_profile(
+    "ci", max_examples=200, deadline=None, suppress_health_check=[HealthCheck.too_slow]
+)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "dev"))
 
 # A test module that sets ``REAL_SOFTWARE_CAPTURE = True`` runs the real distribution scan
 # and git capture of the flow.software hook; every other test gets a cheap stub so that
