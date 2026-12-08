@@ -99,7 +99,7 @@ Use Pixi from the repository root.
 - Distribution check after building:
   `pixi run check-dist`
 - Maintainability ratchet: `pixi run quality` (the parts are `layers`, `dead-code`,
-  `repeated-helpers`, `budgets`). It is advisory until it is added to `ci`.
+  `repeated-helpers`, `budgets`, `test-imports`). It is advisory until it is added to `ci`.
 
 Current CI runs:
 
@@ -128,7 +128,9 @@ and shrink the baseline with `pixi run quality-update`; growth is refused and ne
 - **Layers point down.** api, backends, runtime, compiler, registry, model (`layers`). Do not add
   an import that the contract rejects, and do not add an `ignore_imports` entry.
 - **Budgets.** A file over 600 lines, a function over 80 lines or complexity over 15 is not
-  extended; split it first (`budgets`).
+  extended; split it first (`budgets`). The same limits hold for test files and test functions;
+  a test module does not import a private `_name` from another one (`test-imports`): give a
+  shared helper a public name in `tests/builders.py` or another shared module.
 - **Tests.** Round-trips, idempotence and invariants use `hypothesis` instead of lists of
   examples. Keep example tests for named regressions.
 - **Coverage.** A change does not lower the coverage of `src` (`coverage-check`). A test cleanup

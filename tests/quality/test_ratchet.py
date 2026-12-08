@@ -54,6 +54,27 @@ def test_budgets_flag_long_file_and_function(tree: Path) -> None:
     assert found["lines::src/long.py::big"] > ratchet.FUNCTION_LINES
 
 
+def test_budgets_count_test_files_too(tree: Path) -> None:
+    (tree / "tests").mkdir()
+    body = "".join(f"    x{i} = {i}\n" for i in range(ratchet.FUNCTION_LINES))
+    (tree / "tests/test_long.py").write_text(f"def test_big():\n{body}    assert x0\n")
+    assert "lines::tests/test_long.py::test_big" in ratchet.budgets(tree)
+
+
+def test_test_imports_flag_private_names_from_other_test_modules(tree: Path) -> None:
+    (tree / "tests").mkdir()
+    (tree / "tests/test_a.py").write_text(
+        "from tests.test_b import _hidden, public\n"
+        "from tests.builders import plan_from\n"
+        "from hepflow.x import _internal\n"
+        "from .helpers import _local\n"
+    )
+    assert ratchet.test_imports(tree) == {
+        "tests/test_a.py::_hidden": 1,
+        "tests/test_a.py::_local": 1,
+    }
+
+
 def test_main_fails_on_new_finding_and_update_refuses_growth(
     tree: Path, tmp_path: Path
 ) -> None:
