@@ -62,10 +62,9 @@ def _execution(**stage: Any) -> dict[str, Any]:
     } | stage
 
 
-def test_lowered_graph_of_chained_needs_from_and_attached_blocks(
-    toy_workflow: dict[str, Any],
-) -> None:
-    workflow = {
+def _chained_needs_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
+    """Chained needs, a from, attached inspect/write/observer blocks and stage execution."""
+    return {
         **toy_workflow,
         "execution": {"resources": {"cpu": {"cpus": 1}}},
         "sources": {
@@ -104,6 +103,12 @@ def test_lowered_graph_of_chained_needs_from_and_attached_blocks(
         },
         "observers": [{"kind": "toy.observe", "at": ["stage.C"]}],
     }
+
+
+def test_lowered_graph_of_chained_needs_from_and_attached_blocks(
+    toy_workflow: dict[str, Any],
+) -> None:
+    workflow = _chained_needs_workflow(toy_workflow)
 
     nodes, edges = _lowered(workflow)
 
