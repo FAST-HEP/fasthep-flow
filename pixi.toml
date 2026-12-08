@@ -68,7 +68,8 @@ layers = "lint-imports"
 dead-code = "python scripts/quality/ratchet.py dead-code"
 repeated-helpers = "python scripts/quality/ratchet.py repeated-helpers"
 budgets = "python scripts/quality/ratchet.py budgets"
-quality = { depends-on = ["layers", "dead-code", "repeated-helpers", "budgets"] }
+test-imports = "python scripts/quality/ratchet.py test-imports"
+quality = { depends-on = ["layers", "dead-code", "repeated-helpers", "budgets", "test-imports"] }
 quality-update = "python scripts/quality/ratchet.py all --update"
 check = { depends-on = ["format-check", "lint", "typecheck", "coverage-check"] }
 ci = { depends-on = ["check", "build"] }

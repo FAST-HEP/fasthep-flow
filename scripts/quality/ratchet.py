@@ -5,6 +5,9 @@ Checks (all read-only unless ``--update``):
 * ``dead-code``: ``vulture`` (confidence 60) on ``src``; keys are ``path::kind name``.
 * ``repeated-helpers``: private functions of one name defined in three or more files, per tree.
 * ``budgets``: files over 600 lines, functions over 80 lines or McCabe complexity over 15 (ruff C901).
+  Files and functions are counted in ``src`` and ``tests``; complexity only in ``src``.
+* ``test-imports``: a test module importing a private (``_name``) helper from another test module;
+  shared helpers get a public name in ``tests/builders.py`` or another shared module.
 
 ``baseline.json`` holds today's findings. A check fails on a finding that is not in the baseline or
 that grew. ``--update`` rewrites the baseline and refuses growth unless ``--allow-growth`` is given,
@@ -81,7 +84,7 @@ def repeated_helpers(root: Path) -> dict[str, int]:
 
 def budgets(root: Path) -> dict[str, int]:
     found = {}
-    for path in python_files(root, "src"):
+    for path in [*python_files(root, "src"), *python_files(root, "tests")]:
         relative = path.relative_to(root)
         source = path.read_text(encoding="utf-8")
         if (lines := source.count("\n") + 1) > FILE_LINES:
@@ -115,10 +118,32 @@ def budgets(root: Path) -> dict[str, int]:
     return found
 
 
+def test_imports(root: Path) -> dict[str, int]:
+    """``tests/a.py::_name`` for each private name that ``tests/a.py`` imports from another test module."""
+    found: dict[str, int] = {}
+    for path in python_files(root, "tests"):
+        relative = path.relative_to(root)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            module = node.module or ""
+            if (
+                node.level == 0
+                and module != "tests"
+                and not module.startswith("tests.")
+            ):
+                continue
+            for alias in node.names:
+                if alias.name.startswith("_") and not alias.name.startswith("__"):
+                    found[f"{relative}::{alias.name}"] = 1
+    return found
+
+
 CHECKS = {
     "dead-code": dead_code,
     "repeated-helpers": repeated_helpers,
     "budgets": budgets,
+    "test-imports": test_imports,
 }
 
 
