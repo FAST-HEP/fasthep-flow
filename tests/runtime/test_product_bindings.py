@@ -25,7 +25,7 @@ ITEM = {
 }
 
 
-def _plan(scope: str = "partition") -> ExecutionPlan:
+def _scoped_hist_plan(scope: str = "partition") -> ExecutionPlan:
     plan = ExecutionPlan()
     plan.add_node(
         ExecutionNode(
@@ -83,7 +83,7 @@ def test_registering_binds_items_with_the_producing_nodes_scope() -> None:
     ctx: dict[str, Any] = {}
     skipped = {"output_name": "x", "id": "x", "path": "p", "producer": "q"}
 
-    register_product_bindings(ctx, [ITEM, skipped], plan=_plan("partition"))
+    register_product_bindings(ctx, [ITEM, skipped], plan=_scoped_hist_plan("partition"))
 
     assert list(product_bindings(ctx)) == [("stage.Hist", "hist")]
     assert ctx["product_bindings"][("stage.Hist", "hist")].scope == "partition"

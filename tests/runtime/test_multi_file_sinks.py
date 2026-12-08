@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import execution_node
+from tests.sink_harness import run_sink, stored_artifact
 
 from hepflow.model.io import ArtifactManifest, ArtifactReference, OutputResult
 from hepflow.model.plan import ExecutionNode
@@ -13,8 +15,6 @@ from hepflow.runtime.artifacts import (
     merge_artifact_products,
     validate_artifact_reference_like,
 )
-from hepflow.runtime.handlers import run_sink_impl
-from hepflow.runtime.node_outputs import store_node_outputs
 
 NODE = "plot.Heat"
 
@@ -32,38 +32,23 @@ def _sink(names: list[str], *, report: list[str] | None = None) -> Any:
     return impl
 
 
-def _run(
+def _run_stored(
     tmp_path: Path, impl: Any, *, params: dict[str, Any] | None = None, **extra: Any
 ) -> Any:
-    ctx = {
-        "outdir": str(tmp_path / "build"),
-        "dataset_name": "ds",
-        "partition": {"id": "p0", "dataset": "ds", "part": "0_0"},
-        **extra,
-    }
-    result, root = run_sink_impl(
-        sink_name="toy",
-        impl=impl,
-        target={"x": 1},
+    run = run_sink(
+        tmp_path,
+        impl,
         params={"out": "heat.png", **(params or {})},
-        ctx=ctx,
-        meta={"node_id": NODE},
+        node_id=NODE,
+        **extra,
     )
-    store: dict[tuple[str, str], Any] = {}
-    store_node_outputs(
-        NODE,
-        {"artifact": "artifact"},
-        result,
-        store,
-        ctx=ctx,
-        artifact_root=root,
-        sink="toy",
-    )
-    return store[(NODE, "artifact")]
+    return stored_artifact(run, NODE)
 
 
 def test_three_files_become_manifest_with_root(tmp_path: Path) -> None:
-    out = _run(tmp_path, _sink(["heat/ds_a.png", "heat/ds_b.png", "heat/ds_c.png"]))
+    out = _run_stored(
+        tmp_path, _sink(["heat/ds_a.png", "heat/ds_b.png", "heat/ds_c.png"])
+    )
 
     assert isinstance(out, ArtifactManifest)
     assert out.root == "artifacts/plots"
@@ -79,7 +64,7 @@ def test_three_files_become_manifest_with_root(tmp_path: Path) -> None:
 
 
 def test_records_match_files_on_disk(tmp_path: Path) -> None:
-    out = _run(tmp_path, _sink(["heat/1.png", "heat/2.png"]))
+    out = _run_stored(tmp_path, _sink(["heat/1.png", "heat/2.png"]))
 
     for part in out.parts:
         assert (tmp_path / "build" / part.path).is_file()
@@ -88,19 +73,19 @@ def test_records_match_files_on_disk(tmp_path: Path) -> None:
 
 
 def test_single_file_stays_bare_reference(tmp_path: Path) -> None:
-    out = _run(tmp_path, _sink(["heat/only.png"]))
+    out = _run_stored(tmp_path, _sink(["heat/only.png"]))
 
     assert isinstance(out, ArtifactReference)
     assert out.path == "artifacts/plots/heat/only.png"
 
 
 def test_empty_list_is_no_files_and_no_manifest(tmp_path: Path) -> None:
-    assert _run(tmp_path, _sink([])) == []
+    assert _run_stored(tmp_path, _sink([])) == []
 
 
 def test_duplicate_location_fails_naming_node(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match=NODE):
-        _run(tmp_path, _sink(["a.png"], report=["a.png", "a.png"]))
+        _run_stored(tmp_path, _sink(["a.png"], report=["a.png", "a.png"]))
 
 
 def test_file_outside_root_is_recorded_absolute(tmp_path: Path) -> None:
@@ -117,7 +102,7 @@ def test_file_outside_root_is_recorded_absolute(tmp_path: Path) -> None:
             OutputResult(kind="artifact", path=str(elsewhere)),
         ]
 
-    out = _run(tmp_path, impl)
+    out = _run_stored(tmp_path, impl)
 
     assert {part.path_type for part in out.parts} == {"relative_to_outdir", "absolute"}
     assert elsewhere.as_posix() in [part.path for part in out.parts]
@@ -125,14 +110,14 @@ def test_file_outside_root_is_recorded_absolute(tmp_path: Path) -> None:
 
 def test_missing_reported_file_fails_node(tmp_path: Path) -> None:
     with pytest.raises(ArtifactMissingError, match=NODE):
-        _run(tmp_path, _sink(["a.png"], report=["a.png", "never_written.png"]))
+        _run_stored(tmp_path, _sink(["a.png"], report=["a.png", "never_written.png"]))
 
 
 def test_delivered_files_are_destination_uris_with_checksums(tmp_path: Path) -> None:
     destination = "root://eos.example//store/out/"
     job = tmp_path / "job"
 
-    out = _run(
+    out = _run_stored(
         tmp_path,
         _sink(["1.png", "2.png"]),
         params={"path": "heat/x.root"},
@@ -149,7 +134,7 @@ def test_delivered_files_are_destination_uris_with_checksums(tmp_path: Path) -> 
 
 
 def test_destination_checksum_is_recorded_for_local_files(tmp_path: Path) -> None:
-    out = _run(
+    out = _run_stored(
         tmp_path,
         _sink(["1.png", "2.png"]),
         output_destination="root://eos.example//store/out/",
@@ -159,17 +144,13 @@ def test_destination_checksum_is_recorded_for_local_files(tmp_path: Path) -> Non
     assert all(part.adler32 == f"{zlib.adler32(b'abc'):08x}" for part in out.parts)
 
 
-def _node() -> ExecutionNode:
-    return ExecutionNode(
-        id=NODE,
-        graph_node_id=NODE,
-        role="sink",
-        impl="toy",
-        outputs={"artifact": "artifact"},
+def _sink_node() -> ExecutionNode:
+    return execution_node(
+        NODE, role="sink", impl="toy", outputs={"artifact": "artifact"}
     )
 
 
-def _manifest(root: str | None, index: int) -> ArtifactManifest:
+def _artifact_manifest(root: str | None, index: int) -> ArtifactManifest:
     return ArtifactManifest(
         product_kind="artifact",
         producer_node=NODE,
@@ -199,8 +180,11 @@ def _manifest(root: str | None, index: int) -> ArtifactManifest:
 
 def test_merged_dataset_manifest_takes_the_sink_root() -> None:
     merged = merge_artifact_products(
-        [_manifest("artifacts/plots/heat", 0), _manifest("artifacts/plots/heat", 1)],
-        node=_node(),
+        [
+            _artifact_manifest("artifacts/plots/heat", 0),
+            _artifact_manifest("artifacts/plots/heat", 1),
+        ],
+        node=_sink_node(),
         output_name="artifact",
     )
 
@@ -210,7 +194,9 @@ def test_merged_dataset_manifest_takes_the_sink_root() -> None:
 
 def test_merged_manifest_has_no_root_when_inputs_disagree() -> None:
     merged = merge_artifact_products(
-        [_manifest("a", 0), _manifest("b", 1)], node=_node(), output_name="artifact"
+        [_artifact_manifest("a", 0), _artifact_manifest("b", 1)],
+        node=_sink_node(),
+        output_name="artifact",
     )
 
     assert isinstance(merged, ArtifactManifest)
@@ -219,7 +205,9 @@ def test_merged_manifest_has_no_root_when_inputs_disagree() -> None:
 
 def test_merge_skips_a_sink_that_wrote_nothing() -> None:
     merged = merge_artifact_products(
-        [[], _manifest("artifacts/plots/heat", 0)], node=_node(), output_name="artifact"
+        [[], _artifact_manifest("artifacts/plots/heat", 0)],
+        node=_sink_node(),
+        output_name="artifact",
     )
 
     assert isinstance(merged, ArtifactManifest)
@@ -227,7 +215,9 @@ def test_merge_skips_a_sink_that_wrote_nothing() -> None:
 
 
 def test_merge_of_only_empty_results_is_an_empty_manifest() -> None:
-    merged = merge_artifact_products([[], []], node=_node(), output_name="artifact")
+    merged = merge_artifact_products(
+        [[], []], node=_sink_node(), output_name="artifact"
+    )
 
     assert isinstance(merged, ArtifactManifest)
     assert merged.parts == ()
@@ -255,7 +245,9 @@ def test_merge_keeps_size_checksum_and_delivery_of_a_writer_file() -> None:
         },
     )
 
-    merged = merge_artifact_products([reference], node=_node(), output_name="artifact")
+    merged = merge_artifact_products(
+        [reference], node=_sink_node(), output_name="artifact"
+    )
 
     assert isinstance(merged, ArtifactManifest)
     [part] = merged.parts

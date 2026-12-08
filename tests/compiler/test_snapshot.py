@@ -12,7 +12,7 @@ from hepflow.compiler.bundle import bundle_id
 from hepflow.compiler.snapshot import SNAPSHOT_MARKER, looks_secret
 
 
-def _compile(entry: Path, out: Path, **kwargs: Any) -> dict[str, Any]:
+def _compile_manifest(entry: Path, out: Path, **kwargs: Any) -> dict[str, Any]:
     compile_workflow_file(entry, outdir=out, root=entry.parent, **kwargs)
     return read_manifest(out / "compile")
 
@@ -24,7 +24,7 @@ def test_snapshot_mirrors_the_root_relative_tree(
     project = entry.parent
     out = tmp_path / "build"
 
-    manifest = _compile(entry, out, snapshot=True)
+    manifest = _compile_manifest(entry, out, snapshot=True)
 
     inputs = out / "compile" / "inputs"
     assert (inputs / SNAPSHOT_MARKER).is_file()
@@ -41,8 +41,8 @@ def test_snapshot_mirrors_the_root_relative_tree(
 def test_every_row_has_copied(tmp_path: Path, toy_workflow: dict[str, Any]) -> None:
     entry = make_project(tmp_path, toy_workflow)
 
-    without = _compile(entry, tmp_path / "a")
-    with_snapshot = _compile(entry, tmp_path / "b", snapshot=True)
+    without = _compile_manifest(entry, tmp_path / "a")
+    with_snapshot = _compile_manifest(entry, tmp_path / "b", snapshot=True)
 
     assert without["inputs"]
     assert all(row["copied"] is False for row in without["inputs"])
@@ -56,8 +56,8 @@ def test_snapshot_leaves_normalized_plan_and_bundle_id_unchanged(
     entry = make_project(tmp_path, toy_workflow)
     out_a, out_b = tmp_path / "a", tmp_path / "b"
 
-    first = _compile(entry, out_a)
-    second = _compile(entry, out_b, snapshot=True)
+    first = _compile_manifest(entry, out_a)
+    second = _compile_manifest(entry, out_b, snapshot=True)
 
     for name in ("normalized.yaml", "plan.yaml"):
         text_a = (out_a / "compile" / name).read_text(encoding="utf-8")
@@ -83,7 +83,7 @@ def test_file_outside_the_root_is_not_copied(
     )
     out = tmp_path / "build"
 
-    manifest = _compile(entry, out, snapshot=True)
+    manifest = _compile_manifest(entry, out, snapshot=True)
 
     row = rows_by_resolved(manifest)[str(outside)]
     assert row["copied"] is False
@@ -99,7 +99,7 @@ def test_cvmfs_file_is_linked_not_copied(
     monkeypatch.setattr(snapshot_module, "CVMFS_PREFIXES", (str(project / "data"),))
     out = tmp_path / "build"
 
-    manifest = _compile(entry, out, snapshot=True)
+    manifest = _compile_manifest(entry, out, snapshot=True)
 
     assert (
         rows_by_resolved(manifest)[str(project / "data" / "x.json")]["copied"] is False
@@ -127,7 +127,7 @@ def test_size_limits(
     out = tmp_path / "build"
 
     with pytest.warns(UserWarning, match="snapshot") as caught:
-        manifest = _compile(entry, out, snapshot=True)
+        manifest = _compile_manifest(entry, out, snapshot=True)
 
     messages = [str(item.message) for item in caught]
     rows = rows_by_resolved(manifest)
@@ -153,7 +153,7 @@ def test_binary_file_is_linked_not_copied(
     project = entry.parent
     out = tmp_path / "build"
 
-    manifest = _compile(entry, out, snapshot=True)
+    manifest = _compile_manifest(entry, out, snapshot=True)
 
     assert (
         rows_by_resolved(manifest)[str(project / "data/payload.bin")]["copied"] is False
@@ -185,7 +185,7 @@ def test_secrets_are_never_copied_or_linked(
     out = tmp_path / "build"
 
     with pytest.warns(UserWarning, match="credential"):
-        manifest = _compile(entry, out, snapshot=True)
+        manifest = _compile_manifest(entry, out, snapshot=True)
 
     assert rows_by_resolved(manifest)[str(entry.parent / relative)]["copied"] is False
     target = out / "compile" / "inputs" / relative
@@ -223,9 +223,9 @@ def test_stale_snapshot_is_removed(
     entry = make_project(tmp_path, toy_workflow)
     out = tmp_path / "build"
 
-    _compile(entry, out, snapshot=True)
+    _compile_manifest(entry, out, snapshot=True)
     assert (out / "compile" / "inputs").is_dir()
-    _compile(entry, out)
+    _compile_manifest(entry, out)
 
     assert not (out / "compile" / "inputs").exists()
 
@@ -239,10 +239,10 @@ def test_unmarked_inputs_directory_is_never_removed(
     mine.parent.mkdir(parents=True)
     mine.write_text("keep", encoding="utf-8")
 
-    _compile(entry, out)
+    _compile_manifest(entry, out)
     assert mine.read_text(encoding="utf-8") == "keep"
     with pytest.raises(FileExistsError, match="inputs"):
-        _compile(entry, out, snapshot=True)
+        _compile_manifest(entry, out, snapshot=True)
     assert mine.read_text(encoding="utf-8") == "keep"
 
 

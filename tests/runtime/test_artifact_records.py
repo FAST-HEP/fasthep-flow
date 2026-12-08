@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.model.io import ArtifactManifest, OutputResult
-from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.model.plan import ExecutionPlan
 from hepflow.runtime.provenance import PROVENANCE_VERSION, load_provenance_document
 from hepflow.runtime.writer_manifests import write_writer_manifests
 
@@ -18,9 +19,8 @@ def _group(
 ) -> tuple[ExecutionPlan, dict[tuple[str, str], ArtifactManifest]]:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id=NODE,
-            graph_node_id=NODE,
+        execution_node(
+            NODE,
             role="sink",
             impl="hep.render.heatmap2d",
             outputs={"artifact": "artifact"},

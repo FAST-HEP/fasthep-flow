@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.builders import modified, modified_stage
+from tests.dataset_runs import write_dataset_workflow
 
 from hepflow.api import (
     compile_workflow_file,
@@ -16,34 +16,10 @@ from hepflow.api import (
 from hepflow.utils import write_yaml
 
 
-def _write_workflow(
-    tmp_path: Path, toy_workflow: dict[str, Any], *, per_dataset: bool = True
-) -> Path:
-    workflow = modified(
-        modified_stage(toy_workflow, write=None),
-        data={
-            "datasets": [
-                {"name": "alpha", "files": ["toy://a"], "nevents": 4, "group": "mc"},
-                {
-                    "name": "beta",
-                    "files": ["toy://b"],
-                    "nevents": 3,
-                    "group": "data",
-                    "chunk_size": 1,
-                },
-            ]
-        },
-        execution={"partitioning": {"per_dataset": True}} if per_dataset else None,
-    )
-    path = tmp_path / "workflow.yaml"
-    write_yaml(workflow, path)
-    return path
-
-
 def test_run_workflow_dataset_alone_runs_all_its_partitions(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
 
     result = run_workflow_file(
         workflow, outdir=tmp_path / "out", dataset="beta", chunk_size=None
@@ -58,7 +34,7 @@ def test_run_workflow_dataset_alone_runs_all_its_partitions(
 def test_run_workflow_dataset_partition_numbers_are_local(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
 
     result = run_workflow_file(
         workflow,
@@ -76,7 +52,7 @@ def test_run_workflow_dataset_partition_numbers_are_local(
 def test_per_dataset_override_enables_the_mode(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow, per_dataset=False)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow, per_dataset=False)
 
     with pytest.raises(ValueError, match="not per-dataset"):
         run_workflow_file(workflow, outdir=tmp_path / "a", dataset="beta")
@@ -90,7 +66,7 @@ def test_per_dataset_override_enables_the_mode(
 def test_global_partition_on_multi_dataset_per_dataset_workflow_is_ambiguous(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
 
     with pytest.raises(ValueError, match=r"ambiguous.*--dataset"):
         run_workflow_file(workflow, outdir=tmp_path / "out", partition_numbers=[2])
@@ -99,7 +75,7 @@ def test_global_partition_on_multi_dataset_per_dataset_workflow_is_ambiguous(
 def test_partition_on_single_dataset_per_dataset_workflow_is_allowed(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    path = _write_workflow(tmp_path, toy_workflow)
+    path = write_dataset_workflow(tmp_path, toy_workflow)
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     doc["data"]["datasets"] = [doc["data"]["datasets"][1]]
     write_yaml(doc, path)
@@ -112,7 +88,7 @@ def test_partition_on_single_dataset_per_dataset_workflow_is_allowed(
 def test_out_of_range_partition_names_dataset_and_chunk_size(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
 
     with pytest.raises(
         ValueError,
@@ -129,7 +105,7 @@ def test_out_of_range_partition_names_dataset_and_chunk_size(
 def test_run_plan_selects_dataset_with_local_numbers(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
     out = tmp_path / "build"
     compile_workflow_file(workflow, outdir=out, chunk_size=2)
     plan = out / "compile" / "plan.yaml"
@@ -146,7 +122,7 @@ def test_run_plan_selects_dataset_with_local_numbers(
 def test_run_plan_rejects_other_chunk_size(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
     out = tmp_path / "build"
     compile_workflow_file(workflow, outdir=out, chunk_size=2)
 
@@ -162,7 +138,7 @@ def test_run_plan_rejects_other_chunk_size(
 def test_run_plan_dataset_requires_per_dataset_plan(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow, per_dataset=False)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow, per_dataset=False)
     out = tmp_path / "build"
     compile_workflow_file(workflow, outdir=out)
 
@@ -173,7 +149,7 @@ def test_run_plan_dataset_requires_per_dataset_plan(
 def test_per_dataset_run_leaves_final_product_manifests_alone(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow)
     out = tmp_path / "out"
     manifest = out / "artifacts" / "histograms" / "manifest.json"
     manifest.parent.mkdir(parents=True)
@@ -187,7 +163,7 @@ def test_per_dataset_run_leaves_final_product_manifests_alone(
 def test_old_mode_run_still_resets_final_product_manifests(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow, per_dataset=False)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow, per_dataset=False)
     out = tmp_path / "out"
     manifest = out / "artifacts" / "histograms" / "manifest.json"
     manifest.parent.mkdir(parents=True)
@@ -201,7 +177,7 @@ def test_old_mode_run_still_resets_final_product_manifests(
 def test_invalid_dataset_selection_writes_nothing(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    workflow = _write_workflow(tmp_path, toy_workflow, per_dataset=False)
+    workflow = write_dataset_workflow(tmp_path, toy_workflow, per_dataset=False)
     out = tmp_path / "out"
 
     with pytest.raises(ValueError, match="not per-dataset"):

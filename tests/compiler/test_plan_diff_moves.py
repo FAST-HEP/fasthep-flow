@@ -29,7 +29,9 @@ def _row(declared: str, sha: Any = SHA, role: str = "workflow", **extra: Any) ->
     return row
 
 
-def _plan(rows: list[dict[str, Any]], root: str = "/a/proj") -> dict[str, Any]:
+def _plan_doc_with_inputs(
+    rows: list[dict[str, Any]], root: str = "/a/proj"
+) -> dict[str, Any]:
     return {
         "context": {"project_root": root, "workflow_path": f"{root}/wf.yaml"},
         "nodes": [],
@@ -38,7 +40,7 @@ def _plan(rows: list[dict[str, Any]], root: str = "/a/proj") -> dict[str, Any]:
 
 
 def _diff(old_rows: list[dict], new_rows: list[dict]) -> PlanDiffReport:
-    return diff_plans(_plan(old_rows), _plan(new_rows))
+    return diff_plans(_plan_doc_with_inputs(old_rows), _plan_doc_with_inputs(new_rows))
 
 
 def test_unique_equal_hash_relocation_is_one_moved_entry() -> None:
@@ -133,11 +135,11 @@ def test_unmatched_row_without_a_partner_stays_added() -> None:
 
 
 def test_motivating_relocation_is_provenance_only() -> None:
-    old = _plan(
+    old = _plan_doc_with_inputs(
         [_row("skim/legacy/Run3/x.yaml"), _row("data/cfg.json", role="param:S.p")],
         root="/a/chip",
     )
-    new = _plan(
+    new = _plan_doc_with_inputs(
         [_row("skim/productions/x.yaml"), _row("data/cfg.json", role="param:S.p")],
         root="/b/chip",
     )
@@ -174,7 +176,10 @@ def test_moved_roundtrips_through_to_dict() -> None:
 
 
 def test_moves_do_not_mutate_the_plans() -> None:
-    old, new = _plan([_row("a.yaml")]), _plan([_row("b.yaml")])
+    old, new = (
+        _plan_doc_with_inputs([_row("a.yaml")]),
+        _plan_doc_with_inputs([_row("b.yaml")]),
+    )
     before = (copy.deepcopy(old), copy.deepcopy(new))
     diff_plans(old, new)
     assert (old, new) == before

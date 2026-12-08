@@ -8,15 +8,21 @@ from typing import Any
 import pytest
 import yaml
 from tests.toy_components.persistence import (
-    persistence_workflow,
+    REUSE,
+    compile_and_run,
+    count_partition_runs,
+    histogram_plan,
+    histogram_product,
+    histogram_spec,
+    publish_two,
     registry_with,
     toy_capability,
+    toy_partition,
+    write_persistence_workflow,
 )
 
 from hepflow.api import compile_workflow_file
 from hepflow.model.persistence import PersistenceSettings
-from hepflow.model.plan import ExecutionNode, ExecutionPartition, ExecutionPlan
-from hepflow.model.products import BoundaryOutputSpec, BoundaryProduct
 from hepflow.runtime import engine
 from hepflow.runtime.persistence import errors
 from hepflow.runtime.persistence.evidence import (
@@ -39,76 +45,13 @@ from hepflow.runtime.provenance.recorder import ProvenanceRecorder
 from hepflow.utils import write_yaml
 
 
-def _plan(*outputs: str) -> ExecutionPlan:
-    plan = ExecutionPlan()
-    for name in outputs:
-        plan.add_node(
-            ExecutionNode(
-                id=f"stage.{name}",
-                graph_node_id=f"stage.{name}",
-                role="transform",
-                impl="hep.hist",
-                outputs={"hist": "histogram"},
-            )
-        )
-    return plan
-
-
-def _partition() -> ExecutionPartition:
-    return ExecutionPartition(
-        id="events__toy__0",
-        dataset="toy",
-        file="toy://events",
-        source="events",
-        part="0_0",
-        start=0,
-        stop=2,
-    )
-
-
-def _spec(name: str) -> BoundaryOutputSpec:
-    return BoundaryOutputSpec(
-        node_id=f"stage.{name}", output_name="hist", kind="histogram"
-    )
-
-
-def _product(name: str, partition: ExecutionPartition) -> BoundaryProduct:
-    return BoundaryProduct(
-        node_id=f"stage.{name}",
-        output_name="hist",
-        kind="histogram",
-        dataset=partition.dataset,
-        partition_id=partition.id,
-        representation="persist",
-        value={"entries": 1},
-    )
-
-
-def _publish_two(tmp_path: Path, plan: ExecutionPlan) -> tuple[Any, Any, Any]:
-    capability = toy_capability()
-    partition = _partition()
-    products = [_product("A", partition), _product("B", partition)]
-    selection = PersistenceSelection(
-        persisted={product.key(): capability for product in products}
-    )
-    settings = PersistenceSettings(mode="all", reuse=True)
-    persist_boundary_products(
-        products,
-        selection,
-        plan=plan,
-        settings=settings,
-        outdir=tmp_path,
-    )
-    return partition, selection, settings
-
-
 def _reuse(plan: Any, partition: Any, selection: Any, settings: Any, tmp: Path) -> Any:
     ledger = EvidenceLedger()
     recorder = ProvenanceRecorder()
     result = reuse_partition_products(
         plan,
         partition,
-        boundary=[_spec("A"), _spec("B")],
+        boundary=[histogram_spec("A"), histogram_spec("B")],
         selection=selection,
         settings=settings,
         registry=registry_with(toy_capability()),
@@ -122,27 +65,11 @@ def _reuse(plan: Any, partition: Any, selection: Any, settings: Any, tmp: Path) 
 # -- C1 ---------------------------------------------------------------------
 
 
-def _workflow_file(toy_workflow: dict[str, Any], tmp_path: Path) -> Path:
-    path = tmp_path / "workflow.yaml"
-    write_yaml(persistence_workflow(toy_workflow, {"mode": "all", "reuse": True}), path)
-    return path
-
-
-def _run(workflow: Path, build: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    calls: list[str] = []
-    real = engine.execute_plan_partition
-
-    def counting(plan: Any, *, ctx: dict[str, Any], **kwargs: Any) -> Any:
-        calls.append(ctx["partition"]["id"])
-        return real(plan, ctx=ctx, **kwargs)
-
-    monkeypatch.setattr(engine, "execute_plan_partition", counting)
-    plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
-    engine.execute_plan_locally(
-        plan,
-        ctx={"outdir": str(build)},
-        partitions=plan.partitions,
-    )
+def _run_counting(
+    workflow: Path, build: Path, monkeypatch: pytest.MonkeyPatch
+) -> list[str]:
+    calls = count_partition_runs(monkeypatch)
+    compile_and_run(workflow, build)
     monkeypatch.undo()
     return calls
 
@@ -158,20 +85,20 @@ def test_changed_dataset_input_is_not_reused(
     section: str,
     value: Any,
 ) -> None:
-    workflow = _workflow_file(toy_workflow, tmp_path)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     build = tmp_path / "build"
-    _run(workflow, build, monkeypatch)
+    _run_counting(workflow, build, monkeypatch)
     document = yaml.safe_load(workflow.read_text())
     document["data"]["datasets"][0][section] = value
     write_yaml(document, workflow)
 
-    calls = _run(workflow, build, monkeypatch)
+    calls = _run_counting(workflow, build, monkeypatch)
 
     assert len(calls) == 2
 
 
 def test_plan_hash_ignores_the_persistence_setting_itself() -> None:
-    plan = _plan("A")
+    plan = histogram_plan("A")
     before = provisional_plan_hash(plan)
     plan.execution["persistence"] = {"mode": "all", "reuse": True}
     assert provisional_plan_hash(plan) == before
@@ -186,8 +113,7 @@ def test_mode_off_leaves_the_run_summary_unchanged(
 ) -> None:
     from hepflow.backends.local import LocalBackend  # noqa: PLC0415
 
-    path = tmp_path / "workflow.yaml"
-    write_yaml(persistence_workflow(toy_workflow, persistence), path)
+    path = write_persistence_workflow(toy_workflow, tmp_path, persistence)
     plan = compile_workflow_file(path, outdir=tmp_path / "build", chunk_size=2)
 
     result = LocalBackend().run(plan, ctx={"outdir": str(tmp_path / "build")})
@@ -199,8 +125,8 @@ def test_mode_off_leaves_the_run_summary_unchanged(
 
 
 def test_reuse_imports_nothing_when_one_product_is_missing(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     root = persistence_root(settings, tmp_path)
     (
         product_folder(root, "stage.B", "hist", "toy", partition.id) / "manifest.json"
@@ -215,8 +141,8 @@ def test_reuse_imports_nothing_when_one_product_is_missing(tmp_path: Path) -> No
 
 
 def test_reuse_imports_nothing_for_a_stale_plan(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     plan.nodes[0].params["changed"] = True
 
     result, ledger, _ = _reuse(plan, partition, selection, settings, tmp_path)
@@ -226,8 +152,8 @@ def test_reuse_imports_nothing_for_a_stale_plan(tmp_path: Path) -> None:
 
 
 def test_reuse_checks_the_identity_of_each_set(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     root = persistence_root(settings, tmp_path)
     folder_a = product_folder(root, "stage.A", "hist", "toy", partition.id)
     folder_b = product_folder(root, "stage.B", "hist", "toy", partition.id)
@@ -241,8 +167,8 @@ def test_reuse_checks_the_identity_of_each_set(tmp_path: Path) -> None:
 
 
 def test_a_corrupt_manifest_is_rerun_not_fatal(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     root = persistence_root(settings, tmp_path)
     (
         product_folder(root, "stage.A", "hist", "toy", partition.id) / "manifest.json"
@@ -258,9 +184,9 @@ def test_reuse_reports_the_consumption_in_the_run_context(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    workflow = _workflow_file(toy_workflow, tmp_path)
+    workflow = write_persistence_workflow(toy_workflow, tmp_path, REUSE)
     build = tmp_path / "build"
-    _run(workflow, build, monkeypatch)
+    _run_counting(workflow, build, monkeypatch)
     plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
     ctx: dict[str, Any] = {"outdir": str(build)}
 
@@ -272,8 +198,8 @@ def test_reuse_reports_the_consumption_in_the_run_context(
 
 
 def test_reuse_is_refused_when_the_plan_has_execution_hooks(tmp_path: Path) -> None:
-    plan = _plan("A", "B")
-    partition, selection, settings = _publish_two(tmp_path, plan)
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
     plan.execution_hooks = [{"name": "timing"}]
 
     result, _, _ = _reuse(plan, partition, selection, settings, tmp_path)
@@ -330,10 +256,10 @@ def test_a_fresh_ledger_on_the_same_store_adds_nothing() -> None:
 
 
 def test_a_crash_while_republishing_leaves_nothing_published(tmp_path: Path) -> None:
-    plan = _plan("A")
+    plan = histogram_plan("A")
     capability = toy_capability()
-    partition = _partition()
-    product = _product("A", partition)
+    partition = toy_partition()
+    product = histogram_product("A", partition)
     selection = PersistenceSelection(persisted={product.key(): capability})
     settings = PersistenceSettings(mode="all")
     [saved] = persist_boundary_products(
@@ -358,8 +284,8 @@ def test_a_crash_while_republishing_leaves_nothing_published(tmp_path: Path) -> 
 
 
 def test_evidence_changed_after_publication_is_caught(tmp_path: Path) -> None:
-    plan = _plan("A")
-    product = _product("A", _partition())
+    plan = histogram_plan("A")
+    product = histogram_product("A", toy_partition())
     [saved] = persist_boundary_products(
         [product],
         PersistenceSelection(persisted={product.key(): toy_capability()}),
@@ -420,13 +346,13 @@ def test_credentials_are_refused_at_save(
     ):
         recorder.record_operation(inputs={"resources": ["r"]})
     recorder.record_resource_record("r", resource)
-    product = _product("A", _partition())
+    product = histogram_product("A", toy_partition())
 
     with pytest.raises(errors.InvalidBinding, match="credential"):
         persist_boundary_products(
             [product],
             PersistenceSelection(persisted={product.key(): toy_capability()}),
-            plan=_plan("A"),
+            plan=histogram_plan("A"),
             settings=PersistenceSettings(mode="all"),
             outdir=tmp_path,
             store=recorder.store,
@@ -445,7 +371,9 @@ def test_tokenizer_is_not_a_credential() -> None:
 def test_a_capability_without_save_is_not_listed_as_persisted() -> None:
     capability = toy_capability(save=None)
     selection = resolve_persistence(
-        [_spec("A")], registry_with(capability), PersistenceSettings(mode="all")
+        [histogram_spec("A")],
+        registry_with(capability),
+        PersistenceSettings(mode="all"),
     )
     assert selection.persisted == {}
     assert selection.not_persisted[0]["reason"] == "no save implementation"
@@ -454,7 +382,9 @@ def test_a_capability_without_save_is_not_listed_as_persisted() -> None:
 def test_an_unknown_product_key_is_an_error() -> None:
     settings = PersistenceSettings(mode="selected", products={"stage.Typo:hist": True})
     with pytest.raises(ValueError, match=r"stage\.Typo:hist.*no boundary product"):
-        resolve_persistence([_spec("A")], registry_with(toy_capability()), settings)
+        resolve_persistence(
+            [histogram_spec("A")], registry_with(toy_capability()), settings
+        )
 
 
 def test_products_with_mode_off_is_an_error() -> None:
@@ -496,14 +426,14 @@ def test_a_file_root_is_unquoted(tmp_path: Path) -> None:
 def test_execution_settings_that_do_not_decide_a_product_keep_the_hash(
     key: str, value: Any
 ) -> None:
-    plan = _plan("A")
+    plan = histogram_plan("A")
     before = provisional_plan_hash(plan)
     plan.execution[key] = value
     assert provisional_plan_hash(plan) == before
 
 
 def test_partitioning_and_file_access_change_the_hash() -> None:
-    plan = _plan("A")
+    plan = histogram_plan("A")
     before = provisional_plan_hash(plan)
     plan.execution["partitioning"] = {"chunk_size": 100}
     chunked = provisional_plan_hash(plan)
@@ -516,14 +446,14 @@ def test_global_side_products_are_listed_not_persisted() -> None:
         global_side_product_nodes,
     )
 
-    plan = _plan("A", "B")
+    plan = histogram_plan("A", "B")
     for node, scope in zip(plan.nodes, ("global", "partition"), strict=True):
         node.input_scope = scope  # type: ignore[assignment]
         node.output_scope = scope  # type: ignore[assignment]
     nodes = global_side_product_nodes(plan)
 
     selection = resolve_persistence(
-        [_spec("A"), _spec("B")],
+        [histogram_spec("A"), histogram_spec("B")],
         registry_with(toy_capability()),
         PersistenceSettings(mode="all"),
         global_nodes=nodes,

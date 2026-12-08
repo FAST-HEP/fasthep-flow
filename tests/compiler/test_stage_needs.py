@@ -161,7 +161,7 @@ def test_dependency_only_edges_are_not_bound_as_runtime_inputs(
     toy_registry: dict[str, Any],
     tmp_path: Path,
 ) -> None:
-    workflow = _workflow(
+    workflow = _stage_workflow(
         toy_registry,
         [
             _stage("A", params={"source": "pt", "output": "a"}),
@@ -187,7 +187,7 @@ def test_empty_event_stream_still_publishes_stream_value(
     toy_registry: dict[str, Any],
     tmp_path: Path,
 ) -> None:
-    workflow = _workflow(
+    workflow = _stage_workflow(
         toy_registry,
         [
             _stage("Scale", params={"source": "pt", "output": "scaled_pt"}),
@@ -249,7 +249,7 @@ def test_unknown_needed_stage_id_fails_clearly(toy_registry: dict[str, Any]) -> 
         match=r"analysis\.stages\[1\]\.needs references unknown stage id 'Missing'",
     ):
         normalize_workflow(
-            _workflow(toy_registry, [_stage("A"), _stage("B", needs=["Missing"])])
+            _stage_workflow(toy_registry, [_stage("A"), _stage("B", needs=["Missing"])])
         )
 
 
@@ -258,12 +258,12 @@ def test_self_dependency_fails_clearly(toy_registry: dict[str, Any]) -> None:
         ValueError,
         match=r"analysis\.stages\[0\]\.needs references its own stage id 'A'",
     ):
-        normalize_workflow(_workflow(toy_registry, [_stage("A", needs=["A"])]))
+        normalize_workflow(_stage_workflow(toy_registry, [_stage("A", needs=["A"])]))
 
 
 def test_needs_cycle_fails_dag_validation(toy_registry: dict[str, Any]) -> None:
     workflow = normalize_workflow(
-        _workflow(
+        _stage_workflow(
             toy_registry,
             [
                 _stage("A", needs=["B"]),
@@ -309,7 +309,7 @@ def test_normalized_workflow_preserves_explicit_needs(
     toy_registry: dict[str, Any],
 ) -> None:
     normalized = normalize_workflow(
-        _workflow(
+        _stage_workflow(
             toy_registry,
             [
                 _stage("A"),
@@ -352,7 +352,9 @@ def _lower_graph(
     toy_registry: dict[str, Any],
     stages: list[dict[str, Any]],
 ):
-    return lower_workflow_to_graph(normalize_workflow(_workflow(toy_registry, stages)))
+    return lower_workflow_to_graph(
+        normalize_workflow(_stage_workflow(toy_registry, stages))
+    )
 
 
 def _build_plan(
@@ -362,11 +364,11 @@ def _build_plan(
     datasets: dict[str, Any] | None = None,
 ):
     return build_plan_from_normalized(
-        normalize_workflow(_workflow(toy_registry, stages, datasets=datasets))
+        normalize_workflow(_stage_workflow(toy_registry, stages, datasets=datasets))
     )
 
 
-def _workflow(
+def _stage_workflow(
     toy_registry: dict[str, Any],
     stages: list[dict[str, Any]],
     *,

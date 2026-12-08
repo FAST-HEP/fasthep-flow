@@ -10,7 +10,7 @@ from hepflow.compiler.plan_diff.model import DiffSection
 from hepflow.utils import write_yaml
 
 
-def _compile(tmp_path: Path, name: str, workflow: dict[str, Any]) -> Path:
+def _compile_to_plan_path(tmp_path: Path, name: str, workflow: dict[str, Any]) -> Path:
     directory = tmp_path / name
     directory.mkdir()
     path = directory / "wf.yaml"
@@ -22,8 +22,8 @@ def _compile(tmp_path: Path, name: str, workflow: dict[str, Any]) -> Path:
 def test_diff_plan_files_returns_report(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    old = _compile(tmp_path, "old", toy_workflow)
-    new = _compile(tmp_path, "new", toy_workflow)
+    old = _compile_to_plan_path(tmp_path, "old", toy_workflow)
+    new = _compile_to_plan_path(tmp_path, "new", toy_workflow)
 
     report = api.diff_plan_files(old, new)
 
@@ -71,7 +71,7 @@ def test_diff_plan_files_directory_is_invalid_plan(tmp_path: Path) -> None:
 def test_resolve_plan_input_is_public_and_returns_a_path(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    plan = _compile(tmp_path, "one", toy_workflow)
+    plan = _compile_to_plan_path(tmp_path, "one", toy_workflow)
     build_root = plan.parent.parent
 
     resolved = api.resolve_plan_input(build_root)

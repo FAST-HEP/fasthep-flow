@@ -35,7 +35,7 @@ def _variations(root: Path, names: list[str], **extra: Any) -> list[Path]:
     return plans
 
 
-def _manifest(root: Path, variations: Any) -> None:
+def _write_systematics(root: Path, variations: Any) -> None:
     _touch(
         root / "compile" / "systematics.yaml",
         yaml.safe_dump({"variations": variations}),
@@ -147,7 +147,7 @@ def test_malformed_systematics_declarations_are_invalid(
 ) -> None:
     _touch(tmp_path / "compile" / "a" / "plan.yaml")
     _touch(tmp_path / "compile" / "b" / "plan.yaml")
-    _manifest(tmp_path, variations)
+    _write_systematics(tmp_path, variations)
 
     with pytest.raises(InvalidPlan):
         resolve_plan_input(tmp_path)
@@ -161,14 +161,14 @@ def test_unparsable_systematics_yaml_is_invalid(tmp_path: Path) -> None:
 
 
 def test_missing_declared_plan_is_input_not_found(tmp_path: Path) -> None:
-    _manifest(tmp_path, [{"name": "a", "plan": "compile/a/plan.yaml"}])
+    _write_systematics(tmp_path, [{"name": "a", "plan": "compile/a/plan.yaml"}])
 
     with pytest.raises(InputNotFound):
         resolve_plan_input(tmp_path)
 
 
 def test_zero_variations_is_no_plan_found(tmp_path: Path) -> None:
-    _manifest(tmp_path, [])
+    _write_systematics(tmp_path, [])
 
     with pytest.raises(NoPlanFound):
         resolve_plan_input(tmp_path)

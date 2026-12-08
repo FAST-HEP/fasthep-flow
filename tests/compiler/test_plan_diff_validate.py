@@ -13,7 +13,7 @@ from hepflow.compiler.plan_diff.validate import validate_plan
 from hepflow.utils import read_yaml, write_yaml
 
 
-def _plan() -> dict[str, Any]:
+def _valid_plan_doc() -> dict[str, Any]:
     return {
         "context": {"project_root": "/p"},
         "nodes": [
@@ -45,7 +45,7 @@ def test_valid_compiled_plan_passes(
 
 
 def test_minimal_plan_passes() -> None:
-    validate_plan(_plan(), side="new")
+    validate_plan(_valid_plan_doc(), side="new")
 
 
 def test_list_root_rejected() -> None:
@@ -53,80 +53,80 @@ def test_list_root_rejected() -> None:
 
 
 def test_non_string_key_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["context"][1] = "x"
     _invalid(plan, "context")
 
 
 def test_yaml_date_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["context"].update(yaml.safe_load("d: 2020-01-01"))
     _invalid(plan, "context.d")
 
 
 def test_yaml_set_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["context"].update(yaml.safe_load("s: !!set {a, b}"))
     _invalid(plan, "context.s")
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
 def test_non_finite_floats_rejected(value: float) -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["nodes"][0]["x"] = value
     _invalid(plan, "nodes[0].x")
 
 
 def test_wrong_container_type_at_known_path_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["nodes"] = {"a": 1}
     _invalid(plan, "nodes")
 
 
 def test_missing_node_id_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     del plan["nodes"][1]["id"]
     _invalid(plan, "nodes[1].id")
 
 
 def test_node_id_must_be_a_string() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["nodes"][0]["id"] = 3
     _invalid(plan, "nodes[0].id")
 
 
 def test_missing_provenance_identity_field_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     del plan["provenance"]["inputs"][0]["declared"]
     _invalid(plan, "provenance.inputs[0].declared")
 
 
 def test_duplicate_node_ids_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["nodes"].append({"id": "a"})
     _invalid(plan, "nodes[2]")
 
 
 def test_duplicate_partition_identity_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["partitions"].append(dict(plan["partitions"][0], id="other"))
     _invalid(plan, "partitions[1]")
 
 
 def test_duplicate_report_ids_rejected() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["reports"].append({"id": "r"})
     _invalid(plan, "reports[1]")
 
 
 def test_unknown_field_with_valid_types_is_accepted() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     plan["brand_new"] = {"k": [1, 2.5, "x", None, True]}
     validate_plan(plan, side="old")
 
 
 def test_validation_does_not_mutate_the_plan() -> None:
-    plan = _plan()
+    plan = _valid_plan_doc()
     before = copy.deepcopy(plan)
     validate_plan(plan, side="old")
     assert plan == before

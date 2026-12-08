@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import plan_from
 
 import hepflow.api as api
 from hepflow.api import (
@@ -421,7 +422,7 @@ def test_same_stream_can_feed_histogram_and_standalone_sink(
         ]
     }
 
-    _, plan = build_plan_from_normalized(normalize_workflow(workflow))
+    plan = plan_from(workflow)
     hist = plan.get_node("stage.Hist")
     sink = plan.get_node("stage.WriteScale")
 

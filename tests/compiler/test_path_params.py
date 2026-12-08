@@ -16,7 +16,7 @@ from hepflow.compiler.input_paths import resolve_path_value
 from hepflow.utils import write_yaml
 
 
-def _compile(
+def _normalise_with_params(
     tmp_path: Path, toy_workflow: dict[str, Any], params: dict[str, Any]
 ) -> dict[str, Any]:
     workflow = {
@@ -62,7 +62,7 @@ def test_path_param_is_resolved_against_root_and_recorded(
     content = b'{"x": 1}'
     write_file(tmp_path / "data" / "x.json", content)
 
-    normalized = _compile(tmp_path, toy_workflow, {"path": "data/x.json"})
+    normalized = _normalise_with_params(tmp_path, toy_workflow, {"path": "data/x.json"})
 
     assert _stage_params(normalized)["path"] == str(tmp_path / "data" / "x.json")
     assert [
@@ -86,7 +86,9 @@ def test_path_list_param_is_resolved_item_by_item(
     write_file(tmp_path / "a.json", b"a")
     write_file(tmp_path / "b.json", b"b")
 
-    normalized = _compile(tmp_path, toy_workflow, {"paths": ["a.json", "b.json"]})
+    normalized = _normalise_with_params(
+        tmp_path, toy_workflow, {"paths": ["a.json", "b.json"]}
+    )
 
     assert _stage_params(normalized)["paths"] == [
         str(tmp_path / "a.json"),
@@ -105,7 +107,9 @@ def test_path_list_param_is_resolved_item_by_item(
 def test_output_path_param_is_not_resolved(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    normalized = _compile(tmp_path, toy_workflow, {"out_path": "out/result.json"})
+    normalized = _normalise_with_params(
+        tmp_path, toy_workflow, {"out_path": "out/result.json"}
+    )
 
     assert _stage_params(normalized)["out_path"] == "out/result.json"
     assert [
@@ -117,7 +121,7 @@ def test_missing_path_param_names_stage_and_param(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
     with pytest.raises(FileNotFoundError) as excinfo:
-        _compile(tmp_path, toy_workflow, {"path": "data/missing.json"})
+        _normalise_with_params(tmp_path, toy_workflow, {"path": "data/missing.json"})
 
     assert "PathStage" in str(excinfo.value)
     assert "path" in str(excinfo.value)

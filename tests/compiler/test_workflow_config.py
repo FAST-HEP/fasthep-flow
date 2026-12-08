@@ -13,7 +13,7 @@ from hepflow.compiler.context import CompileContext
 from hepflow.compiler.workflow_config import resolve_workflow_config
 
 
-def _project(tmp_path: Path) -> Path:
+def _profile_project(tmp_path: Path) -> Path:
     profiles = tmp_path / ".hepflow" / "profiles"
     profiles.mkdir(parents=True)
     (profiles / "base.yaml").write_text(
@@ -45,7 +45,7 @@ def _count_reads(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
 def test_every_profile_is_read_once_per_compile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root = _project(tmp_path)
+    root = _profile_project(tmp_path)
     reads = _count_reads(monkeypatch)
     context = CompileContext.from_workflow_path(root / "wf.yaml", root)
 

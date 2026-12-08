@@ -7,15 +7,15 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.runtime.test_partition_records import _compile_with_writer
+from tests.dataset_runs import compile_datasets, compile_with_writer
 
 from hepflow.api import PartitionAccountingError, read_partition_runs, run_plan_file
 
 
-def _run(
+def _run_beta(
     tmp_path: Path, toy_workflow: dict[str, Any], numbers: list[int] | None = None
 ) -> Path:
-    out, plan = _compile_with_writer(tmp_path, toy_workflow)
+    out, plan = compile_with_writer(tmp_path, toy_workflow)
     run_plan_file(plan, outdir=out, dataset="beta", partition_numbers=numbers)
     return out
 
@@ -31,7 +31,7 @@ def _file(out: Path, number: int) -> Path:
 def test_summaries_list_their_output_files(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
 
     summary = yaml.safe_load(_summary_file(out, 2).read_text())
 
@@ -42,7 +42,7 @@ def test_summaries_list_their_output_files(
 
 
 def test_a_complete_run_validates(tmp_path: Path, toy_workflow: dict[str, Any]) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
 
     runs = read_partition_runs(out / "runs" / "beta")
 
@@ -55,7 +55,7 @@ def test_a_complete_run_validates(tmp_path: Path, toy_workflow: dict[str, Any]) 
 def test_a_removed_summary_reports_the_missing_number(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
     _summary_file(out, 2).unlink()
 
     with pytest.raises(
@@ -67,7 +67,7 @@ def test_a_removed_summary_reports_the_missing_number(
 def test_a_missing_number_is_returned_when_partial_is_allowed(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow, [1, 3])
+    out = _run_beta(tmp_path, toy_workflow, [1, 3])
 
     with pytest.raises(
         PartitionAccountingError, match=r"missing partitions: 2 of 1\.\.3"
@@ -82,7 +82,7 @@ def test_a_missing_number_is_returned_when_partial_is_allowed(
 def test_an_extra_partition_fails_even_when_partial_is_allowed(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
     shutil.copytree(out / "runs" / "beta" / "3", out / "runs" / "beta" / "4")
     path = _summary_file(out, 4)
     path.write_text(path.read_text().replace("partition: 3", "partition: 4"))
@@ -94,7 +94,7 @@ def test_an_extra_partition_fails_even_when_partial_is_allowed(
 def test_a_summary_of_another_manifest_fails(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
     path = _summary_file(out, 1)
     summary = yaml.safe_load(path.read_text())
     summary["manifest_hash"] = "0" * 64
@@ -105,7 +105,7 @@ def test_a_summary_of_another_manifest_fails(
 
 
 def test_a_failed_partition_fails(tmp_path: Path, toy_workflow: dict[str, Any]) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
     path = _summary_file(out, 1)
     path.write_text(path.read_text().replace("success: true", "success: false"))
 
@@ -118,7 +118,7 @@ def test_a_failed_partition_fails(tmp_path: Path, toy_workflow: dict[str, Any]) 
 def test_an_output_that_differs_from_its_summary_is_named(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
     _file(out, 2).write_bytes(b"from another attempt, longer than before")
     _file(out, 3).unlink()
 
@@ -133,7 +133,7 @@ def test_an_output_that_differs_from_its_summary_is_named(
 def test_adler32_catches_a_changed_file_of_the_same_size(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
     with pytest.raises(PartitionAccountingError, match="no adler32 in the summary"):
         read_partition_runs(out / "runs" / "beta", verify="adler32")
     for number in (1, 2, 3):
@@ -156,7 +156,7 @@ def test_adler32_catches_a_changed_file_of_the_same_size(
 def test_a_leftover_temporary_file_is_reported(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    out = _run(tmp_path, toy_workflow)
+    out = _run_beta(tmp_path, toy_workflow)
     _file(out, 2).with_name("2.tmp-2026-11-19T140322Z-a3f9.toy").write_bytes(b"x")
 
     with pytest.raises(PartitionAccountingError, match="leftover temporary file"):
@@ -166,9 +166,8 @@ def test_a_leftover_temporary_file_is_reported(
 def test_a_run_without_data_files_is_complete(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    from tests.runtime.test_partition_records import _compile  # noqa: PLC0415
 
-    out, plan = _compile(tmp_path, toy_workflow, "beta")
+    out, plan = compile_datasets(tmp_path, toy_workflow, "beta")
     run_plan_file(plan, outdir=out, dataset="beta")
 
     runs = read_partition_runs(out / "runs" / "beta")

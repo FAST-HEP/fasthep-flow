@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from typing import Any, Literal, cast
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
 from hepflow.runtime import engine, nodes
@@ -77,9 +78,8 @@ def _toy_node(
     params: dict[str, Any] = {} if when is None else {"when": when}
     if global_transform:
         outputs = {"out": "histogram"}
-    return ExecutionNode(
-        id=node_id,
-        graph_node_id=node_id,
+    return execution_node(
+        node_id,
         role=role,
         impl=f"toy.{role}",
         inputs=[

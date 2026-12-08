@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.model.io import ArtifactManifest, ArtifactReference, OutputResult
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
@@ -62,7 +63,7 @@ def test_artifact_merge_produces_ordered_dataset_manifest_without_file_io() -> N
 
     manifest = merge_artifact_products(
         values,
-        node=_node(),
+        node=_sink_node(),
         output_name="artifact",
         dataset_name="data",
     )
@@ -89,7 +90,7 @@ def test_artifact_merge_flattens_nested_manifests() -> None:
 
     manifest = merge_artifact_products(
         [first, second],
-        node=_node(),
+        node=_sink_node(),
         output_name="artifact",
         dataset_name="data",
     )
@@ -104,7 +105,7 @@ def test_artifact_global_merge_preserves_dataset_identity() -> None:
             _reference(dataset="mc", partition_index=0),
             _reference(dataset="data", partition_index=0),
         ],
-        node=_node(),
+        node=_sink_node(),
         output_name="artifact",
         dataset_name=None,
     )
@@ -135,7 +136,7 @@ def test_artifact_merge_rejects_incompatible_sets() -> None:
         with pytest.raises(ValueError, match=message):
             merge_artifact_products(
                 [left, right],
-                node=_node(),
+                node=_sink_node(),
                 output_name="artifact",
                 dataset_name="data",
             )
@@ -153,16 +154,13 @@ def test_output_result_is_artifact_reference_compatibility_adapter() -> None:
 def test_writer_manifest_accepts_dataset_artifact_manifest(tmp_path) -> None:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="write.Selected",
-            graph_node_id="write.Selected",
+        execution_node(
+            "write.Selected",
             role="sink",
             impl="root_tree",
             inputs=[
                 PlanInputRef(
-                    node_id="stage.Selected",
-                    output_name="stream",
-                    input_name="target",
+                    node_id="stage.Selected", output_name="stream", input_name="target"
                 )
             ],
             outputs={"artifact": "artifact"},
@@ -251,10 +249,9 @@ def _writer_reference(
     )
 
 
-def _node() -> ExecutionNode:
-    return ExecutionNode(
-        id="write.Selected",
-        graph_node_id="write.Selected",
+def _sink_node() -> ExecutionNode:
+    return execution_node(
+        "write.Selected",
         role="sink",
         impl="root_tree",
         outputs={"artifact": "artifact"},

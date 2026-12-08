@@ -5,9 +5,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import execution_node
 
 from hepflow.api import compile_workflow_file, run_plan_file
-from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.model.plan import ExecutionPlan
 from hepflow.runtime import nodes
 from hepflow.utils import write_yaml
 
@@ -71,9 +72,8 @@ def test_partition_dataset_and_run_end_sink_timing(
 def test_a_source_reads_metadata_only_for_the_datasets_the_compiler_listed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    node = ExecutionNode(
-        id="read.events",
-        graph_node_id="read.events",
+    node = execution_node(
+        "read.events",
         role="source",
         impl="root_tree",
         outputs={"stream": "event_stream"},

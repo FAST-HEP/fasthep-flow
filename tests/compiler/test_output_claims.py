@@ -5,11 +5,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import plan_from
 
 from hepflow.api import compile_workflow_file
 from hepflow.build_layout import partition_output_roots
-from hepflow.compiler.normalize import normalize_workflow
-from hepflow.compiler.plan import build_plan_from_normalized
 from hepflow.utils import write_yaml
 
 
@@ -23,7 +22,7 @@ def test_duplicate_attached_render_out_fails(toy_registry: dict[str, Any]) -> No
     )
 
     with pytest.raises(ValueError, match=r"RecoilDebug\.png") as exc:
-        build_plan_from_normalized(normalize_workflow(workflow))
+        plan_from(workflow)
 
     message = str(exc.value)
     assert "render.Hist.0" in message
@@ -40,7 +39,7 @@ def test_different_render_paths_compile(toy_registry: dict[str, Any]) -> None:
         ],
     )
 
-    _graph, plan = build_plan_from_normalized(normalize_workflow(workflow))
+    plan = plan_from(workflow)
 
     assert {"render.Hist.0", "render.Hist.1"} <= set(plan.node_index)
 
@@ -57,7 +56,7 @@ def test_normalized_equivalent_render_paths_fail(
     )
 
     with pytest.raises(ValueError, match=r"artifacts/plots/plots/a\.png") as exc:
-        build_plan_from_normalized(normalize_workflow(workflow))
+        plan_from(workflow)
 
     assert "render.Hist.0" in str(exc.value)
     assert "render.Hist.1" in str(exc.value)
@@ -69,7 +68,7 @@ def test_render_expansion_output_collision_fails(
     workflow = _workflow_with_top_level_render_variations(toy_registry)
 
     with pytest.raises(ValueError, match=r"RecoilDebug\.png") as exc:
-        build_plan_from_normalized(normalize_workflow(workflow))
+        plan_from(workflow)
 
     message = str(exc.value)
     assert "render.RecoilRender_nominal.0" in message
@@ -86,7 +85,7 @@ def test_static_sink_path_collision_fails(toy_registry: dict[str, Any]) -> None:
     )
 
     with pytest.raises(ValueError, match=r"artifacts/files/events\.json") as exc:
-        build_plan_from_normalized(normalize_workflow(workflow))
+        plan_from(workflow)
 
     assert "write.Scale.0" in str(exc.value)
     assert "write.Scale.1" in str(exc.value)
@@ -103,9 +102,7 @@ def test_partition_writer_generated_part_paths_remain_valid(
         ],
     )
 
-    _graph, plan = build_plan_from_normalized(
-        normalize_workflow(workflow), chunk_size=5
-    )
+    plan = plan_from(workflow, chunk_size=5)
 
     assert {"write.Scale.0", "write.Scale.1"} <= set(plan.node_index)
     assert len(plan.partitions) == 2
@@ -125,7 +122,7 @@ def test_partition_writer_manifest_identity_collision_fails(
     with pytest.raises(
         ValueError, match=r"artifacts/files/events/manifest\.json"
     ) as exc:
-        build_plan_from_normalized(normalize_workflow(workflow), chunk_size=5)
+        plan_from(workflow, chunk_size=5)
 
     assert "write.Scale.0" in str(exc.value)
     assert "write.Scale.1" in str(exc.value)
@@ -134,8 +131,8 @@ def test_partition_writer_manifest_identity_collision_fails(
 def _roots_for_writes(
     registry: dict[str, Any], writes: list[dict[str, Any]]
 ) -> tuple[list[str], list[str]]:
-    _graph, plan = build_plan_from_normalized(
-        normalize_workflow(_workflow_with_static_writes(registry, writes)),
+    plan = plan_from(
+        _workflow_with_static_writes(registry, writes),
         chunk_size=5,
     )
     datasets = list(dict.fromkeys(partition.dataset for partition in plan.partitions))
@@ -202,7 +199,7 @@ def test_reserved_run_artifact_collision_fails(toy_registry: dict[str, Any]) -> 
     )
 
     with pytest.raises(ValueError, match="reserved run artifact") as exc:
-        build_plan_from_normalized(normalize_workflow(workflow))
+        plan_from(workflow)
 
     assert "compile/plan.yaml" in str(exc.value)
     assert "render.Hist.0" in str(exc.value)

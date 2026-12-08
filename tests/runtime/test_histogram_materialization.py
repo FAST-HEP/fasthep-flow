@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Any
 
 import networkx as nx
+from tests.builders import execution_node
 
 from hepflow.build_layout import ensure_build_layout
 from hepflow.compiler.artifacts import write_compile_artifacts
 from hepflow.model.io import OutputResult
 from hepflow.model.plan import (
-    ExecutionNode,
     ExecutionPartition,
     ExecutionPlan,
     PlanInputRef,
@@ -78,9 +78,8 @@ def test_operation_result_products_are_stored_by_output_name() -> None:
 def test_final_product_materialization_goes_through_handler(tmp_path: Path) -> None:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="stage.NumberMuons",
-            graph_node_id="stage.NumberMuons",
+        execution_node(
+            "stage.NumberMuons",
             role="transform",
             impl="hep.hist",
             outputs={"hist": "histogram"},
@@ -170,9 +169,8 @@ def test_materialized_product_bindings_are_context_not_value_mutation(
         }
     )
     plan.add_node(
-        ExecutionNode(
-            id="stage.Product",
-            graph_node_id="stage.Product",
+        execution_node(
+            "stage.Product",
             role="transform",
             impl="toy.product",
             outputs={"product": "toy_product"},
@@ -180,16 +178,13 @@ def test_materialized_product_bindings_are_context_not_value_mutation(
         )
     )
     plan.add_node(
-        ExecutionNode(
-            id="render.Report.0",
-            graph_node_id="render.Report.0",
+        execution_node(
+            "render.Report.0",
             role="sink",
             impl="toy.capture_products",
             inputs=[
                 PlanInputRef(
-                    node_id="stage.Product",
-                    output_name="product",
-                    input_name="target",
+                    node_id="stage.Product", output_name="product", input_name="target"
                 )
             ],
             outputs={"artifact": "artifact"},
@@ -249,9 +244,8 @@ def test_writer_manifests_emit_generic_provenance_records(tmp_path: Path) -> Non
     ensure_build_layout(tmp_path)
     plan = ExecutionPlan(provenance={"run_id": "run-123"})
     plan.add_node(
-        ExecutionNode(
-            id="write.SelectedEvents.0",
-            graph_node_id="write.SelectedEvents.0",
+        execution_node(
+            "write.SelectedEvents.0",
             role="sink",
             impl="root_tree",
             inputs=[
@@ -480,9 +474,8 @@ def test_generic_output_result_gets_provenance_record(tmp_path: Path) -> None:
     ensure_build_layout(tmp_path)
     plan = ExecutionPlan(provenance={"run_id": "run-456"})
     plan.add_node(
-        ExecutionNode(
-            id="render.SelectedEvents.0",
-            graph_node_id="render.SelectedEvents.0",
+        execution_node(
+            "render.SelectedEvents.0",
             role="sink",
             impl="hep.render.hist1d",
             inputs=[
@@ -628,9 +621,8 @@ def _accumulate(
 def test_partition_product_merge_goes_through_handler() -> None:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="stage.NumberMuons",
-            graph_node_id="stage.NumberMuons",
+        execution_node(
+            "stage.NumberMuons",
             role="transform",
             impl="hep.hist",
             outputs={"hist": "histogram"},
@@ -663,9 +655,8 @@ def test_partition_product_merge_goes_through_handler() -> None:
 def test_dataset_event_stream_merge_goes_through_handler() -> None:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="stage.SelectedEvents",
-            graph_node_id="stage.SelectedEvents",
+        execution_node(
+            "stage.SelectedEvents",
             role="transform",
             impl="test.transform",
             outputs={"stream": "event_stream"},
@@ -705,9 +696,8 @@ def test_dataset_event_stream_merge_goes_through_handler() -> None:
 def test_render_spec_does_not_define_histogram_product_contract(tmp_path: Path) -> None:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="stage.NumberMuons",
-            graph_node_id="stage.NumberMuons",
+        execution_node(
+            "stage.NumberMuons",
             role="transform",
             impl="hep.hist",
             outputs={"hist": "histogram"},
@@ -715,26 +705,20 @@ def test_render_spec_does_not_define_histogram_product_contract(tmp_path: Path) 
         )
     )
     plan.add_node(
-        ExecutionNode(
-            id="render.NumberMuons.0",
-            graph_node_id="render.NumberMuons.0",
+        execution_node(
+            "render.NumberMuons.0",
             role="sink",
             impl="hep.render.heatmap2d",
             inputs=[
                 PlanInputRef(
-                    node_id="stage.NumberMuons",
-                    output_name="hist",
-                    input_name="target",
+                    node_id="stage.NumberMuons", output_name="hist", input_name="target"
                 )
             ],
             params={
                 "out": "NumberMuons_heatmap",
                 "spec": {
                     "op": "hep.render.heatmap2d",
-                    "axes": {
-                        "x": {"name": "x"},
-                        "y": {"name": "y"},
-                    },
+                    "axes": {"x": {"name": "x"}, "y": {"name": "y"}},
                 },
             },
         )
@@ -753,9 +737,8 @@ def test_render_spec_does_not_define_histogram_product_contract(tmp_path: Path) 
 def test_render_spec_does_not_define_cutflow_product_contract(tmp_path: Path) -> None:
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="stage.EventSelection",
-            graph_node_id="stage.EventSelection",
+        execution_node(
+            "stage.EventSelection",
             role="transform",
             impl="hep.selection.cutflow",
             outputs={"stream": "event_stream", "cutflow": "cutflow"},
@@ -763,9 +746,8 @@ def test_render_spec_does_not_define_cutflow_product_contract(tmp_path: Path) ->
         )
     )
     plan.add_node(
-        ExecutionNode(
-            id="render.EventSelection.0",
-            graph_node_id="render.EventSelection.0",
+        execution_node(
+            "render.EventSelection.0",
             role="sink",
             impl="hep.render.cutflow_csv",
             inputs=[
@@ -833,12 +815,8 @@ def test_dataset_then_global_accumulation_equals_one_flat_merge() -> None:
     """
     plan = ExecutionPlan()
     plan.add_node(
-        ExecutionNode(
-            id="stage.H",
-            graph_node_id="stage.H",
-            role="transform",
-            impl="hep.hist",
-            outputs={"hist": "histogram"},
+        execution_node(
+            "stage.H", role="transform", impl="hep.hist", outputs={"hist": "histogram"}
         )
     )
     registry = RuntimeRegistry(

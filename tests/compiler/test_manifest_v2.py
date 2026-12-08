@@ -9,6 +9,7 @@ from typing import Any
 import networkx as nx
 import pytest
 import yaml
+from tests.bundle_helpers import read_manifest
 
 from hepflow.api import compile_workflow_file
 from hepflow.compiler import bundle as bundle_module
@@ -41,7 +42,7 @@ V2_KEYS = [
 _TOY = "tests.toy_components.compile_hooks"
 
 
-def _project(
+def _hooked_project(
     tmp_path: Path,
     toy_workflow: dict[str, Any],
     extra_hooks: dict[str, Any] | None = None,
@@ -64,11 +65,6 @@ def _project(
     return entry
 
 
-def _manifest(compile_dir: Path) -> dict[str, Any]:
-    text = (compile_dir / "inputs.manifest.yaml").read_text(encoding="utf-8")
-    return yaml.safe_load(text)
-
-
 def _set_clock(monkeypatch: pytest.MonkeyPatch, when: datetime) -> None:
     class _Clock(datetime):
         @classmethod
@@ -81,14 +77,14 @@ def _set_clock(monkeypatch: pytest.MonkeyPatch, when: datetime) -> None:
 def test_manifest_version_2_keys_in_order(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     out = tmp_path / "build"
 
     compile_workflow_file(
         entry, outdir=out, root=entry.parent, chunk_size=7, invocation={"tool": "t"}
     )
 
-    manifest = _manifest(out / "compile")
+    manifest = read_manifest(out / "compile")
     assert list(manifest) == V2_KEYS
     assert manifest["version"] == 2
     assert manifest["plan_hash"] == plan_hash(
@@ -106,12 +102,12 @@ def test_manifest_version_2_keys_in_order(
 def test_software_listed_not_inlined(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     out = tmp_path / "build"
 
     compile_workflow_file(entry, outdir=out, root=entry.parent)
 
-    manifest = _manifest(out / "compile")
+    manifest = read_manifest(out / "compile")
     data = (out / "compile" / "software.json").read_bytes()
     assert manifest["software"] == {
         "path": "software.json",
@@ -125,7 +121,7 @@ def test_software_listed_not_inlined(
 def test_bundle_id_stable_across_outdirs_and_time(
     tmp_path: Path, toy_workflow: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
 
     _set_clock(monkeypatch, datetime(2026, 1, 1, tzinfo=UTC))
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
@@ -134,8 +130,8 @@ def test_bundle_id_stable_across_outdirs_and_time(
         entry, outdir=tmp_path / "b", root=entry.parent, invocation={"tool": "cli"}
     )
 
-    first = _manifest(tmp_path / "a" / "compile")
-    second = _manifest(tmp_path / "b" / "compile")
+    first = read_manifest(tmp_path / "a" / "compile")
+    second = read_manifest(tmp_path / "b" / "compile")
     assert first["invocation"]["timestamp"] != second["invocation"]["timestamp"]
     assert first["invocation"]["outdir"] != second["invocation"]["outdir"]
     assert first["bundle_id"] == second["bundle_id"]
@@ -144,15 +140,15 @@ def test_bundle_id_stable_across_outdirs_and_time(
 def test_bundle_id_changes_with_an_input_file(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
 
     include = entry.parent / "parts" / "sources.yaml"
     include.write_text(include.read_text(encoding="utf-8") + "# edited\n")
     compile_workflow_file(entry, outdir=tmp_path / "b", root=entry.parent)
 
-    first = _manifest(tmp_path / "a" / "compile")
-    second = _manifest(tmp_path / "b" / "compile")
+    first = read_manifest(tmp_path / "a" / "compile")
+    second = read_manifest(tmp_path / "b" / "compile")
     assert first["bundle_id"] != second["bundle_id"]
 
 
@@ -172,7 +168,7 @@ def test_systematics_each_variation_has_a_manifest(
             }
         ],
     }
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
     out = tmp_path / "build"
 
     compile_workflow_file(entry, outdir=out, root=entry.parent, chunk_size=5)
@@ -180,7 +176,7 @@ def test_systematics_each_variation_has_a_manifest(
     ids = set()
     for variation in ("nominal", "trigger_eff_up"):
         compile_dir = out / "compile" / variation
-        manifest = _manifest(compile_dir)
+        manifest = read_manifest(compile_dir)
         assert list(manifest) == V2_KEYS
         assert manifest["plan_hash"] == plan_hash(
             compile_dir / "plan.yaml", str(entry.parent)
@@ -213,7 +209,7 @@ def test_no_software_hook_gives_null(tmp_path: Path) -> None:
         plan=plan, graph=nx.DiGraph(), outdir=tmp_path, normalized={"sources": {}}
     )
 
-    manifest = _manifest(tmp_path / "compile")
+    manifest = read_manifest(tmp_path / "compile")
     assert list(manifest) == V2_KEYS
     assert manifest["software"] is None
     assert "flow.software" not in [record["name"] for record in manifest["hooks"]]
@@ -229,7 +225,7 @@ def test_stale_software_json_is_not_listed(tmp_path: Path) -> None:
         plan=plan, graph=nx.DiGraph(), outdir=tmp_path, normalized={"sources": {}}
     )
 
-    assert _manifest(tmp_path / "compile")["software"] is None
+    assert read_manifest(tmp_path / "compile")["software"] is None
 
 
 def test_bundle_id_ignores_invocation_and_volatile_keys() -> None:
@@ -262,7 +258,7 @@ def test_hook_params_are_copied_and_made_yaml_safe(tmp_path: Path) -> None:
 
     write_inputs_manifest(tmp_path, root="/r", inputs=[], hooks=hooks)
 
-    written = _manifest(tmp_path)["hooks"][0]["params"]
+    written = read_manifest(tmp_path)["hooks"][0]["params"]
     assert written == {
         "nested": {"p": "/x"},
         "items": [1, 2],
@@ -278,13 +274,13 @@ def test_bundle_id_ignores_outdir_dependent_hook_artifacts(
         "spec": f"{_TOY}:OUTDIR_ARTIFACT_HOOK_SPEC",
         "impl": f"{_TOY}:outdir_artifact_hook",
     }
-    entry = _project(tmp_path, toy_workflow, {"toy.outdir_artifact": hook})
+    entry = _hooked_project(tmp_path, toy_workflow, {"toy.outdir_artifact": hook})
 
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
     compile_workflow_file(entry, outdir=tmp_path / "b", root=entry.parent)
 
-    first = _manifest(tmp_path / "a" / "compile")
-    second = _manifest(tmp_path / "b" / "compile")
+    first = read_manifest(tmp_path / "a" / "compile")
+    second = read_manifest(tmp_path / "b" / "compile")
 
     def artifact(manifest: dict[str, Any]) -> dict[str, Any]:
         (record,) = [r for r in manifest["hooks"] if r["name"] == "toy.outdir_artifact"]
@@ -298,15 +294,15 @@ def test_bundle_id_ignores_outdir_dependent_hook_artifacts(
 def test_software_json_still_changes_bundle_id(
     tmp_path: Path, toy_workflow: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    entry = _project(tmp_path, toy_workflow)
+    entry = _hooked_project(tmp_path, toy_workflow)
 
     monkeypatch.setattr(software_module, "python_info", lambda: {"version": "3.0"})
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
     monkeypatch.setattr(software_module, "python_info", lambda: {"version": "3.1"})
     compile_workflow_file(entry, outdir=tmp_path / "b", root=entry.parent)
 
-    first = _manifest(tmp_path / "a" / "compile")
-    second = _manifest(tmp_path / "b" / "compile")
+    first = read_manifest(tmp_path / "a" / "compile")
+    second = read_manifest(tmp_path / "b" / "compile")
     assert first["software"]["sha256"] != second["software"]["sha256"]
     assert first["bundle_id"] != second["bundle_id"]
 
@@ -327,12 +323,12 @@ def test_bundle_id_counts_hook_artifact_names_not_hashes() -> None:
 def test_failed_recompile_removes_the_old_manifest(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    good = _project(tmp_path / "good", deepcopy(toy_workflow))
+    good = _hooked_project(tmp_path / "good", deepcopy(toy_workflow))
     failing = {
         "spec": f"{_TOY}:FAILING_AFTER_COMPILE_HOOK_SPEC",
         "impl": f"{_TOY}:failing_compile_hook",
     }
-    bad = _project(tmp_path / "bad", toy_workflow, {"toy.fail": failing})
+    bad = _hooked_project(tmp_path / "bad", toy_workflow, {"toy.fail": failing})
     out = tmp_path / "build"
 
     compile_workflow_file(good, outdir=out, root=good.parent)

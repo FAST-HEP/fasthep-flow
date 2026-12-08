@@ -19,7 +19,7 @@ def test_reporter_state_machine_timing_and_serialization() -> None:
     clock = _Clock()
     sink = _CollectSink()
     reporter = ProgressReporter(
-        [_partition("a")],
+        [_partition_with_id("a")],
         run_id="run-1",
         sinks=[sink],
         wall_clock=clock.wall,
@@ -112,7 +112,7 @@ def test_reporter_nonblocking_and_sink_failure_isolated() -> None:
 
 def test_reporter_concurrent_transitions_have_unique_sequences() -> None:
     sink = _CollectSink()
-    partitions = [_partition(f"p{i}") for i in range(20)]
+    partitions = [_partition_with_id(f"p{i}") for i in range(20)]
     reporter = ProgressReporter(partitions, sinks=[sink])
     reporter.run_started()
 
@@ -256,7 +256,7 @@ class _FailingSink:
         raise RuntimeError("boom")
 
 
-def _partition(partition_id: str) -> ExecutionPartition:
+def _partition_with_id(partition_id: str) -> ExecutionPartition:
     return ExecutionPartition(
         id=partition_id,
         dataset="dataset",

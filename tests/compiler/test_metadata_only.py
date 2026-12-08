@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from tests.builders import execution_node
 
 import hepflow.compiler.metadata_only as module
 from hepflow.compiler.metadata_only import apply_metadata_only_to_sources
@@ -58,9 +59,8 @@ def _source_plan(nodes: list[ExecutionNode]) -> ExecutionPlan:
     plan.registry = REGISTRY
     plan.context = {"datasets": {MC["name"]: MC, DATA["name"]: DATA}}
     plan.add_node(
-        ExecutionNode(
-            id="read.events",
-            graph_node_id="read.events",
+        execution_node(
+            "read.events",
             role="source",
             impl="root_tree",
             outputs={"stream": "event_stream"},
@@ -72,9 +72,8 @@ def _source_plan(nodes: list[ExecutionNode]) -> ExecutionPlan:
 
 
 def _observer(upstream: str, *, node_id: str = "observe.schema") -> ExecutionNode:
-    return ExecutionNode(
-        id=node_id,
-        graph_node_id=node_id,
+    return execution_node(
+        node_id,
         role="observer",
         impl="hep.schema_snapshot",
         inputs=[
@@ -91,9 +90,8 @@ def _transform(
     meta: dict[str, Any] | None = None,
     node_id: str = "stage.Derived",
 ) -> ExecutionNode:
-    return ExecutionNode(
-        id=node_id,
-        graph_node_id=node_id,
+    return execution_node(
+        node_id,
         role="transform",
         impl="hep.define",
         inputs=[

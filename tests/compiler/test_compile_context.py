@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import execution_node, plan_from
 
 from hepflow.api import compile_workflow_file
 from hepflow.compiler.context import CompileContext
@@ -13,7 +14,7 @@ from hepflow.compiler.hooks.runner import run_parameter_hook_chains_for_node
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_plan_context, build_plan_from_normalized
 from hepflow.model.component_spec import RuntimeComponentSpec
-from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.model.plan import ExecutionPlan
 from hepflow.utils import write_yaml
 
 
@@ -122,13 +123,7 @@ def _run_hook(compile_context: CompileContext | None) -> dict[str, Any]:
         kind="transform",
         params={"p": {"hooks": [{"name": "toy.record_context"}]}},
     )
-    node = ExecutionNode(
-        id="stage.A",
-        graph_node_id="stage.A",
-        role="transform",
-        impl="toy.x",
-        params={"p": "v"},
-    )
+    node = execution_node("stage.A", role="transform", impl="toy.x", params={"p": "v"})
 
     provenance = run_parameter_hook_chains_for_node(
         node=node,
@@ -206,7 +201,7 @@ def test_plan_from_an_old_normalized_file_records_the_entry_dir_as_root(
 def test_plan_without_a_workflow_path_has_no_context_keys(
     toy_workflow: dict[str, Any],
 ) -> None:
-    _graph, plan = build_plan_from_normalized(normalize_workflow(toy_workflow))
+    plan = plan_from(toy_workflow)
 
     assert "workflow_path" not in plan.context
     assert "project_root" not in plan.context

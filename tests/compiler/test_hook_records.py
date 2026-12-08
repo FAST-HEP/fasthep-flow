@@ -18,7 +18,7 @@ from hepflow.registry.defaults import (
 _TOY = "tests.toy_components.compile_hooks"
 
 
-def _plan() -> ExecutionPlan:
+def _hook_plan() -> ExecutionPlan:
     return ExecutionPlan(
         context={"datasets": {"data": {"name": "data", "files": ["data.root"]}}},
         registry={
@@ -44,7 +44,7 @@ def _plan() -> ExecutionPlan:
 def test_run_compile_hooks_appends_records(tmp_path: Path) -> None:
     records: list[dict[str, Any]] = []
     run_compile_hooks(
-        plan=_plan(),
+        plan=_hook_plan(),
         normalized={},
         build_paths=BuildPaths(root=tmp_path),
         when="after_datasets",
@@ -69,7 +69,10 @@ def test_run_compile_hooks_appends_records(tmp_path: Path) -> None:
 def test_write_compile_artifacts_returns_hashed_records(tmp_path: Path) -> None:
     ensure_build_layout(tmp_path)
     records = write_compile_artifacts(
-        plan=_plan(), graph=nx.DiGraph(), outdir=tmp_path, normalized={"sources": {}}
+        plan=_hook_plan(),
+        graph=nx.DiGraph(),
+        outdir=tmp_path,
+        normalized={"sources": {}},
     )
     assert [r["name"] for r in records] == ["toy.dataset_metadata", "toy.silent"]
     meta, silent = records
@@ -83,7 +86,7 @@ def test_write_compile_artifacts_returns_hashed_records(tmp_path: Path) -> None:
 
 
 def test_plan_artifacts_records_keep_run_order_across_phases(tmp_path: Path) -> None:
-    plan = _plan()
+    plan = _hook_plan()
     plan.registry = merge_registry_config(
         default_runtime_registry_config(), plan.registry
     )
