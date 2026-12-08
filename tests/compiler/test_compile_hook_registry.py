@@ -12,22 +12,13 @@ from hepflow.compiler.hooks.registry import resolve_compile_hook
 from hepflow.compiler.hooks.runner import run_single_parameter_hook
 
 
-def test_compile_hook_registry_resolves_parameter_hook() -> None:
-    hook = resolve_compile_hook(
-        _hook_registry(), "flow.expand_field_glob", kind="parameter"
-    )
+@pytest.mark.parametrize(
+    "name", ["flow.expand_field_glob", "flow.expand_mapping_matrix"]
+)
+def test_compile_hook_registry_resolves_parameter_hook(name: str) -> None:
+    hook = resolve_compile_hook(_hook_registry(), name, kind="parameter")
 
-    assert hook.name == "flow.expand_field_glob"
-    assert hook.kind == "parameter"
-    assert callable(hook.impl)
-
-
-def test_compile_hook_registry_resolves_mapping_matrix_hook() -> None:
-    hook = resolve_compile_hook(
-        _hook_registry(), "flow.expand_mapping_matrix", kind="parameter"
-    )
-
-    assert hook.name == "flow.expand_mapping_matrix"
+    assert hook.name == name
     assert hook.kind == "parameter"
     assert callable(hook.impl)
 
