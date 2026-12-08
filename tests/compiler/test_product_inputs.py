@@ -182,8 +182,8 @@ def test_global_side_product_bound_as_stream_fails_during_compilation() -> None:
                 "transforms": {
                     **toy_product_registry()["transforms"],
                     "hep.hist": {
-                        "spec": "tests.toy_components.transforms:TOY_HIST_SPEC",
-                        "impl": "tests.toy_components.transforms:run_toy_hist",
+                        "spec": "tests.toy_components.products:TOY_HIST_SPEC",
+                        "impl": "tests.toy_components.products:run_toy_hist",
                     },
                 },
             },

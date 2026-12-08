@@ -8,10 +8,6 @@
     "file::src/hepflow/compiler/dependency_rules.py": 617,
     "file::src/hepflow/compiler/lower_graph.py": 824,
     "file::src/hepflow/compiler/stream_flow.py": 988,
-    "file::tests/runtime/test_histogram_materialization.py": 843,
-    "file::tests/runtime/test_hooks_data_flow.py": 626,
-    "file::tests/runtime/test_partition_boundary.py": 1123,
-    "file::tests/toy_components/transforms.py": 639,
     "lines::src/hepflow/api.py::normalise_workflow_file": 90,
     "lines::src/hepflow/api.py::run_plan_file": 134,
     "lines::src/hepflow/compiler/artifacts.py::write_plan_artifacts": 81,
@@ -25,9 +21,7 @@
     "lines::src/hepflow/compiler/unit_artifacts.py::_build_unit": 85,
     "lines::src/hepflow/model/workflow.py::__post_init__": 97,
     "lines::src/hepflow/runtime/engine.py::execute_plan_locally": 247,
-    "lines::src/hepflow/runtime/provenance/artifact.py::write_artifact_provenance_records": 96,
-    "lines::tests/runtime/test_histogram_materialization.py::test_writer_manifests_emit_generic_provenance_records": 228,
-    "lines::tests/runtime/test_partition_boundary.py::test_product_accumulator_merges_artifacts_and_writer_manifests_list_them": 97
+    "lines::src/hepflow/runtime/provenance/artifact.py::write_artifact_provenance_records": 96
   },
   "dead-code": {
     "src/hepflow/build_layout.py::function cutflows_dir": 1,

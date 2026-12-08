@@ -23,8 +23,8 @@ def _sourceless_registry() -> dict[str, Any]:
     return {
         "transforms": {
             "toy.product": {
-                "spec": "tests.toy_components.transforms:TOY_PRODUCT_SPEC",
-                "impl": "tests.toy_components.transforms:run_toy_product",
+                "spec": "tests.toy_components.products:TOY_PRODUCT_SPEC",
+                "impl": "tests.toy_components.products:run_toy_product",
             },
             "toy.scale": {
                 "spec": "tests.toy_components.transforms:TOY_SCALE_SPEC",
