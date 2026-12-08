@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from tests.builders import plan_from, source_workflow
+from tests.builders import plan_from, scale_doc, source_workflow, stage_doc
 
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_plan_from_normalized
@@ -171,7 +171,7 @@ def test_global_observer_is_rejected_in_per_dataset_mode(
 ) -> None:
     workflow = _two_dataset_workflow(
         toy_registry,
-        stages=[{"id": "Scale", "op": "toy.scale", "params": {"factor": 2}}],
+        stages=[scale_doc("Scale", factor=2)],
         observers=[{"kind": "toy.observe", "at": ["read.events"]}],
     )
 
@@ -185,12 +185,12 @@ def test_run_end_sink_is_rejected_in_per_dataset_mode(
     workflow = _two_dataset_workflow(
         toy_registry,
         stages=[
-            {
-                "id": "Scale",
-                "op": "toy.scale",
-                "params": {"factor": 2},
-                "write": [{"kind": "toy.write", "path": "out.json", "when": "run_end"}],
-            }
+            stage_doc(
+                "Scale",
+                "toy.scale",
+                {"factor": 2},
+                write=[{"kind": "toy.write", "path": "out.json", "when": "run_end"}],
+            )
         ],
     )
 
@@ -204,14 +204,14 @@ def test_partition_end_writer_is_accepted_in_per_dataset_mode(
     workflow = _two_dataset_workflow(
         toy_registry,
         stages=[
-            {
-                "id": "Scale",
-                "op": "toy.scale",
-                "params": {"factor": 2},
-                "write": [
+            stage_doc(
+                "Scale",
+                "toy.scale",
+                {"factor": 2},
+                write=[
                     {"kind": "toy.write", "path": "out.json", "when": "partition_end"}
                 ],
-            }
+            )
         ],
     )
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import stage_doc
 
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.normalize import normalize_workflow
@@ -21,31 +22,31 @@ def test_reports_normalize_to_workflow_model() -> None:
                 ]
             },
             "reports": [
-                {
-                    "id": "provenance",
-                    "op": "hep.report.template",
-                    "source": "provenance",
-                    "template": "hep.provenance.default",
-                    "outputs": [
+                stage_doc(
+                    "provenance",
+                    "hep.report.template",
+                    source="provenance",
+                    template="hep.provenance.default",
+                    outputs=[
                         {"path": "reports/provenance.md", "format": "markdown"},
                         {"path": "reports/provenance.html", "format": "html"},
                     ],
-                }
+                )
             ],
         }
     )
 
     assert normalized["reports"] == [
-        {
-            "id": "provenance",
-            "op": "hep.report.template",
-            "source": "provenance",
-            "template": "hep.provenance.default",
-            "outputs": [
+        stage_doc(
+            "provenance",
+            "hep.report.template",
+            source="provenance",
+            template="hep.provenance.default",
+            outputs=[
                 {"path": "reports/provenance.md", "format": "markdown"},
                 {"path": "reports/provenance.html", "format": "html"},
             ],
-        }
+        )
     ]
 
 
@@ -106,13 +107,13 @@ def test_run_workflow_reports_dispatches_registered_operation(tmp_path: Path) ->
             }
         },
         reports=[
-            {
-                "id": "provenance",
-                "op": "toy.report",
-                "source": "provenance",
-                "template": "unused.md.j2",
-                "outputs": [{"path": "reports/provenance.json", "format": "json"}],
-            }
+            stage_doc(
+                "provenance",
+                "toy.report",
+                source="provenance",
+                template="unused.md.j2",
+                outputs=[{"path": "reports/provenance.json", "format": "json"}],
+            )
         ],
     )
 
@@ -141,12 +142,12 @@ def test_unknown_report_source_fails_clearly(tmp_path: Path) -> None:
     plan = ExecutionPlan(
         registry={"sinks": {}},
         reports=[
-            {
-                "id": "performance",
-                "op": "toy.report",
-                "source": "performance",
-                "outputs": [{"path": "reports/perf.md", "format": "markdown"}],
-            }
+            stage_doc(
+                "performance",
+                "toy.report",
+                source="performance",
+                outputs=[{"path": "reports/perf.md", "format": "markdown"}],
+            )
         ],
     )
 

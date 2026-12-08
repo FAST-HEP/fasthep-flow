@@ -4,7 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 import pytest
-from tests.builders import plan_from
+from tests.builders import plan_from, scale_doc, stage_doc
 
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.normalize import normalize_workflow
@@ -118,17 +118,13 @@ def test_data_flow_routes_mc_only_branches_only_to_mc_datasets(
         ]
     }
     workflow["analysis"]["stages"] = [
-        {
-            "id": "MuonPt",
-            "op": "toy.scale",
-            "params": {"source": "Muon_Px", "output": "Muon_Pt"},
-        },
-        {
-            "id": "MCLeptonPt",
-            "op": "toy.scale",
-            "params": {"source": "MCLepton_Px", "output": "MCLepton_Pt"},
-            "applies_to": {"eventtype": "mc"},
-        },
+        scale_doc("MuonPt", source="Muon_Px", output="Muon_Pt"),
+        stage_doc(
+            "MCLeptonPt",
+            "toy.scale",
+            {"source": "MCLepton_Px", "output": "MCLepton_Pt"},
+            applies_to={"eventtype": "mc"},
+        ),
     ]
 
     plan = plan_from(workflow)
@@ -152,10 +148,10 @@ def test_unsupported_applicability_bypass_raises_clear_error(
         ]
     }
     workflow["analysis"]["stages"] = [
-        {
-            "id": "MCOnlyHist",
-            "op": "hep.hist",
-            "params": {
+        stage_doc(
+            "MCOnlyHist",
+            "hep.hist",
+            {
                 "name": "mc_only",
                 "axes": [
                     {
@@ -165,14 +161,14 @@ def test_unsupported_applicability_bypass_raises_clear_error(
                     }
                 ],
             },
-            "applies_to": {"eventtype": "mc"},
-        },
-        {
-            "id": "Render",
-            "op": "hep.render.histogram",
-            "from": [{"node": "MCOnlyHist", "port": "hist"}],
-            "params": {"style": {"op": "hep.render.histogram"}},
-        },
+            applies_to={"eventtype": "mc"},
+        ),
+        stage_doc(
+            "Render",
+            "hep.render.histogram",
+            {"style": {"op": "hep.render.histogram"}},
+            from_=[{"node": "MCOnlyHist", "port": "hist"}],
+        ),
     ]
 
     with pytest.raises(ValueError, match="output is not an event_stream"):
@@ -194,34 +190,34 @@ def test_run_end_sink_can_consume_data_and_mc_specific_products(
         ]
     }
     workflow["analysis"]["stages"] = [
-        {
-            "id": "DataProduct",
-            "op": "toy.scale",
-            "params": {"source": "pt", "output": "data_pt"},
-            "applies_to": {"eventtype": "data"},
-        },
-        {
-            "id": "MCProduct",
-            "op": "toy.scale",
-            "params": {"source": "pt", "output": "mc_pt"},
-            "applies_to": {"eventtype": "mc"},
-        },
-        {
-            "id": "Compare",
-            "op": "hep.render.comparison",
-            "from": [
-                {"node": "DataProduct", "port": "stream", "as": "reference"},
-                {"node": "MCProduct", "port": "stream", "as": "target"},
-            ],
-            "when": "final",
-            "out": "compare.json",
-            "params": {
+        stage_doc(
+            "DataProduct",
+            "toy.scale",
+            {"source": "pt", "output": "data_pt"},
+            applies_to={"eventtype": "data"},
+        ),
+        stage_doc(
+            "MCProduct",
+            "toy.scale",
+            {"source": "pt", "output": "mc_pt"},
+            applies_to={"eventtype": "mc"},
+        ),
+        stage_doc(
+            "Compare",
+            "hep.render.comparison",
+            {
                 "style": {
                     "op": "hep.render.comparison",
                     "comparison": {"reference": "reference", "target": "target"},
                 }
             },
-        },
+            from_=[
+                {"node": "DataProduct", "port": "stream", "as": "reference"},
+                {"node": "MCProduct", "port": "stream", "as": "target"},
+            ],
+            when="final",
+            out="compare.json",
+        ),
     ]
 
     plan = plan_from(workflow)
@@ -234,10 +230,10 @@ def test_hist_variations_add_explicit_variation_axis(
 ) -> None:
     workflow = deepcopy(toy_workflow)
     workflow["analysis"]["stages"] = [
-        {
-            "id": "PV_npvs",
-            "op": "hep.hist",
-            "params": {
+        stage_doc(
+            "PV_npvs",
+            "hep.hist",
+            {
                 "dataset_axis": True,
                 "axes": [
                     {
@@ -257,7 +253,7 @@ def test_hist_variations_add_explicit_variation_axis(
                     },
                 },
             },
-        }
+        )
     ]
 
     graph = lower_workflow_to_graph(normalize_workflow(workflow))
@@ -291,10 +287,10 @@ def test_render_variations_expand_to_explicit_render_nodes(
 ) -> None:
     workflow = deepcopy(toy_workflow)
     workflow["analysis"]["stages"] = [
-        {
-            "id": "PV_npvs",
-            "op": "hep.hist",
-            "params": {
+        stage_doc(
+            "PV_npvs",
+            "hep.hist",
+            {
                 "dataset_axis": True,
                 "axes": [
                     {
@@ -313,19 +309,19 @@ def test_render_variations_expand_to_explicit_render_nodes(
                     },
                 },
             },
-        },
-        {
-            "id": "RenderPV_npvs",
-            "op": "hep.render.comparison",
-            "from": "PV_npvs",
-            "out": "debug/PV_npvs_{variation}.png",
-            "params": {"style": {"op": "hep.render.comparison"}},
-            "variations": {
+        ),
+        stage_doc(
+            "RenderPV_npvs",
+            "hep.render.comparison",
+            {"style": {"op": "hep.render.comparison"}},
+            from_="PV_npvs",
+            out="debug/PV_npvs_{variation}.png",
+            variations={
                 "axis": "variation",
                 "values": ["nominal", "up"],
                 "reference": "nominal",
             },
-        },
+        ),
     ]
 
     graph = lower_workflow_to_graph(normalize_workflow(workflow))
@@ -361,22 +357,14 @@ def _applicability_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
         ]
     }
     workflow["analysis"]["stages"] = [
-        {
-            "id": "Common",
-            "op": "toy.scale",
-            "params": {"source": "pt", "output": "scaled_pt", "factor": 2},
-        },
-        {
-            "id": "MCOnly",
-            "op": "toy.scale",
-            "params": {"source": "scaled_pt", "output": "mc_scaled", "factor": 3},
-            "applies_to": {"eventtype": "mc"},
-        },
-        {
-            "id": "Final",
-            "op": "toy.scale",
-            "params": {"source": "scaled_pt", "output": "final_pt", "factor": 1},
-        },
+        scale_doc("Common", source="pt", output="scaled_pt", factor=2),
+        stage_doc(
+            "MCOnly",
+            "toy.scale",
+            {"source": "scaled_pt", "output": "mc_scaled", "factor": 3},
+            applies_to={"eventtype": "mc"},
+        ),
+        scale_doc("Final", source="scaled_pt", output="final_pt", factor=1),
     ]
     return workflow
 
@@ -390,21 +378,13 @@ def _data_only_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
         ]
     }
     workflow["analysis"]["stages"] = [
-        {
-            "id": "Common",
-            "op": "toy.scale",
-            "params": {"source": "pt", "output": "scaled_pt", "factor": 2},
-        },
-        {
-            "id": "DataOnly",
-            "op": "toy.scale",
-            "params": {"source": "scaled_pt", "output": "data_scaled", "factor": 3},
-            "applies_to": {"eventtype": "data"},
-        },
-        {
-            "id": "Final",
-            "op": "toy.scale",
-            "params": {"source": "scaled_pt", "output": "final_pt", "factor": 1},
-        },
+        scale_doc("Common", source="pt", output="scaled_pt", factor=2),
+        stage_doc(
+            "DataOnly",
+            "toy.scale",
+            {"source": "scaled_pt", "output": "data_scaled", "factor": 3},
+            applies_to={"eventtype": "data"},
+        ),
+        scale_doc("Final", source="scaled_pt", output="final_pt", factor=1),
     ]
     return workflow

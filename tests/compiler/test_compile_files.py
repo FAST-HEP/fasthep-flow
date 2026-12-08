@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests.builders import stage_doc
 
 from hepflow.api import compile_workflow_file
 
@@ -20,14 +21,14 @@ _VARYING = {"invocation.yaml", "inputs.manifest.yaml"}
 
 
 def _toy_workflow(toy_registry: dict[str, Any], *, per_dataset: bool) -> dict[str, Any]:
-    stage: dict[str, Any] = {
-        "id": "H",
-        "op": "hep.hist",
-        "params": {
+    stage: dict[str, Any] = stage_doc(
+        "H",
+        "hep.hist",
+        {
             "name": "h",
             "axes": [{"name": "pt", "source": "pt", "bins": [0, 1]}],
         },
-    }
+    )
     if not per_dataset:
         stage["render"] = {"style": {"op": "hep.render.hist"}, "out": "h.png"}
     return {

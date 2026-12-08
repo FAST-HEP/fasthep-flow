@@ -7,6 +7,7 @@ from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_plan_from_normalized
 from hepflow.model.plan import ExecutionPlan
 from hepflow.utils import write_yaml
+from tests.builders import stage_doc
 
 
 def inline_plan(
@@ -134,11 +135,7 @@ def scale(
     params: dict[str, Any] = {"source": source, "output": output}
     if factor is not None:
         params["factor"] = factor
-    stage = {
-        "id": node_id,
-        "op": "toy.scale",
-        "params": params,
-    }
+    stage = stage_doc(node_id, "toy.scale", params)
     if upstream is not None:
         stage["from"] = upstream
     return stage

@@ -4,7 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 import pytest
-from tests.builders import stage_plan, toy_source
+from tests.builders import scale_doc, stage_doc, stage_plan, toy_source
 
 
 def test_same_visible_field_name_on_independent_streams_is_scoped(
@@ -13,18 +13,8 @@ def test_same_visible_field_name_on_independent_streams_is_scoped(
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "raw_a", "output": "Jet_pt"},
-            },
-            {
-                "id": "BranchB",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "raw_b", "output": "Jet_pt"},
-            },
+            scale_doc("BranchA", source="raw_a", output="Jet_pt", from_="events"),
+            scale_doc("BranchB", source="raw_b", output="Jet_pt", from_="events"),
         ],
         fields=[],
     )
@@ -45,18 +35,10 @@ def test_consumer_resolves_field_against_actual_upstream_stream(
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "raw_a", "output": "Shared_pt"},
-            },
-            {
-                "id": "UseBranchA",
-                "op": "toy.scale",
-                "from": "BranchA",
-                "params": {"source": "Shared_pt", "output": "A_used"},
-            },
+            scale_doc("BranchA", source="raw_a", output="Shared_pt", from_="events"),
+            scale_doc(
+                "UseBranchA", source="Shared_pt", output="A_used", from_="BranchA"
+            ),
         ],
         fields=[],
     )
@@ -74,18 +56,10 @@ def test_sibling_branch_field_does_not_satisfy_requirement(
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "raw_a", "output": "Sibling_only"},
-            },
-            {
-                "id": "BranchB",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "Sibling_only", "output": "B_used"},
-            },
+            scale_doc("BranchA", source="raw_a", output="Sibling_only", from_="events"),
+            scale_doc(
+                "BranchB", source="Sibling_only", output="B_used", from_="events"
+            ),
         ],
         fields=[],
     )
@@ -102,24 +76,11 @@ def test_input_stream_glob_uses_actual_upstream_stream(
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "raw_a", "output": "BranchA_pt"},
-            },
-            {
-                "id": "BranchB",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "raw_b", "output": "BranchB_pt"},
-            },
-            {
-                "id": "GlobA",
-                "op": "toy.field_glob",
-                "from": "BranchA",
-                "params": {"fields": ["Branch*_pt"]},
-            },
+            scale_doc("BranchA", source="raw_a", output="BranchA_pt", from_="events"),
+            scale_doc("BranchB", source="raw_b", output="BranchB_pt", from_="events"),
+            stage_doc(
+                "GlobA", "toy.field_glob", {"fields": ["Branch*_pt"]}, from_="BranchA"
+            ),
         ],
         fields=[],
     )
@@ -133,18 +94,18 @@ def test_dataset_specific_streams_remain_isolated(
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "MCBranch",
-                "op": "toy.scale",
-                "params": {"source": "mc_raw", "output": "context_pt"},
-                "applies_to": {"eventtype": "mc"},
-            },
-            {
-                "id": "DataBranch",
-                "op": "toy.scale",
-                "params": {"source": "data_raw", "output": "context_pt"},
-                "applies_to": {"eventtype": "data"},
-            },
+            stage_doc(
+                "MCBranch",
+                "toy.scale",
+                {"source": "mc_raw", "output": "context_pt"},
+                applies_to={"eventtype": "mc"},
+            ),
+            stage_doc(
+                "DataBranch",
+                "toy.scale",
+                {"source": "data_raw", "output": "context_pt"},
+                applies_to={"eventtype": "data"},
+            ),
         ],
         fields=[],
         datasets=[
@@ -171,16 +132,10 @@ def test_preserving_transform_chain_retains_source_lineage(
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "Scale",
-                "op": "toy.scale",
-                "params": {"source": "pt", "output": "scaled_pt"},
-            },
-            {
-                "id": "Record",
-                "op": "toy.record",
-                "params": {"source": "scaled_pt", "output": "recorded_pt"},
-            },
+            scale_doc("Scale", source="pt", output="scaled_pt"),
+            stage_doc(
+                "Record", "toy.record", {"source": "scaled_pt", "output": "recorded_pt"}
+            ),
         ],
         fields=["pt"],
     )
@@ -195,18 +150,8 @@ def test_sibling_branches_from_one_stream_share_lineage(
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "a", "output": "a_out"},
-            },
-            {
-                "id": "BranchB",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "b", "output": "b_out"},
-            },
+            scale_doc("BranchA", source="a", output="a_out", from_="events"),
+            scale_doc("BranchB", source="b", output="b_out", from_="events"),
         ],
         fields=["a", "b"],
     )
@@ -219,18 +164,8 @@ def test_independent_sources_do_not_share_lineage(toy_registry: dict[str, Any]) 
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "UseEvents",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "pt", "output": "events_pt"},
-            },
-            {
-                "id": "UseOther",
-                "op": "toy.scale",
-                "from": "other",
-                "params": {"source": "pt", "output": "other_pt"},
-            },
+            scale_doc("UseEvents", source="pt", output="events_pt", from_="events"),
+            scale_doc("UseOther", source="pt", output="other_pt", from_="other"),
         ],
         fields=[],
         sources={
@@ -248,18 +183,12 @@ def test_field_names_do_not_determine_lineage(toy_registry: dict[str, Any]) -> N
     plan = stage_plan(
         toy_registry,
         [
-            {
-                "id": "EventsSharedName",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "pt", "output": "Shared_pt"},
-            },
-            {
-                "id": "OtherSharedName",
-                "op": "toy.scale",
-                "from": "other",
-                "params": {"source": "pt", "output": "Shared_pt"},
-            },
+            scale_doc(
+                "EventsSharedName", source="pt", output="Shared_pt", from_="events"
+            ),
+            scale_doc(
+                "OtherSharedName", source="pt", output="Shared_pt", from_="other"
+            ),
         ],
         fields=[],
         sources={
@@ -285,21 +214,15 @@ def test_spec_can_request_new_event_stream_lineage(
     plan = stage_plan(
         registry,
         [
-            {
-                "id": "Preserve",
-                "op": "toy.scale",
-                "params": {"source": "pt", "output": "preserved_pt"},
-            },
-            {
-                "id": "NewLineage",
-                "op": "toy.new_lineage",
-                "params": {"source": "preserved_pt", "output": "new_pt"},
-            },
-            {
-                "id": "After",
-                "op": "toy.record",
-                "params": {"source": "new_pt", "output": "after_pt"},
-            },
+            scale_doc("Preserve", source="pt", output="preserved_pt"),
+            stage_doc(
+                "NewLineage",
+                "toy.new_lineage",
+                {"source": "preserved_pt", "output": "new_pt"},
+            ),
+            stage_doc(
+                "After", "toy.record", {"source": "new_pt", "output": "after_pt"}
+            ),
         ],
         fields=["pt"],
     )
@@ -321,22 +244,19 @@ def test_require_equal_lineage_accepts_equal_inputs(
     toy_registry: dict[str, Any], branches: list[str], aliases: list[str]
 ) -> None:
     stages = [
-        {
-            "id": f"Branch{name.upper()}",
-            "op": "toy.scale",
-            "from": "events",
-            "params": {"source": name, "output": f"{name}_out"},
-        }
+        scale_doc(
+            f"Branch{name.upper()}", source=name, output=f"{name}_out", from_="events"
+        )
         for name in branches
     ]
-    merge = {
-        "id": "Merge",
-        "op": "hep.merge_fields",
-        "from": [
+    merge = stage_doc(
+        "Merge",
+        "hep.merge_fields",
+        from_=[
             {"node": f"Branch{name.upper()}", "as": alias}
             for name, alias in zip(branches, aliases, strict=True)
         ],
-    }
+    )
 
     plan = stage_plan(
         _registry_with_merge(toy_registry), [*stages, merge], fields=branches
@@ -352,26 +272,16 @@ def test_require_equal_lineage_rejects_incompatible_inputs(
         stage_plan(
             _registry_with_merge(toy_registry),
             [
-                {
-                    "id": "UseEvents",
-                    "op": "toy.scale",
-                    "from": "events",
-                    "params": {"source": "pt", "output": "events_pt"},
-                },
-                {
-                    "id": "UseOther",
-                    "op": "toy.scale",
-                    "from": "other",
-                    "params": {"source": "pt", "output": "other_pt"},
-                },
-                {
-                    "id": "Merge",
-                    "op": "hep.merge_fields",
-                    "from": [
+                scale_doc("UseEvents", source="pt", output="events_pt", from_="events"),
+                scale_doc("UseOther", source="pt", output="other_pt", from_="other"),
+                stage_doc(
+                    "Merge",
+                    "hep.merge_fields",
+                    from_=[
                         {"node": "UseEvents", "as": "left"},
                         {"node": "UseOther", "as": "right"},
                     ],
-                },
+                ),
             ],
             fields=[],
             sources={
@@ -387,16 +297,10 @@ def test_require_equal_lineage_accepts_single_input(
     plan = stage_plan(
         _registry_with_merge(toy_registry),
         [
-            {
-                "id": "BranchA",
-                "op": "toy.scale",
-                "params": {"source": "pt", "output": "a_out"},
-            },
-            {
-                "id": "Merge",
-                "op": "hep.merge_fields",
-                "from": [{"node": "BranchA", "as": "left"}],
-            },
+            scale_doc("BranchA", source="pt", output="a_out"),
+            stage_doc(
+                "Merge", "hep.merge_fields", from_=[{"node": "BranchA", "as": "left"}]
+            ),
         ],
         fields=["pt"],
     )
@@ -410,26 +314,20 @@ def test_multi_input_preserve_uses_primary_input_without_equal_lineage_check(
     plan = stage_plan(
         _registry_with_merge(toy_registry, spec="preserve"),
         [
-            {
-                "id": "UseEvents",
-                "op": "toy.scale",
-                "from": "events",
-                "params": {"source": "same_name", "output": "Shared_pt"},
-            },
-            {
-                "id": "UseOther",
-                "op": "toy.scale",
-                "from": "other",
-                "params": {"source": "same_name", "output": "Shared_pt"},
-            },
-            {
-                "id": "Merge",
-                "op": "hep.merge_fields",
-                "from": [
+            scale_doc(
+                "UseEvents", source="same_name", output="Shared_pt", from_="events"
+            ),
+            scale_doc(
+                "UseOther", source="same_name", output="Shared_pt", from_="other"
+            ),
+            stage_doc(
+                "Merge",
+                "hep.merge_fields",
+                from_=[
                     {"node": "UseEvents", "as": "primary"},
                     {"node": "UseOther", "as": "secondary"},
                 ],
-            },
+            ),
         ],
         fields=[],
         sources={

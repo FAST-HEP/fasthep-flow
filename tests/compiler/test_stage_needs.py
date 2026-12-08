@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests.builders import stage_doc
 
 from hepflow.api import run_workflow_file
 from hepflow.compiler.d2_graph import lowered_graph_to_d2
@@ -93,12 +94,12 @@ def test_needs_plus_from_preserves_ordering_and_product_binding(
         [
             _stage("Prepare"),
             _stage("HistA", op="hep.hist"),
-            {
-                "id": "Render",
-                "op": "hep.hist",
-                "needs": ["Prepare"],
-                "from": [{"node": "HistA", "port": "hist", "as": "hist"}],
-            },
+            stage_doc(
+                "Render",
+                "hep.hist",
+                needs=["Prepare"],
+                from_=[{"node": "HistA", "port": "hist", "as": "hist"}],
+            ),
         ],
     )
     render = plan.get_node("stage.Render")
@@ -192,13 +193,13 @@ def test_empty_event_stream_still_publishes_stream_value(
         [
             _stage("Scale", params={"source": "pt", "output": "scaled_pt"}),
             _stage("Hist", op="hep.hist", needs=["Scale"]),
-            {
-                "id": "WriteEmpty",
-                "role": "sink",
-                "op": "toy.write",
-                "needs": ["Scale"],
-                "params": {"path": "empty.json"},
-            },
+            stage_doc(
+                "WriteEmpty",
+                "toy.write",
+                {"path": "empty.json"},
+                role="sink",
+                needs=["Scale"],
+            ),
         ],
         datasets={"empty": {"files": ["empty.root"], "nevents": "0"}},
     )
@@ -398,11 +399,7 @@ def _stage(
     params: dict[str, Any] | None = None,
     applies_to: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    stage = {
-        "id": stage_id,
-        "op": op,
-        "params": params or {"factor": 2},
-    }
+    stage = stage_doc(stage_id, op, params or {"factor": 2})
     if needs is not None:
         stage["needs"] = needs
     if applies_to is not None:

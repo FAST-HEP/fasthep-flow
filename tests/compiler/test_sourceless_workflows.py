@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import scale_doc, stage_doc
 
 from hepflow.api import run_workflow_file
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
@@ -15,8 +16,8 @@ from hepflow.utils import write_yaml
 
 HERE = "tests.compiler.test_sourceless_workflows"
 WRITE = {"kind": "toy.write", "path": "o.json", "when": "final"}
-PRODUCT = {"id": "Product", "op": "toy.product", "params": {"dataset": "s"}}
-SCALE = {"id": "Scale", "op": "toy.scale", "params": {"factor": 2}}
+PRODUCT = stage_doc("Product", "toy.product", {"dataset": "s"})
+SCALE = scale_doc("Scale", factor=2)
 
 
 def _sourceless_registry() -> dict[str, Any]:

@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests.builders import stage_doc
 
 from hepflow.api import compile_workflow_file
 from hepflow.compiler.plan_diff.classify import (
@@ -55,16 +56,10 @@ def _mapping_project(tmp_path: Path) -> Path:
         "sources": {"events": {"kind": "toy.source"}},
         "analysis": {
             "stages": [
-                {
-                    "id": "PathStage",
-                    "op": "toy.path_param",
-                    "params": {"path": "data/x.json"},
-                },
-                {
-                    "id": "Config",
-                    "op": "toy.mapping_config",
-                    "params": {"config": "schemas/map.yaml"},
-                },
+                stage_doc("PathStage", "toy.path_param", {"path": "data/x.json"}),
+                stage_doc(
+                    "Config", "toy.mapping_config", {"config": "schemas/map.yaml"}
+                ),
             ]
         },
     }

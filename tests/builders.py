@@ -169,3 +169,29 @@ def toy_product_registry() -> dict[str, Any]:
             }
         },
     }
+
+
+def stage_doc(
+    stage_id: str,
+    op: str,
+    params: Mapping[str, Any] | None = None,
+    *,
+    from_: Any = None,
+    **keys: Any,
+) -> dict[str, Any]:
+    """An ``analysis.stages`` entry: ``id``, ``op``, optional ``from`` and ``params``.
+
+    Other keys (``needs``, ``role``, ``applies_to``, ``write``, ...) are passed as keywords.
+    """
+    doc: dict[str, Any] = {"id": stage_id, "op": op}
+    if from_ is not None:
+        doc["from"] = from_
+    doc.update(keys)
+    if params is not None:
+        doc["params"] = dict(params)
+    return doc
+
+
+def scale_doc(stage_id: str, *, from_: Any = None, **params: Any) -> dict[str, Any]:
+    """A ``toy.scale`` stage: ``scale_doc("A", source="pt", output="a_pt", from_="events")``."""
+    return stage_doc(stage_id, "toy.scale", params, from_=from_)

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from tests.builders import write_file
+from tests.builders import stage_doc, write_file
 from tests.bundle_helpers import read_manifest
 
 from hepflow.api import compile_workflow_file
@@ -96,16 +96,10 @@ def _resource_project(tmp_path: Path) -> tuple[Path, dict[str, bytes]]:
         },
         "analysis": {
             "stages": [
-                {
-                    "id": "PathStage",
-                    "op": "toy.path_param",
-                    "params": {"path": "data/x.json"},
-                },
-                {
-                    "id": "Config",
-                    "op": "toy.mapping_config",
-                    "params": {"config": "schemas/map.yaml"},
-                },
+                stage_doc("PathStage", "toy.path_param", {"path": "data/x.json"}),
+                stage_doc(
+                    "Config", "toy.mapping_config", {"config": "schemas/map.yaml"}
+                ),
             ]
         },
     }
@@ -294,11 +288,9 @@ def test_manifest_has_one_row_for_a_param_that_is_both_a_path_and_a_mapping_file
         "sources": {"events": {"kind": "toy.source"}},
         "analysis": {
             "stages": [
-                {
-                    "id": "Config",
-                    "op": "toy.path_mapping_config",
-                    "params": {"config": "schemas/map.yaml"},
-                }
+                stage_doc(
+                    "Config", "toy.path_mapping_config", {"config": "schemas/map.yaml"}
+                )
             ]
         },
     }

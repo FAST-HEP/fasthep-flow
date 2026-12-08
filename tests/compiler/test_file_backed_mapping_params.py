@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import stage_doc
 
 from hepflow.api import make_plan_file, normalise_workflow_file
 from hepflow.utils import read_yaml, write_yaml
@@ -205,15 +206,7 @@ def _config_workflow(base_dir: Path, config: Any, op: str) -> Path:
         "version": "1.0",
         "use": {"profiles": ["tests.toy_components:registry"]},
         "sources": {"events": {"kind": "toy.source"}},
-        "analysis": {
-            "stages": [
-                {
-                    "id": "Config",
-                    "op": op,
-                    "params": {"config": config},
-                }
-            ]
-        },
+        "analysis": {"stages": [stage_doc("Config", op, {"config": config})]},
     }
     path = base_dir / "workflow.yaml"
     write_yaml(workflow, path)

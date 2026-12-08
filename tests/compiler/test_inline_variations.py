@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests.builders import stage_doc
 from tests.inline_variation_helpers import inline_plan, input_node, scale
 from tests.toy_components import products as toy_products
 
@@ -88,12 +89,7 @@ def test_inline_variation_keeps_shared_nominal_side_input(
         _registry_with_product(toy_registry),
         [
             scale("A", source="pt", output="a_pt"),
-            {
-                "id": "SharedWeights",
-                "op": "toy.product",
-                "from": [],
-                "params": {"value": "weights"},
-            },
+            stage_doc("SharedWeights", "toy.product", {"value": "weights"}, from_=[]),
             scale("B", source="a_pt", output="b_pt", upstream="A"),
             {
                 **scale("C", source="b_pt", output="c_pt", upstream="B"),
@@ -128,12 +124,7 @@ def test_global_side_product_is_produced_once_for_partition_run(
     plan = inline_plan(
         _registry_with_product(toy_registry),
         [
-            {
-                "id": "SharedWeights",
-                "op": "toy.product",
-                "from": [],
-                "params": {"value": "weights"},
-            },
+            stage_doc("SharedWeights", "toy.product", {"value": "weights"}, from_=[]),
             {
                 **scale("UseWeights", source="pt", output="scaled_pt"),
                 "from": [

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.builders import write_file
+from tests.builders import stage_doc, write_file
 
 from hepflow.api import normalise_workflow_file
 from hepflow.compiler.bundle import SOURCE_ROLES
@@ -21,9 +21,7 @@ def _normalise_with_params(
 ) -> dict[str, Any]:
     workflow = {
         **toy_workflow,
-        "analysis": {
-            "stages": [{"id": "PathStage", "op": "toy.path_param", "params": params}]
-        },
+        "analysis": {"stages": [stage_doc("PathStage", "toy.path_param", params)]},
     }
     entry = tmp_path / "entry" / "workflow.yaml"
     entry.parent.mkdir(parents=True, exist_ok=True)
