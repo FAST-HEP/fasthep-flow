@@ -4,11 +4,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
+from tests.execution_helpers import with_resources, with_stage_execution
 
 from hepflow.api import compile_workflow_file
 from hepflow.compiler.normalize import normalize_workflow
-from hepflow.model.execution import resolve_node_resource_intent
 from hepflow.utils import write_yaml
 
 
@@ -161,8 +160,8 @@ def test_invalid_global_execution_errors(
 def test_stage_execution_prefer_fallback_modifiers_preserved(
     toy_workflow: dict[str, Any],
 ) -> None:
-    workflow = _with_stage_execution(
-        _with_resources(toy_workflow),
+    workflow = with_stage_execution(
+        with_resources(toy_workflow),
         {
             "prefer": "gpu",
             "fallback": "default",
@@ -188,7 +187,7 @@ def test_stage_execution_prefer_fallback_modifiers_preserved(
 def test_stage_execution_expanded_modifiers_preserve_params_and_order(
     toy_workflow: dict[str, Any],
 ) -> None:
-    workflow = _with_stage_execution(
+    workflow = with_stage_execution(
         toy_workflow,
         {
             "modifiers": [
@@ -210,7 +209,7 @@ def test_stage_execution_expanded_modifiers_preserve_params_and_order(
 
 
 def test_stage_execution_require_preserved(toy_workflow: dict[str, Any]) -> None:
-    workflow = _with_stage_execution(_with_resources(toy_workflow), {"require": "gpu"})
+    workflow = with_stage_execution(with_resources(toy_workflow), {"require": "gpu"})
 
     normalized = normalize_workflow(workflow)
 
@@ -298,7 +297,7 @@ def test_invalid_stage_execution_errors(
     execution: Any,
     message: str,
 ) -> None:
-    workflow = _with_stage_execution(toy_workflow, execution)
+    workflow = with_stage_execution(toy_workflow, execution)
 
     with pytest.raises(ValueError, match=message):
         normalize_workflow(workflow)
@@ -308,7 +307,7 @@ def test_execution_metadata_propagates_to_plan(
     toy_workflow: dict[str, Any],
     tmp_path: Path,
 ) -> None:
-    workflow = _with_stage_execution(
+    workflow = with_stage_execution(
         {
             **toy_workflow,
             "registry": {
@@ -352,282 +351,4 @@ def test_execution_metadata_propagates_to_plan(
         "fallback": "default",
         "timeout": None,
         "modifiers": [{"name": "gpu.preload", "params": {}}],
-    }
-
-
-def test_packed_pixi_worker_environment_spec_written_at_compile(
-    toy_workflow: dict[str, Any],
-    tmp_path: Path,
-) -> None:
-    workflow = {
-        **toy_workflow,
-        "registry": {
-            "backends": {"dask": {"impl": "hepflow.backends:Local"}},
-        },
-        "execution": {
-            "backend": "dask",
-            "strategy": "htcondor",
-            "environment": {
-                "type": "packed-pixi",
-                "mode": "prefix",
-            },
-        },
-    }
-    workflow_path = tmp_path / "workflow.yaml"
-    write_yaml(workflow, workflow_path)
-
-    compile_workflow_file(workflow_path, outdir=tmp_path / "build")
-
-    worker_env = yaml.safe_load(
-        (tmp_path / "build" / "compile" / "worker_environment.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    assert worker_env == {
-        "type": "packed-pixi",
-        "mode": "prefix",
-        "source": "current",
-    }
-
-
-def test_packed_pixi_prefix_source_current_normalizes_explicitly(
-    toy_workflow: dict[str, Any],
-) -> None:
-    workflow = {
-        **toy_workflow,
-        "execution": {
-            "environment": {
-                "type": "packed-pixi",
-                "mode": "prefix",
-                "source": "current",
-            }
-        },
-    }
-
-    normalized = normalize_workflow(workflow)
-
-    assert normalized["execution"]["environment"] == {
-        "type": "packed-pixi",
-        "mode": "prefix",
-        "source": "current",
-    }
-
-
-def test_shared_prefix_worker_environment_normalizes(
-    toy_workflow: dict[str, Any],
-) -> None:
-    def environment(raw: dict[str, Any]) -> dict[str, Any]:
-        workflow = {**toy_workflow, "execution": {"environment": raw}}
-        return normalize_workflow(workflow)["execution"]["environment"]
-
-    assert environment(
-        {"type": "shared-prefix", "prefix": "/afs/x/.pixi/envs/dev"}
-    ) == {
-        "type": "shared-prefix",
-        "mode": "shared",
-        "prefix": "/afs/x/.pixi/envs/dev",
-    }
-    assert environment({"type": "shared-prefix"}) == {
-        "type": "shared-prefix",
-        "mode": "shared",
-        "prefix": "current",
-    }
-    # Normalised output must be accepted again (backends re-read it).
-    normalized = environment({"type": "shared-prefix", "prefix": "/afs/x/env"})
-    assert environment(normalized) == normalized
-
-
-@pytest.mark.parametrize(
-    ("raw", "message"),
-    [
-        ({"type": "shared-prefix", "prefix": "relative/env"}, "absolute path"),
-        ({"type": "shared-prefix", "prefix": ""}, "must be a string"),
-        ({"type": "shared-prefix", "prefix": 3}, "must be a string"),
-        ({"type": "shared-prefix", "mode": "prefix"}, "Unsupported"),
-    ],
-)
-def test_shared_prefix_worker_environment_rejects_bad_input(
-    toy_workflow: dict[str, Any],
-    raw: dict[str, Any],
-    message: str,
-) -> None:
-    workflow = {**toy_workflow, "execution": {"environment": raw}}
-
-    with pytest.raises(ValueError, match=message):
-        normalize_workflow(workflow)
-
-
-def test_stage_execution_unknown_resource_class_errors(
-    toy_workflow: dict[str, Any],
-) -> None:
-    workflow = _with_stage_execution(
-        _with_resources(toy_workflow),
-        {"prefer": "missing"},
-    )
-
-    with pytest.raises(
-        ValueError,
-        match=r"execution\.prefer references unknown resource class 'missing'",
-    ):
-        normalize_workflow(workflow)
-
-
-def test_stage_execution_resource_without_pool_errors_when_pools_defined(
-    toy_workflow: dict[str, Any],
-) -> None:
-    workflow = _with_stage_execution(
-        {
-            **toy_workflow,
-            "execution": {
-                "resources": {
-                    "default": {"cpus": 1},
-                    "gpu": {"cpus": 4, "gpus": 1},
-                },
-                "pools": {"default": {"resources": "default", "workers": 2}},
-            },
-        },
-        {"require": "gpu"},
-    )
-
-    with pytest.raises(
-        ValueError,
-        match="no execution pool provides it",
-    ):
-        normalize_workflow(workflow)
-
-
-def test_node_resource_intent_resolves_gpu_resources(
-    toy_workflow: dict[str, Any],
-    tmp_path: Path,
-) -> None:
-    workflow = _with_stage_execution(
-        _with_resources(toy_workflow),
-        {"prefer": "gpu", "fallback": "default", "timeout": "10m"},
-    )
-    workflow_path = tmp_path / "workflow.yaml"
-    write_yaml(workflow, workflow_path)
-    plan = compile_workflow_file(workflow_path, outdir=tmp_path / "build")
-
-    intent = resolve_node_resource_intent(plan, "stage.Scale")
-
-    assert intent.prefer == "gpu"
-    assert intent.fallback == "default"
-    assert intent.preferred_resource == {
-        "cpus": 4,
-        "memory": "16GB",
-        "disk": "20GB",
-        "gpus": 1,
-    }
-    assert intent.fallback_resource == {
-        "cpus": 1,
-        "memory": "4GB",
-        "disk": "10GB",
-    }
-
-
-def test_node_resource_intent_resolves_required_gpu_resources(
-    toy_workflow: dict[str, Any],
-    tmp_path: Path,
-) -> None:
-    workflow = _with_stage_execution(_with_resources(toy_workflow), {"require": "gpu"})
-    workflow_path = tmp_path / "workflow.yaml"
-    write_yaml(workflow, workflow_path)
-    plan = compile_workflow_file(workflow_path, outdir=tmp_path / "build")
-
-    intent = resolve_node_resource_intent(plan, plan.get_node("stage.Scale"))
-
-    assert intent.require == "gpu"
-    assert intent.required_resource == {
-        "cpus": 4,
-        "memory": "16GB",
-        "disk": "20GB",
-        "gpus": 1,
-    }
-
-
-def test_node_resource_intent_lists_candidate_pools(
-    toy_workflow: dict[str, Any],
-    tmp_path: Path,
-) -> None:
-    workflow = _with_stage_execution(
-        {
-            **toy_workflow,
-            "execution": {
-                "resources": {
-                    "default": {"cpus": 1},
-                    "gpu": {"cpus": 4, "gpus": 1},
-                },
-                "pools": {
-                    "default": {"resources": "default", "workers": 10},
-                    "gpu-small": {"resources": "gpu", "workers": 2},
-                },
-            },
-        },
-        {"prefer": "gpu", "fallback": "default"},
-    )
-    workflow_path = tmp_path / "workflow.yaml"
-    write_yaml(workflow, workflow_path)
-    plan = compile_workflow_file(workflow_path, outdir=tmp_path / "build")
-
-    intent = resolve_node_resource_intent(plan, "stage.Scale")
-
-    assert intent.candidate_pools == [
-        {"name": "default", "resources": "default", "workers": 10, "config": {}},
-        {"name": "gpu-small", "resources": "gpu", "workers": 2, "config": {}},
-    ]
-
-
-def test_workflow_without_stage_execution_has_no_node_resource_intent(
-    toy_workflow_path: Path,
-    tmp_path: Path,
-) -> None:
-    plan = compile_workflow_file(toy_workflow_path, outdir=tmp_path / "build")
-    node = plan.get_node("stage.Scale")
-
-    assert "execution" not in node.meta
-    assert resolve_node_resource_intent(plan, node).to_dict() == {
-        "require": None,
-        "prefer": None,
-        "fallback": None,
-        "required_resource": None,
-        "preferred_resource": None,
-        "fallback_resource": None,
-        "candidate_pools": [],
-    }
-
-
-def _with_stage_execution(
-    toy_workflow: dict[str, Any],
-    execution: Any,
-) -> dict[str, Any]:
-    workflow = {
-        **toy_workflow,
-        "analysis": {
-            **toy_workflow["analysis"],
-            "stages": [dict(toy_workflow["analysis"]["stages"][0])],
-        },
-    }
-    workflow["analysis"]["stages"][0]["execution"] = execution
-    return workflow
-
-
-def _with_resources(toy_workflow: dict[str, Any]) -> dict[str, Any]:
-    return {
-        **toy_workflow,
-        "execution": {
-            "backend": "local",
-            "strategy": "default",
-            "profiles": [],
-            "resources": {
-                "default": {"cpus": 1, "memory": "4GB", "disk": "10GB"},
-                "gpu": {
-                    "cpus": 4,
-                    "memory": "16GB",
-                    "disk": "20GB",
-                    "gpus": 1,
-                },
-            },
-            "pools": {},
-            "config": {},
-        },
     }
