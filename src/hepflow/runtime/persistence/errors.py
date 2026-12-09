@@ -71,17 +71,3 @@ class ConflictingProvenance(PersistenceError):
 
 class ManifestNotPublished(FileNotFoundError):
     """There is no ``manifest.json``: nothing was published."""
-
-
-ERROR_CODES = (
-    "unknown_capability",
-    "unsupported_version",
-    "missing_reader",
-    "invalid_binding",
-    "kind_mismatch",
-    "variant_mismatch",
-    "missing_payload",
-    "size_or_hash_mismatch",
-    "missing_evidence",
-    "conflicting_provenance",
-)

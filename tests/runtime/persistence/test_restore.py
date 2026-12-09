@@ -143,6 +143,21 @@ def test_unpublished_set_is_not_restorable(tmp_path: Path) -> None:
         restore_products(manifest, registry=registry_with(toy_capability()))
 
 
+# The ten error names of docs/execution/persistence.md.
+SCHEMA_ERROR_CODES = (
+    "unknown_capability",
+    "unsupported_version",
+    "missing_reader",
+    "invalid_binding",
+    "kind_mismatch",
+    "variant_mismatch",
+    "missing_payload",
+    "size_or_hash_mismatch",
+    "missing_evidence",
+    "conflicting_provenance",
+)
+
+
 def test_error_codes_match_the_schema() -> None:
     names = {
         cls.code
@@ -151,7 +166,7 @@ def test_error_codes_match_the_schema() -> None:
         and issubclass(cls, errors.PersistenceError)
         and cls is not errors.PersistenceError
     }
-    assert names == set(errors.ERROR_CODES)
+    assert names == set(SCHEMA_ERROR_CODES)
 
 
 def test_manifest_entry_is_a_product_entry(tmp_path: Path) -> None:

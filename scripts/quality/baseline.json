@@ -59,7 +59,6 @@
     "src/hepflow/runtime/artifacts.py::function apply_delivery_status": 1,
     "src/hepflow/runtime/artifacts.py::function merge_artifact_products": 1,
     "src/hepflow/runtime/materialize.py::function product_id": 1,
-    "src/hepflow/runtime/persistence/errors.py::variable ERROR_CODES": 1,
     "src/hepflow/runtime/provenance/recorder.py::method operation_records": 1,
     "src/hepflow/runtime/provenance/recorder.py::method record_operation": 1,
     "src/hepflow/runtime/provenance/recorder.py::method record_operation_record": 1,

@@ -15,6 +15,7 @@ from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.product_manifest import PayloadRef, ProductManifest
 from hepflow.model.products import BoundaryOutputSpec, ProductBoundaryPolicy
 from hepflow.registry.loaders import runtime_registry_from_config
+from hepflow.runtime.persistence.manifest import parse_manifest
 from hepflow.runtime.persistence.save import product_folder
 from hepflow.runtime.persistence.select import resolve_persistence
 
@@ -30,7 +31,7 @@ def test_payload_ref_round_trips(ref: PayloadRef) -> None:
 def test_product_manifest_round_trips_through_json(manifest: ProductManifest) -> None:
     text = json.dumps(manifest.to_dict())
 
-    assert ProductManifest.from_dict(json.loads(text)) == manifest
+    assert parse_manifest(json.loads(text)) == manifest
 
 
 def _folder_key(

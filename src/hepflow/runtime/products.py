@@ -38,7 +38,7 @@ class ProductBinding:
 
     ``path`` is the outdir-relative, absolute or URI location Flow stored; ``reference`` is set
     instead when the product is held by reference. ``scope`` is the output scope of the producing
-    node; ``dataset`` and ``partition_id`` are set for a product of one partition.
+    node.
     ``metadata`` is whatever else the product handler reported, apart from the values.
     """
 
@@ -50,8 +50,6 @@ class ProductBinding:
     path: str = ""
     reference: str | None = None
     scope: Scope = "global"
-    dataset: str | None = None
-    partition_id: str | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

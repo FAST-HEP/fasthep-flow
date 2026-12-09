@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from tests.builders import execution_node
 from tests.toy_components.persistence import (
     ALL,
@@ -20,6 +21,7 @@ from tests.toy_components.persistence import (
 
 from hepflow.model.plan import ExecutionPlan
 from hepflow.model.products import BoundaryOutputSpec
+from hepflow.runtime.persistence import manifest as manifest_module
 from hepflow.runtime.persistence.evidence import EvidenceLedger
 from hepflow.runtime.persistence.reuse import ReuseReport, reuse_partition_products
 from hepflow.runtime.persistence.save import persistence_root, product_folder
@@ -65,6 +67,26 @@ def test_a_reused_partition_is_counted_as_reused(tmp_path: Path) -> None:
 
     assert result is not None
     assert report.to_dict() == {"attempted": 1, "reused": 1, "skipped": []}
+
+
+def test_reuse_checks_each_payload_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan = histogram_plan("A", "B")
+    partition, selection, settings = publish_two(tmp_path, plan)
+    hashed: list[Path] = []
+    real = manifest_module.file_sha256
+
+    def counting(path: Path) -> str:
+        hashed.append(Path(path))
+        return real(path)
+
+    monkeypatch.setattr(manifest_module, "file_sha256", counting)
+
+    result, _ = _reuse(plan, partition, selection, settings, tmp_path)
+
+    assert result is not None
+    assert len(hashed) == len(set(hashed))
 
 
 def test_reuse_off(tmp_path: Path) -> None:
