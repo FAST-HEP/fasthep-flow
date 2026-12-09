@@ -18,12 +18,12 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fasthep_toolbench.jsonio import atomic_write_bytes
 
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.bundle import plan_hash
 from hepflow.compiler.dataset_units import PublishConflict, publish_if_absent
 from hepflow.model.io import DELIVERY_STATUSES
-from hepflow.utils import atomic_write_bytes
 
 BINDING_FIELDS = ("variation", "plan_hash", "manifest_hash", "chunk_size")
 

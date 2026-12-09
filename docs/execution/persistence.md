@@ -126,6 +126,38 @@ reconstruct its pre-projection input. ROOT histogram storage is not part of this
 schema. It will use the same mechanism later. ROOT streams are exercised only through mocks in
 the first implementation.
 
+(payload-contract)=
+
+### Plain-data payloads
+
+A capability whose product is plain data (a dict or list of numbers, strings and nested
+containers) does not write its own file. Its `save` callable returns
+`save_json_payload(value, root=root, identity=identity, name="product.json", role="data")`
+and its `load` callable returns `load_json_payload(payloads)`; both are in
+`hepflow.model.persistence`.
+
+```json
+{
+  "format_version": "2",
+  "identity": {"producer_node": "stage.Fill", "output_name": "cuts",
+               "product_kind": "cutflow", "dataset_name": "Zmumu"},
+  "value": {"...": "..."}
+}
+```
+
+- JSON must store the value unchanged. A tuple, a non-string key, NaN or infinity, a set or
+  an object is refused with a `ValueError` that names the product (kind, producer, output,
+  dataset), and an existing payload file is left alone. The text is compact and keeps key
+  order.
+- The file is written atomically (the toolbench `fasthep_toolbench.jsonio` writer, a
+  temporary file and a rename).
+- `identity` is evidence for a reader of the file: `load_json_payload` receives no identity
+  and does not compare it. `partition_id` is not recorded.
+- `load_json_payload` refuses a file that is not JSON, is not a payload document (a
+  `value` key) or has another `format_version`, naming the file.
+
+`format_version` here is the payload document's, not the manifest's `schema_version`.
+
 (storage-binding)=
 
 ## Storage binding

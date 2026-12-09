@@ -254,7 +254,9 @@ off unless `execution.persistence.mode` is `all` or `selected`; the engine hooks
 `execute_plan_locally` (reuse, then save, per partition). Capabilities are registered under
 `product_handlers.<kind>.persistence.formats.<name>` with dotted `save`/`load` callables.
 Flow ships no domain codec: the histogram and diagnostic codecs live in carpenter and
-curator, and tests use `tests/toy_components/persistence.py`. Restore failures are the ten
+curator, and tests use `tests/toy_components/persistence.py`. A plain-data capability saves and
+loads through `save_json_payload` and `load_json_payload` (`model/persistence.py`, strict and atomic
+through `fasthep_toolbench.jsonio`). Restore failures are the ten
 named errors in `runtime/persistence/errors.py`, each carrying producer, output and kind.
 
 ## Testing Expectations
