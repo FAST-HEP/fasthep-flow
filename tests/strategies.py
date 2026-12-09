@@ -11,6 +11,8 @@ from typing import Any
 from hypothesis import strategies as st
 
 from hepflow.model.io import ArtifactReference
+from hepflow.model.persistence import StorageBinding, StorageCall
+from hepflow.model.product_manifest import PayloadRef, ProductEntry, ProductManifest
 
 DATASETS = st.sampled_from(["data", "mc", "signal"])
 
@@ -79,3 +81,59 @@ def input_rows(draw: st.DrawFn) -> list[dict[str, Any]]:
         }
         for name in declared
     ]
+
+
+def _names(max_size: int = 8) -> st.SearchStrategy[str]:
+    # Non-blank: StorageBinding rejects blank names.
+    return st.text(
+        st.characters(blacklist_categories=("Z", "C")), min_size=1, max_size=max_size
+    )
+
+
+def storage_calls() -> st.SearchStrategy[StorageCall]:
+    return st.builds(
+        StorageCall,
+        implementation=_names(),
+        version=_names(3),
+        params=st.dictionaries(st.sampled_from(list("ab")), _scalars, max_size=2),
+    )
+
+
+payload_refs = st.builds(
+    PayloadRef,
+    uri=_names(),
+    size_bytes=st.integers(0, 10**9),
+    sha256=st.text("0123456789abcdef", min_size=1, max_size=8),
+    role=st.none() | _names(4),
+)
+
+storage_bindings = st.builds(
+    StorageBinding,
+    capability=_names(),
+    capability_version=_names(3),
+    container=_names(),
+    save=storage_calls(),
+    load=storage_calls(),
+    variant=st.none() | _names(4),
+    locator=st.none() | _names(4),
+)
+
+product_entries = st.builds(
+    ProductEntry,
+    producer_node=_names(),
+    output_name=_names(),
+    product_kind=_names(),
+    scope=_names(4),
+    storage=storage_bindings,
+    payloads=st.lists(payload_refs, max_size=3).map(tuple),
+    dataset_name=st.none() | _names(4),
+)
+
+product_manifests = st.builds(
+    ProductManifest,
+    plan_hash=_names(),
+    root=_names(),
+    products=st.lists(product_entries, max_size=3).map(tuple),
+    evidence=_names(),
+    evidence_sha256=st.text("0123456789abcdef", max_size=8),
+)
