@@ -97,14 +97,3 @@ class ProductManifest:
             "evidence": self.evidence,
             "evidence_sha256": self.evidence_sha256,
         }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> ProductManifest:
-        return cls(
-            schema_version=str(data.get("schema_version") or ""),
-            plan_hash=str(data["plan_hash"]),
-            root=str(data["root"]),
-            products=tuple(ProductEntry.from_dict(dict(p)) for p in data["products"]),
-            evidence=str(data["evidence"]),
-            evidence_sha256=str(data.get("evidence_sha256", "")),
-        )

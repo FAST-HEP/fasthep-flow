@@ -44,14 +44,18 @@ def restore_manifest(
     *,
     ledger: EvidenceLedger | None = None,
     store: ProvenanceStore | None = None,
+    manifest: ProductManifest | None = None,
 ) -> RestoredProducts:
     """Validate the manifest, resolve each reader exactly, verify payloads, load.
+
+    ``manifest`` is one the caller already read with ``read_manifest`` (which verified the
+    payload sizes and hashes); it is then not read and hashed again.
 
     The reader is found by the recorded capability name and version in ``registry``;
     registry defaults never replace the recorded binding. Hooks do not run.
     """
     manifest_path = Path(manifest_path)
-    manifest = read_manifest(manifest_path)
+    manifest = manifest or read_manifest(manifest_path)
     folder = manifest_path.parent
     restored = RestoredProducts(
         manifest=manifest,

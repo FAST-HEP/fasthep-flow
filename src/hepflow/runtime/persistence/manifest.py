@@ -76,7 +76,7 @@ def read_manifest(path: Path) -> ProductManifest:
     path = Path(path)
     if not path.is_file():
         raise ManifestNotPublished(f"no manifest at {path}: nothing was published")
-    manifest = _parse_manifest(json.loads(path.read_text(encoding="utf-8")))
+    manifest = parse_manifest(json.loads(path.read_text(encoding="utf-8")))
     folder = path.parent
     if manifest.schema_version != PRODUCT_MANIFEST_SCHEMA_VERSION:
         first = manifest.products[0] if manifest.products else None
@@ -109,7 +109,8 @@ def read_manifest(path: Path) -> ProductManifest:
     return manifest
 
 
-def _parse_manifest(data: dict[str, Any]) -> ProductManifest:
+def parse_manifest(data: dict[str, Any]) -> ProductManifest:
+    """The manifest ``data`` describes; a malformed product entry is an ``InvalidBinding``."""
     products: list[ProductEntry] = []
     for raw in data.get("products") or []:
         try:
