@@ -26,6 +26,7 @@ classifiers = [
 dependencies = [
     "fasthep-toolbench",
     "jinja2",
+    "msgspec",
     "networkx",
     "numpy",
     "pyyaml",
