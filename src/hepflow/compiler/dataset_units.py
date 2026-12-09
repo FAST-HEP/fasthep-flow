@@ -17,10 +17,10 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fasthep_toolbench.jsonio import atomic_write_bytes
 
 from hepflow.compiler.partitioning import derive_dataset_partitions
 from hepflow.model.plan import ExecutionPartition, ExecutionPlan
-from hepflow.utils import atomic_write_bytes
 
 MANIFEST_VERSION = 2
 MANIFEST_NAME = "manifest.yaml"
