@@ -153,7 +153,7 @@ One result manifest describes one published product set. It extends
 
 | Field | Required | Meaning |
 |---|---|---|
-| `schema_version` | yes | version of this manifest format |
+| `schema_version` | yes | version of this manifest format (`"2"`); a manifest of another version is refused before its content is read |
 | `plan_hash` | yes | the semantic plan hash ([fasthep-flow#105](https://github.com/FAST-HEP/fasthep-flow/issues/105)) |
 | `root` | yes | the location of the product set, by the location rule |
 | `products` | yes | one entry per product instance: identity, `storage` and its payload references |
@@ -179,7 +179,8 @@ Each payload reference:
 | `size_bytes` | yes | verified on load |
 | `sha256` | yes | verified on load |
 
-The manifest has its own `schema_version`, independent of the writer manifest's. Its
+The manifest has its own `schema_version` (`"2"` since `schema_version` moved last and
+types are no longer coerced), independent of the writer manifest's. Its
 format is meant to be extended later to artifacts that are not persisted products;
 `products` entries do not assume a storage binding for that reason.
 
@@ -193,7 +194,6 @@ Illustrative manifest for a histogram (not a locked layout):
 
 ```json
 {
-  "schema_version": "1",
   "plan_hash": "sha256:…",
   "root": "artifacts/products/pt_hist",
   "products": [
@@ -207,8 +207,6 @@ Illustrative manifest for a histogram (not a locked layout):
         "capability": "histogram.data",
         "capability_version": "1",
         "container": "json",
-        "variant": null,
-        "locator": null,
         "save": {"implementation": "fasthep_carpenter.products:save_hist", "version": "0.1", "params": {}},
         "load": {"implementation": "fasthep_carpenter.products:load_hist", "version": "0.1", "params": {}}
       },
@@ -217,9 +215,15 @@ Illustrative manifest for a histogram (not a locked layout):
       ]
     }
   ],
-  "evidence": "evidence.json"
+  "evidence": "evidence.json",
+  "schema_version": "2"
 }
 ```
+
+Optional fields that are not set (`variant`, `locator`, `dataset_name`, `role`) are left out
+of the file. Values are read as written: a `size_bytes` that is a string is refused, and the
+error names the field. The manifest of schema version `"1"` is not read; a persisted
+product set written by an earlier alpha has to be written again.
 
 ## Identity
 
@@ -309,7 +313,7 @@ This is an alpha change with no shim.
 - The versions changed once, in the implementation of
   [fasthep-flow#115](https://github.com/FAST-HEP/fasthep-flow/issues/115), after the
   bump of the [location contract](artifacts.md): provenance documents are `3.0`, writer
-  manifests `"3"`, the result manifest starts at `"1"`.
+  manifests `"3"`, the result manifest starts at `"1"` (and is `"2"` since the records moved to msgspec).
 - A generic artifact's provenance record `kind` is the product kind (it used to fall back
   to `format`); a sink that wants another kind sets `metadata["artifact_kind"]`. A report
   output record takes its `format` from `metadata["format"]` or the file suffix, so a

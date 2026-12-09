@@ -10,38 +10,23 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+import msgspec
 
-@dataclass(frozen=True, slots=True)
-class StorageCall:
+from hepflow.model.records import Record
+
+
+class StorageCall(Record, frozen=True):
     """The save or load implementation recorded with a storage binding."""
 
     implementation: str
     version: str
-    params: dict[str, Any] = field(default_factory=dict)
+    params: dict[str, Any] = msgspec.field(default_factory=dict)
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "implementation": self.implementation,
-            "version": self.version,
-            "params": dict(self.params),
-        }
-
-    @classmethod
-    def from_dict(
-        cls, data: dict[str, Any], *, field_name: str = "call"
-    ) -> StorageCall:
-        for key in ("implementation", "version"):
-            if not isinstance(data.get(key), str) or not data[key].strip():
-                raise ValueError(f"StorageBinding.{field_name}.{key} is required")
-        return cls(
-            implementation=str(data["implementation"]),
-            version=str(data["version"]),
-            params=dict(data.get("params") or {}),
-        )
+    def __post_init__(self) -> None:
+        _require_text(self, "implementation", "version")
 
 
-@dataclass(frozen=True, slots=True)
-class StorageBinding:
+class StorageBinding(Record, frozen=True, omit_defaults=True):
     """What was written for a product and how it is read back (published binding)."""
 
     capability: str
@@ -53,36 +38,13 @@ class StorageBinding:
     locator: str | None = None
 
     def __post_init__(self) -> None:
-        for name in ("capability", "capability_version", "container"):
-            value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"StorageBinding.{name} is required")
+        _require_text(self, "capability", "capability_version", "container")
 
-    def to_dict(self) -> dict[str, Any]:
-        data: dict[str, Any] = {
-            "capability": self.capability,
-            "capability_version": self.capability_version,
-            "container": self.container,
-            "save": self.save.to_dict(),
-            "load": self.load.to_dict(),
-        }
-        if self.variant is not None:
-            data["variant"] = self.variant
-        if self.locator is not None:
-            data["locator"] = self.locator
-        return data
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> StorageBinding:
-        return cls(
-            capability=str(data.get("capability") or ""),
-            capability_version=str(data.get("capability_version") or ""),
-            container=str(data.get("container") or ""),
-            save=StorageCall.from_dict(dict(data.get("save") or {}), field_name="save"),
-            load=StorageCall.from_dict(dict(data.get("load") or {}), field_name="load"),
-            variant=data.get("variant"),
-            locator=data.get("locator"),
-        )
+def _require_text(record: Any, *names: str) -> None:
+    for name in names:
+        if not getattr(record, name).strip():
+            raise ValueError(f"{type(record).__name__}.{name} is required")
 
 
 @dataclass(frozen=True, slots=True)

@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import msgspec
 from fasthep_toolbench.misc import file_sha256
 
 from hepflow.model.product_manifest import (
@@ -78,15 +79,6 @@ def read_manifest(path: Path) -> ProductManifest:
         raise ManifestNotPublished(f"no manifest at {path}: nothing was published")
     manifest = parse_manifest(json.loads(path.read_text(encoding="utf-8")))
     folder = path.parent
-    if manifest.schema_version != PRODUCT_MANIFEST_SCHEMA_VERSION:
-        first = manifest.products[0] if manifest.products else None
-        raise InvalidBinding(
-            f"manifest schema_version {manifest.schema_version!r} is not "
-            f"{PRODUCT_MANIFEST_SCHEMA_VERSION!r}",
-            producer_node=first.producer_node if first else "",
-            output_name=first.output_name if first else "",
-            kind=first.product_kind if first else "",
-        )
     for product in manifest.products:
         _check_payloads(folder, product)
     if manifest.products:
@@ -110,26 +102,31 @@ def read_manifest(path: Path) -> ProductManifest:
 
 
 def parse_manifest(data: dict[str, Any]) -> ProductManifest:
-    """The manifest ``data`` describes; a malformed product entry is an ``InvalidBinding``."""
-    products: list[ProductEntry] = []
-    for raw in data.get("products") or []:
-        try:
-            products.append(ProductEntry.from_dict(dict(raw)))
-        except (KeyError, TypeError, ValueError) as exc:
-            raise InvalidBinding(
-                f"product entry is malformed: {exc}",
-                producer_node=str(raw.get("producer_node", "")),
-                output_name=str(raw.get("output_name", "")),
-                kind=str(raw.get("product_kind", "")),
-            ) from exc
-    return ProductManifest(
-        schema_version=str(data.get("schema_version") or ""),
-        plan_hash=str(data.get("plan_hash", "")),
-        root=str(data.get("root", "")),
-        products=tuple(products),
-        evidence=str(data.get("evidence", "")),
-        evidence_sha256=str(data.get("evidence_sha256", "")),
-    )
+    """The manifest ``data`` describes; a malformed one is an ``InvalidBinding``."""
+    identity = _identity_of(data)
+    version = data.get("schema_version")
+    if version != PRODUCT_MANIFEST_SCHEMA_VERSION:
+        raise InvalidBinding(
+            f"manifest schema_version {version!r} is not "
+            f"{PRODUCT_MANIFEST_SCHEMA_VERSION!r}",
+            **identity,
+        )
+    try:
+        return ProductManifest.from_dict(data)
+    except msgspec.ValidationError as exc:
+        raise InvalidBinding(f"manifest is malformed: {exc}", **identity) from exc
+
+
+def _identity_of(data: dict[str, Any]) -> dict[str, str]:
+    """The producer, output and kind of the first product, for an error message."""
+    products = data.get("products")
+    first = products[0] if isinstance(products, list) and products else {}
+    first = first if isinstance(first, dict) else {}
+    return {
+        "producer_node": str(first.get("producer_node", "")),
+        "output_name": str(first.get("output_name", "")),
+        "kind": str(first.get("product_kind", "")),
+    }
 
 
 def _check_payloads(folder: Path, product: ProductEntry) -> None:

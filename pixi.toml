@@ -19,6 +19,7 @@ twine = "*"
 import-linter = "*"
 hypothesis = "*"
 coverage = "*"
+msgspec = ">=0.22.0,<0.23"
 
 [pypi-dependencies]
 fasthep-flow = { path = ".", editable = true }
