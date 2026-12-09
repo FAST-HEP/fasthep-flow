@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import json
+from importlib import metadata
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 
 import pytest
 import yaml
 
+import hepflow
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.hooks import software as software_module
 from hepflow.compiler.hooks.model import CompileHookContext
@@ -15,6 +19,21 @@ from hepflow.registry.defaults import default_runtime_registry_config
 REAL_SOFTWARE_CAPTURE = True
 SOFTWARE_IMPL = "hepflow.compiler.hooks.software:software"
 SOFTWARE_SPEC = "hepflow.compiler.hooks.software:SOFTWARE_HOOK_SPEC"
+
+
+def _runs_from_installed_checkout() -> bool:
+    """False when the editable ``fasthep-flow`` install points at another checkout.
+
+    That is the case in a git worktree whose code is put on ``PYTHONPATH``.
+    """
+    try:
+        raw = metadata.distribution("fasthep-flow").read_text("direct_url.json")
+    except metadata.PackageNotFoundError:
+        return True
+    url = json.loads(raw).get("url", "") if raw else ""
+    if not url.startswith("file://"):
+        return True
+    return Path(hepflow.__file__).is_relative_to(unquote(urlparse(url).path))
 
 
 def _context(
@@ -53,6 +72,10 @@ def test_software_artifact_has_python_and_distributions(tmp_path: Path) -> None:
         assert set(row) == {"name", "url", "vcs", "commit_id", "editable"}
 
 
+@pytest.mark.skipif(
+    not _runs_from_installed_checkout(),
+    reason="flow runs from a checkout the editable fasthep-flow install does not point at",
+)
 def test_software_layers_come_from_registry_provenance(tmp_path: Path) -> None:
     provenance = {
         "registry_layers": [
