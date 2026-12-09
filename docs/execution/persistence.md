@@ -118,9 +118,6 @@ with a package-owned adapter, or callbacks.
 | `container` | yes | the physical container, for example `json` or `root` |
 | `variants` | no | named representations the reader can verify, for example `ttree`, `rntuple` |
 | `params` | no | parameter schema and defaults for save and load |
-| `bindings` | no | how workflow or plan values map to save and load parameters |
-| `payload_roles` | yes | the payload files the capability writes, predictable before execution |
-| `fidelity` | yes | what a round trip preserves, and what it does not |
 
 The first histogram capability is data-only: axes, categories, storage type,
 weighted values, variances and metadata. It does not use pickle. A projected or
@@ -178,7 +175,7 @@ Each payload reference:
 | Field | Required | Meaning |
 |---|---|---|
 | `uri` | yes | a location by the location rule, relative to the manifest's `root` when below it |
-| `role` | no | one of the capability's `payload_roles`, when it has several |
+| `role` | no | a label the `save` callable gave the payload, to tell several payloads apart |
 | `size_bytes` | yes | verified on load |
 | `sha256` | yes | verified on load |
 
