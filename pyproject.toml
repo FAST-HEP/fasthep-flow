@@ -37,6 +37,7 @@ gpu = [
   "cupy",
 ]
 test = [
+    "hypothesis",
     "pytest",
 ]
 

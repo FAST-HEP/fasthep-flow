@@ -41,21 +41,6 @@ def _spec(kind: str = "histogram", node: str = "stage.H", out: str = "hist") -> 
     )
 
 
-def test_mode_off_selects_nothing() -> None:
-    selection = resolve_persistence(
-        [_spec()], _save_registry(), PersistenceSettings(mode="off")
-    )
-    assert selection.persisted == {}
-    assert selection.not_persisted == []
-
-
-def test_mode_all_persists_kinds_with_a_capability() -> None:
-    selection = resolve_persistence(
-        [_spec()], _save_registry(), PersistenceSettings(mode="all")
-    )
-    assert selection.persisted[("stage.H", "hist")].name == "toy.counts"
-
-
 def test_mode_all_lists_a_kind_without_a_capability() -> None:
     selection = resolve_persistence(
         [_spec()],
@@ -73,39 +58,10 @@ def test_mode_all_lists_a_kind_without_a_capability() -> None:
     ]
 
 
-def test_mode_selected_needs_an_explicit_choice_or_a_kind_default() -> None:
-    settings = PersistenceSettings(mode="selected")
-    assert resolve_persistence([_spec()], _save_registry(), settings).persisted == {}
-    by_kind = resolve_persistence(
-        [_spec()], _save_registry(representation="persist"), settings
-    )
-    assert ("stage.H", "hist") in by_kind.persisted
-    explicit = resolve_persistence(
-        [_spec()],
-        _save_registry(),
-        PersistenceSettings(mode="selected", products={"stage.H:hist": True}),
-    )
-    assert ("stage.H", "hist") in explicit.persisted
-
-
-def test_explicit_choice_overrides_mode() -> None:
-    settings = PersistenceSettings(mode="all", products={"stage.H:hist": False})
-    assert resolve_persistence([_spec()], _save_registry(), settings).persisted == {}
-
-
 def test_explicit_choice_without_capability_fails() -> None:
     settings = PersistenceSettings(mode="selected", products={"stage.H:hist": True})
     with pytest.raises(ValueError, match=r"stage\.H:hist.*no persistence capability"):
         resolve_persistence([_spec()], _save_registry(with_capability=False), settings)
-
-
-def test_mode_off_overrides_a_kind_default() -> None:
-    selection = resolve_persistence(
-        [_spec()],
-        _save_registry(representation="persist"),
-        PersistenceSettings(mode="off"),
-    )
-    assert selection.persisted == {}
 
 
 def _run_persisted(
