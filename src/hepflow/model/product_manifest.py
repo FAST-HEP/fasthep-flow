@@ -5,7 +5,7 @@ from __future__ import annotations
 from hepflow.model.persistence import StorageBinding
 from hepflow.model.records import Record
 
-PRODUCT_MANIFEST_SCHEMA_VERSION = "1"
+PRODUCT_MANIFEST_SCHEMA_VERSION = "2"
 
 
 class PayloadRef(Record, frozen=True, omit_defaults=True):
