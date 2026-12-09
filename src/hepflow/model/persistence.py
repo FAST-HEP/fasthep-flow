@@ -10,6 +10,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from hepflow.model.plain import to_plain
+
 
 @dataclass(frozen=True, slots=True)
 class StorageCall:
@@ -20,11 +22,7 @@ class StorageCall:
     params: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "implementation": self.implementation,
-            "version": self.version,
-            "params": dict(self.params),
-        }
+        return to_plain(self)
 
     @classmethod
     def from_dict(
@@ -59,18 +57,7 @@ class StorageBinding:
                 raise ValueError(f"StorageBinding.{name} is required")
 
     def to_dict(self) -> dict[str, Any]:
-        data: dict[str, Any] = {
-            "capability": self.capability,
-            "capability_version": self.capability_version,
-            "container": self.container,
-            "save": self.save.to_dict(),
-            "load": self.load.to_dict(),
-        }
-        if self.variant is not None:
-            data["variant"] = self.variant
-        if self.locator is not None:
-            data["locator"] = self.locator
-        return data
+        return to_plain(self)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> StorageBinding:
