@@ -116,13 +116,10 @@ class PersistenceCapability:
     version: str
     kind: str
     container: str
-    payload_roles: tuple[str, ...]
-    fidelity: str
     save: Callable[..., SaveOutcome] | None = None
     load: Callable[..., Any] | None = None
     variants: tuple[str, ...] = ()
     params: Mapping[str, Any] = field(default_factory=dict)
-    bindings: Mapping[str, Any] = field(default_factory=dict)
 
 
 PERSISTENCE_MODES = ("off", "all", "selected")

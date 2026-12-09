@@ -74,8 +74,6 @@ def toy_capability(**overrides: Any) -> PersistenceCapability:
         "version": "1",
         "kind": "histogram",
         "container": "json",
-        "payload_roles": ("data",),
-        "fidelity": "exact",
         "save": save_toy_counts,
         "load": load_echo_params,
         "variants": (),
@@ -126,8 +124,6 @@ KIND_CFG = {
             "toy.counts": {
                 "version": "1",
                 "container": "json",
-                "payload_roles": ["data"],
-                "fidelity": "exact",
                 "save": f"{TOY}:save_toy_counts",
                 "load": f"{TOY}:load_toy_counts",
             }

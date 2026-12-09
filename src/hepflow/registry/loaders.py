@@ -117,7 +117,7 @@ def runtime_registry_from_config(cfg: dict[str, Any] | None) -> RuntimeRegistry:
     )
 
 
-_REQUIRED_DESCRIPTOR_FIELDS = ("version", "container", "payload_roles", "fidelity")
+_REQUIRED_DESCRIPTOR_FIELDS = ("version", "container")
 
 
 def _persistence_capabilities(kind: str, cfg: Any) -> dict[str, PersistenceCapability]:
@@ -150,13 +150,10 @@ def _persistence_capabilities(kind: str, cfg: Any) -> dict[str, PersistenceCapab
             version=str(entry["version"]),
             kind=kind,
             container=str(entry["container"]),
-            payload_roles=tuple(str(role) for role in entry["payload_roles"]),
-            fidelity=str(entry["fidelity"]),
             save=_persistence_callable(where, "save", entry.get("save")),
             load=_persistence_callable(where, "load", entry.get("load")),
             variants=tuple(str(v) for v in entry.get("variants") or ()),
             params=dict(entry.get("params") or {}),
-            bindings=dict(entry.get("bindings") or {}),
         )
     return capabilities
 

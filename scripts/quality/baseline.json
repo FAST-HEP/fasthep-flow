@@ -49,8 +49,6 @@
     "src/hepflow/model/issues.py::method is_error": 1,
     "src/hepflow/model/issues.py::variable DEBUG": 1,
     "src/hepflow/model/issues.py::variable WARN": 1,
-    "src/hepflow/model/persistence.py::variable fidelity": 1,
-    "src/hepflow/model/persistence.py::variable payload_roles": 1,
     "src/hepflow/model/products.py::variable boundary_materialize": 1,
     "src/hepflow/model/products.py::variable product_refs": 1,
     "src/hepflow/progress/sink.py::class CloseableProgressSink": 1,

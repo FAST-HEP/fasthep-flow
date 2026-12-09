@@ -13,8 +13,6 @@ def _cfg(**overrides: Any) -> dict[str, Any]:
     fmt: dict[str, Any] = {
         "version": "1",
         "container": "json",
-        "payload_roles": ["data"],
-        "fidelity": "exact counts",
         "save": f"{TOY}:save_toy_counts",
         "load": f"{TOY}:load_toy_counts",
     }
@@ -34,15 +32,12 @@ def test_capability_loaded_from_registry() -> None:
     assert (capability.name, capability.version) == ("toy.counts", "1")
     assert capability.kind == "toy_counts"
     assert capability.container == "json"
-    assert capability.payload_roles == ("data",)
     assert capability.variants == ("plain",)
     assert callable(capability.save)
     assert callable(capability.load)
 
 
-@pytest.mark.parametrize(
-    "missing", ["version", "container", "payload_roles", "fidelity"]
-)
+@pytest.mark.parametrize("missing", ["version", "container"])
 def test_descriptor_missing_required_field_fails(missing: str) -> None:
     with pytest.raises(ValueError, match=rf"toy_counts.*toy\.counts.*{missing}"):
         runtime_registry_from_config(_cfg(**{missing: None}))
