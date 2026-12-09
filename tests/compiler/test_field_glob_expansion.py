@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests.builders import stage_plan
+from tests.builders import scale_doc, stage_doc, stage_plan
 
 from hepflow.compiler.hooks.expand_field_glob import expand_field_glob
 from hepflow.compiler.hooks.model import ParamCompileHookContext
@@ -16,22 +16,18 @@ def _glob_stage(
     plain: list[str] | None = None,
     op: str = "toy.field_glob",
 ) -> dict[str, Any]:
-    return {
-        "id": "Glob",
-        "op": op,
-        "params": {
+    return stage_doc(
+        "Glob",
+        op,
+        {
             "fields": fields,
             "plain": list(plain or []),
         },
-    }
+    )
 
 
 def _scale_stage(stage_id: str, *, source: str, output: str) -> dict[str, Any]:
-    return {
-        "id": stage_id,
-        "op": "toy.scale",
-        "params": {"source": source, "output": output},
-    }
+    return scale_doc(stage_id, source=source, output=output)
 
 
 @pytest.mark.parametrize(
@@ -324,13 +320,7 @@ def test_expansion_is_driven_solely_by_spec_metadata(
 ) -> None:
     plan = stage_plan(
         toy_registry,
-        [
-            {
-                "id": "Record",
-                "op": "toy.record",
-                "params": {"source": ["Foo_*"], "output": "out"},
-            }
-        ],
+        [stage_doc("Record", "toy.record", {"source": ["Foo_*"], "output": "out"})],
         fields=["Foo_a"],
     )
 

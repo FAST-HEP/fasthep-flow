@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from tests.builders import scale_doc, stage_doc
 
 from hepflow.compiler import source_routing
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
@@ -76,29 +77,25 @@ def _chained_needs_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
         },
         "analysis": {
             "stages": [
-                {
-                    "id": "A",
-                    "op": "toy.scale",
-                    "params": {"factor": 2},
-                    "inspect": [{"kind": "toy.observe"}],
-                    "write": [{"kind": "toy.write", "path": "a.json", "when": "final"}],
-                },
-                {
-                    "id": "B",
-                    "op": "toy.scale",
-                    "params": {"factor": 3},
-                    "execution": {"prefer": "cpu"},
-                    "applies_to": {"eventtype": "mc"},
-                },
-                {"id": "C", "op": "toy.scale", "from": "A", "params": {"factor": 4}},
-                {"id": "D", "op": "toy.scale", "needs": ["B"], "params": {"factor": 5}},
-                {
-                    "id": "W",
-                    "op": "toy.write",
-                    "role": "sink",
-                    "needs": ["C"],
-                    "params": {"path": "w.json"},
-                },
+                stage_doc(
+                    "A",
+                    "toy.scale",
+                    {"factor": 2},
+                    inspect=[{"kind": "toy.observe"}],
+                    write=[{"kind": "toy.write", "path": "a.json", "when": "final"}],
+                ),
+                stage_doc(
+                    "B",
+                    "toy.scale",
+                    {"factor": 3},
+                    execution={"prefer": "cpu"},
+                    applies_to={"eventtype": "mc"},
+                ),
+                scale_doc("C", from_="A", factor=4),
+                stage_doc("D", "toy.scale", {"factor": 5}, needs=["B"]),
+                stage_doc(
+                    "W", "toy.write", {"path": "w.json"}, role="sink", needs=["C"]
+                ),
             ]
         },
         "observers": [{"kind": "toy.observe", "at": ["stage.C"]}],
@@ -190,16 +187,16 @@ def test_lowered_graph_projects_fields_and_attaches_a_render_to_a_histogram(
         "sources": {"events": {"kind": "toy.source", "stream_type": "event_stream"}},
         "analysis": {
             "stages": [
-                {
-                    "id": "H",
-                    "op": "hep.hist",
-                    "params": {
+                stage_doc(
+                    "H",
+                    "hep.hist",
+                    {
                         "name": "h",
                         "axes": [{"name": "pt", "source": "pt", "bins": [0, 1]}],
                     },
-                    "execution": {"prefer": "cpu"},
-                    "render": {"style": {"op": "hep.render.hist"}, "out": "h.png"},
-                }
+                    execution={"prefer": "cpu"},
+                    render={"style": {"op": "hep.render.hist"}, "out": "h.png"},
+                )
             ]
         },
     }

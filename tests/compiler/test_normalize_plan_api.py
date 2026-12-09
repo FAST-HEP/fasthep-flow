@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.builders import stage_doc
 
 import hepflow.api as api
 from hepflow.api import (
@@ -236,11 +237,7 @@ def test_opt_in_component_defaults_materialize_in_normalized_and_plan(
         "sources": {"events": {"kind": "toy.source"}},
         "analysis": {
             "stages": [
-                {
-                    "id": "Defaulted",
-                    "op": "toy.defaulted",
-                    "params": {"required": "configured"},
-                }
+                stage_doc("Defaulted", "toy.defaulted", {"required": "configured"})
             ]
         },
     }
@@ -273,16 +270,12 @@ def test_stage_id_default_materializes_in_normalized_and_plan(
         "sources": {"events": {"kind": "toy.source"}},
         "analysis": {
             "stages": [
-                {
-                    "id": "FlagFromStageId",
-                    "op": "toy.stage_id_output",
-                    "params": {},
-                },
-                {
-                    "id": "FlagWithOverride",
-                    "op": "toy.stage_id_output",
-                    "params": {"output": "explicit_flag"},
-                },
+                stage_doc("FlagFromStageId", "toy.stage_id_output", {}),
+                stage_doc(
+                    "FlagWithOverride",
+                    "toy.stage_id_output",
+                    {"output": "explicit_flag"},
+                ),
             ]
         },
     }
@@ -324,16 +317,12 @@ def test_param_template_default_materializes_in_normalized_and_plan(
         "sources": {"events": {"kind": "toy.source"}},
         "analysis": {
             "stages": [
-                {
-                    "id": "DerivedMuon",
-                    "op": "toy.template_output",
-                    "params": {"source": "Muon"},
-                },
-                {
-                    "id": "DerivedElectron",
-                    "op": "toy.template_output",
-                    "params": {"source": "Electron", "output": "explicit_Electron"},
-                },
+                stage_doc("DerivedMuon", "toy.template_output", {"source": "Muon"}),
+                stage_doc(
+                    "DerivedElectron",
+                    "toy.template_output",
+                    {"source": "Electron", "output": "explicit_Electron"},
+                ),
             ]
         },
     }

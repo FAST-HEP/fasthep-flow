@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from tests.boundary_helpers import Sentinel, add_node, toy_partition
+from tests.builders import stage_doc
 
 from hepflow.api import compile_workflow_file, run_plan_file
 from hepflow.model.io import OutputResult
@@ -29,13 +30,7 @@ def test_histogram_execution_policy_is_partition_scoped(
     workflow = {
         **toy_workflow,
         "analysis": {
-            "stages": [
-                {
-                    "id": "RecoilHist",
-                    "op": "hep.hist",
-                    "params": {"name": "recoil"},
-                }
-            ]
+            "stages": [stage_doc("RecoilHist", "hep.hist", {"name": "recoil"})]
         },
     }
     workflow_path = tmp_path / "workflow.yaml"
@@ -260,12 +255,6 @@ def _histogram_workflow(
             },
         },
         "analysis": {
-            "stages": [
-                {
-                    "id": "RecoilHist",
-                    "op": "hep.hist",
-                    "params": {"name": "recoil"},
-                }
-            ]
+            "stages": [stage_doc("RecoilHist", "hep.hist", {"name": "recoil"})]
         },
     }

@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests.builders import stage_doc
 from tests.inline_variation_helpers import (
     registry_with_collection_ops,
     scale,
@@ -106,16 +107,16 @@ def test_inline_variation_collection_selects_the_varied_stream_input(
             scale("A", source="pt", output="a_pt"),
             scale("B", source="a_pt", output="b_pt", factor=2),
             scale("Side", source="pt", output="side_pt", upstream="events"),
-            {
-                "id": "Join",
-                "op": "hep.merge_fields",
-                "from": [
+            stage_doc(
+                "Join",
+                "hep.merge_fields",
+                {"on_conflict": "keep_first"},
+                from_=[
                     {"node": "Side", "port": "stream", "as": "side"},
                     {"node": "B", "port": "stream", "as": "stream"},
                 ],
-                "params": {"on_conflict": "keep_first"},
-                "write": [{"kind": "toy.write", "path": "output.json"}],
-            },
+                write=[{"kind": "toy.write", "path": "output.json"}],
+            ),
         ],
         variations=[
             {
@@ -202,16 +203,16 @@ def test_inline_variation_collection_rejects_ambiguous_varied_stream_inputs(
             scale("A", source="pt", output="a_pt"),
             scale("B", source="a_pt", output="b_pt", factor=2),
             scale("Side", source="pt", output="side_pt", upstream="events"),
-            {
-                "id": "Join",
-                "op": "hep.merge_fields",
-                "from": [
+            stage_doc(
+                "Join",
+                "hep.merge_fields",
+                {"on_conflict": "keep_first"},
+                from_=[
                     {"node": "Side", "port": "stream", "as": "side"},
                     {"node": "B", "port": "stream", "as": "stream"},
                 ],
-                "params": {"on_conflict": "keep_first"},
-                "write": [{"kind": "toy.write", "path": "output.json"}],
-            },
+                write=[{"kind": "toy.write", "path": "output.json"}],
+            ),
         ],
         variations=[
             {
@@ -292,16 +293,16 @@ def test_unrelated_multi_input_transform_rejects_inactive_required_input(
         stages=[
             scale("A", source="pt", output="a_pt"),
             scale("MCOnly", source="pt", output="mc_pt", upstream="events"),
-            {
-                "id": "Join",
-                "op": "toy.strict_merge_fields",
-                "from": [
+            stage_doc(
+                "Join",
+                "toy.strict_merge_fields",
+                {"on_conflict": "keep_first"},
+                from_=[
                     {"node": "A", "port": "stream", "as": "left"},
                     {"node": "MCOnly", "port": "stream", "as": "right"},
                 ],
-                "params": {"on_conflict": "keep_first"},
-                "write": [{"kind": "toy.write", "path": "output.json"}],
-            },
+                write=[{"kind": "toy.write", "path": "output.json"}],
+            ),
         ],
         stage_updates={"MCOnly": {"applies_to": {"eventtype": "mc"}}},
         variations=[],

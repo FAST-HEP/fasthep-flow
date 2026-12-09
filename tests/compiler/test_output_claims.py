@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.builders import plan_from
+from tests.builders import plan_from, stage_doc
 
 from hepflow.api import compile_workflow_file
 from hepflow.build_layout import partition_output_roots
@@ -239,15 +239,15 @@ def _workflow_with_hist_renders(
         },
         "analysis": {
             "stages": [
-                {
-                    "id": "Hist",
-                    "op": "hep.hist",
-                    "params": {
+                stage_doc(
+                    "Hist",
+                    "hep.hist",
+                    {
                         "input": "pt",
                         "axes": [{"name": "pt", "bins": 10, "low": 0, "high": 10}],
                     },
-                    "render": renders,
-                }
+                    render=renders,
+                )
             ]
         },
     }
@@ -260,23 +260,23 @@ def _workflow_with_top_level_render_variations(
         **_base_workflow(_registry_with_render_sink(registry)),
         "analysis": {
             "stages": [
-                {
-                    "id": "Hist",
-                    "op": "hep.hist",
-                    "params": {
+                stage_doc(
+                    "Hist",
+                    "hep.hist",
+                    {
                         "input": "pt",
                         "axes": [{"name": "pt", "bins": 10, "low": 0, "high": 10}],
                     },
-                },
-                {
-                    "id": "RecoilRender",
-                    "op": "hep.render.hist1d",
-                    "from": [{"node": "Hist", "port": "hist", "as": "target"}],
-                    "out": "{variation}/../RecoilDebug.png",
-                    "variations": {
+                ),
+                stage_doc(
+                    "RecoilRender",
+                    "hep.render.hist1d",
+                    from_=[{"node": "Hist", "port": "hist", "as": "target"}],
+                    out="{variation}/../RecoilDebug.png",
+                    variations={
                         "values": ["nominal", "up"],
                     },
-                },
+                ),
             ]
         },
     }
@@ -290,12 +290,12 @@ def _workflow_with_static_writes(
         **_base_workflow(registry),
         "analysis": {
             "stages": [
-                {
-                    "id": "Scale",
-                    "op": "toy.scale",
-                    "params": {"source": "pt", "output": "scaled_pt"},
-                    "write": writes,
-                }
+                stage_doc(
+                    "Scale",
+                    "toy.scale",
+                    {"source": "pt", "output": "scaled_pt"},
+                    write=writes,
+                )
             ]
         },
     }

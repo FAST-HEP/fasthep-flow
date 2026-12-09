@@ -4,7 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 import pytest
-from tests.builders import modified_stage, plan_from
+from tests.builders import modified_stage, plan_from, scale_doc, stage_doc
 
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.model.applicability import (
@@ -143,27 +143,19 @@ def _group_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
         ]
     }
     workflow["analysis"]["stages"] = [
-        {
-            "id": "Common",
-            "op": "toy.scale",
-            "params": {"source": "pt", "output": "scaled_pt", "factor": 2},
-        },
-        {
-            "id": "ZOnly",
-            "op": "toy.scale",
-            "params": {"source": "scaled_pt", "output": "z_scaled", "factor": 3},
-            "applies_to": {"eventtype": "mc", "dataset_groups": ["QCD_Zjet", "QCD_DY"]},
-        },
-        {
-            "id": "WOnly",
-            "op": "toy.scale",
-            "params": {"source": "scaled_pt", "output": "w_scaled", "factor": 4},
-            "applies_to": {"dataset_groups": ["QCD_Wjet"]},
-        },
-        {
-            "id": "Final",
-            "op": "toy.scale",
-            "params": {"source": "scaled_pt", "output": "final_pt", "factor": 1},
-        },
+        scale_doc("Common", source="pt", output="scaled_pt", factor=2),
+        stage_doc(
+            "ZOnly",
+            "toy.scale",
+            {"source": "scaled_pt", "output": "z_scaled", "factor": 3},
+            applies_to={"eventtype": "mc", "dataset_groups": ["QCD_Zjet", "QCD_DY"]},
+        ),
+        stage_doc(
+            "WOnly",
+            "toy.scale",
+            {"source": "scaled_pt", "output": "w_scaled", "factor": 4},
+            applies_to={"dataset_groups": ["QCD_Wjet"]},
+        ),
+        scale_doc("Final", source="scaled_pt", output="final_pt", factor=1),
     ]
     return workflow

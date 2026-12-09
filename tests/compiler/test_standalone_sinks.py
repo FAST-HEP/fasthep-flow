@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from tests.builders import plan_from, toy_product_registry
+from tests.builders import plan_from, scale_doc, stage_doc, toy_product_registry
 
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.normalize import normalize_workflow
@@ -33,15 +33,15 @@ def test_standalone_sink_stage_resolves_from_sink_registry(
     }
     workflow["analysis"] = {
         "stages": [
-            {"id": "Scale", "op": "toy.scale", "params": {"factor": 2}},
-            {
-                "id": "WriteDebug",
-                "role": "sink",
-                "op": "root_tree",
-                "needs": ["Scale"],
-                "params": {"path": "debug.root", "keep": ["scaled_pt"]},
-                "when": "partition_end",
-            },
+            scale_doc("Scale", factor=2),
+            stage_doc(
+                "WriteDebug",
+                "root_tree",
+                {"path": "debug.root", "keep": ["scaled_pt"]},
+                role="sink",
+                needs=["Scale"],
+                when="partition_end",
+            ),
         ]
     }
 
@@ -87,7 +87,7 @@ def test_nodes_without_role_remain_transforms_with_transform_registry(
     }
     workflow["analysis"] = {
         "stages": [
-            {"id": "RootTreeNamedTransform", "op": "root_tree"},
+            stage_doc("RootTreeNamedTransform", "root_tree"),
         ]
     }
 
@@ -114,19 +114,16 @@ def test_standalone_sink_explicit_from_can_consume_named_product() -> None:
             "sources": {},
             "analysis": {
                 "stages": [
-                    {
-                        "id": "Product",
-                        "op": "toy.product",
-                        "from": [],
-                        "params": {"dataset": "sample"},
-                    },
-                    {
-                        "id": "WriteProduct",
-                        "role": "sink",
-                        "op": "toy.write",
-                        "from": [{"node": "Product", "port": "product"}],
-                        "params": {"path": "product.json"},
-                    },
+                    stage_doc(
+                        "Product", "toy.product", {"dataset": "sample"}, from_=[]
+                    ),
+                    stage_doc(
+                        "WriteProduct",
+                        "toy.write",
+                        {"path": "product.json"},
+                        role="sink",
+                        from_=[{"node": "Product", "port": "product"}],
+                    ),
                 ]
             },
         }
@@ -146,15 +143,15 @@ def test_same_stream_can_feed_histogram_and_standalone_sink(
     workflow = dict(toy_workflow)
     workflow["analysis"] = {
         "stages": [
-            {"id": "Scale", "op": "toy.scale", "params": {"factor": 2}},
-            {"id": "Hist", "op": "hep.hist", "needs": ["Scale"]},
-            {
-                "id": "WriteScale",
-                "role": "sink",
-                "op": "toy.write",
-                "needs": ["Scale"],
-                "params": {"path": "scale.json"},
-            },
+            scale_doc("Scale", factor=2),
+            stage_doc("Hist", "hep.hist", needs=["Scale"]),
+            stage_doc(
+                "WriteScale",
+                "toy.write",
+                {"path": "scale.json"},
+                role="sink",
+                needs=["Scale"],
+            ),
         ]
     }
 
@@ -176,19 +173,14 @@ def test_standalone_sink_requires_unambiguous_primary_stream(
     workflow = dict(toy_workflow)
     workflow["analysis"] = {
         "stages": [
-            {
-                "id": "Product",
-                "op": "toy.product",
-                "from": [],
-                "params": {"dataset": "sample"},
-            },
-            {
-                "id": "WriteMissing",
-                "role": "sink",
-                "op": "toy.write",
-                "needs": ["Product"],
-                "params": {"path": "missing.json"},
-            },
+            stage_doc("Product", "toy.product", {"dataset": "sample"}, from_=[]),
+            stage_doc(
+                "WriteMissing",
+                "toy.write",
+                {"path": "missing.json"},
+                role="sink",
+                needs=["Product"],
+            ),
         ]
     }
     workflow["registry"] = {
@@ -202,15 +194,15 @@ def test_standalone_sink_requires_unambiguous_primary_stream(
 
     workflow["analysis"] = {
         "stages": [
-            {"id": "Left", "op": "toy.scale"},
-            {"id": "Right", "op": "toy.scale", "from": "events"},
-            {
-                "id": "WriteAmbiguous",
-                "role": "sink",
-                "op": "toy.write",
-                "needs": ["Left", "Right"],
-                "params": {"path": "ambiguous.json"},
-            },
+            stage_doc("Left", "toy.scale"),
+            stage_doc("Right", "toy.scale", from_="events"),
+            stage_doc(
+                "WriteAmbiguous",
+                "toy.write",
+                {"path": "ambiguous.json"},
+                role="sink",
+                needs=["Left", "Right"],
+            ),
         ]
     }
 
@@ -228,15 +220,15 @@ def test_sidecar_and_standalone_sinks_lower_to_same_contract(
     standalone = dict(toy_workflow)
     standalone["analysis"] = {
         "stages": [
-            {"id": "Scale", "op": "toy.scale", "params": {"factor": 2}},
-            {
-                "id": "WriteScale",
-                "role": "sink",
-                "op": "toy.write",
-                "needs": ["Scale"],
-                "params": {"path": "output.json"},
-                "when": "final",
-            },
+            scale_doc("Scale", factor=2),
+            stage_doc(
+                "WriteScale",
+                "toy.write",
+                {"path": "output.json"},
+                role="sink",
+                needs=["Scale"],
+                when="final",
+            ),
         ]
     }
     standalone_graph = lower_workflow_to_graph(normalize_workflow(standalone))
@@ -298,16 +290,16 @@ def test_output_layout_is_normalized_and_resolved_for_writer(
     }
     workflow["analysis"] = {
         "stages": [
-            {
-                "id": "Scale",
-                "op": "toy.scale",
-                "params": {"factor": 2},
-                "write": {
+            stage_doc(
+                "Scale",
+                "toy.scale",
+                {"factor": 2},
+                write={
                     "kind": "toy.write",
                     "path": "small.root",
                     "use": "small",
                 },
-            }
+            )
         ]
     }
 
@@ -332,16 +324,16 @@ def test_writer_use_rejects_unknown_output_layout(toy_workflow: dict[str, Any]) 
     workflow = dict(toy_workflow)
     workflow["analysis"] = {
         "stages": [
-            {
-                "id": "Scale",
-                "op": "toy.scale",
-                "params": {"factor": 2},
-                "write": {
+            stage_doc(
+                "Scale",
+                "toy.scale",
+                {"factor": 2},
+                write={
                     "kind": "toy.write",
                     "path": "small.root",
                     "use": "missing",
                 },
-            }
+            )
         ]
     }
 

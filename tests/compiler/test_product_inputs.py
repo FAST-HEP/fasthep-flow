@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.builders import toy_product_registry
+from tests.builders import scale_doc, stage_doc, toy_product_registry
 
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
 from hepflow.compiler.normalize import normalize_workflow
@@ -16,12 +16,7 @@ def test_explicit_empty_sources_are_preserved_for_product_workflows() -> None:
             "sources": {},
             "analysis": {
                 "stages": [
-                    {
-                        "id": "Product",
-                        "op": "toy.product",
-                        "from": [],
-                        "params": {"dataset": "sample"},
-                    }
+                    stage_doc("Product", "toy.product", {"dataset": "sample"}, from_=[])
                 ]
             },
         }
@@ -46,12 +41,7 @@ def test_source_less_product_plan_preserves_datasets_and_spec_outputs() -> None:
             },
             "analysis": {
                 "stages": [
-                    {
-                        "id": "Product",
-                        "op": "toy.product",
-                        "from": [],
-                        "params": {"dataset": "sample"},
-                    }
+                    stage_doc("Product", "toy.product", {"dataset": "sample"}, from_=[])
                 ]
             },
         }
@@ -75,22 +65,14 @@ def test_transform_stage_accepts_multiple_product_inputs() -> None:
             "sources": {},
             "analysis": {
                 "stages": [
-                    {
-                        "id": "Reference",
-                        "op": "toy.product",
-                        "from": [],
-                        "params": {"dataset": "reference"},
-                    },
-                    {
-                        "id": "Target",
-                        "op": "toy.product",
-                        "from": [],
-                        "params": {"dataset": "target"},
-                    },
-                    {
-                        "id": "Compare",
-                        "op": "toy.product_pair",
-                        "from": [
+                    stage_doc(
+                        "Reference", "toy.product", {"dataset": "reference"}, from_=[]
+                    ),
+                    stage_doc("Target", "toy.product", {"dataset": "target"}, from_=[]),
+                    stage_doc(
+                        "Compare",
+                        "toy.product_pair",
+                        from_=[
                             {
                                 "node": "Reference",
                                 "port": "product",
@@ -98,7 +80,7 @@ def test_transform_stage_accepts_multiple_product_inputs() -> None:
                             },
                             {"node": "Target", "port": "product", "as": "right"},
                         ],
-                    },
+                    ),
                 ]
             },
         }
@@ -141,20 +123,16 @@ def test_partition_transform_accepts_global_side_product_input() -> None:
             },
             "analysis": {
                 "stages": [
-                    {
-                        "id": "Product",
-                        "op": "toy.product",
-                        "from": [],
-                    },
-                    {
-                        "id": "UseProduct",
-                        "op": "toy.scale",
-                        "from": [
+                    stage_doc("Product", "toy.product", from_=[]),
+                    scale_doc(
+                        "UseProduct",
+                        from_=[
                             {"node": "events", "port": "stream", "as": "stream"},
                             {"node": "Product", "port": "product", "as": "weights"},
                         ],
-                        "params": {"source": "pt", "output": "scaled_pt"},
-                    },
+                        source="pt",
+                        output="scaled_pt",
+                    ),
                 ]
             },
         }
@@ -190,19 +168,14 @@ def test_global_side_product_bound_as_stream_fails_during_compilation() -> None:
             "sources": {},
             "analysis": {
                 "stages": [
-                    {
-                        "id": "Product",
-                        "op": "toy.product",
-                        "from": [],
-                        "params": {"dataset": "sample"},
-                    },
-                    {
-                        "id": "Hist",
-                        "op": "hep.hist",
-                        "from": [
-                            {"node": "Product", "port": "product", "as": "stream"}
-                        ],
-                    },
+                    stage_doc(
+                        "Product", "toy.product", {"dataset": "sample"}, from_=[]
+                    ),
+                    stage_doc(
+                        "Hist",
+                        "hep.hist",
+                        from_=[{"node": "Product", "port": "product", "as": "stream"}],
+                    ),
                 ]
             },
         }
