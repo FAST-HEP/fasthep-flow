@@ -82,7 +82,7 @@ def materialize_product(
     build_paths: BuildPaths | None,
     family: str,
     suffix: str,
-    write: Callable[[Path], None],
+    write: Callable[[Path], object],
 ) -> dict[str, str]:
     """Write one product below ``artifacts/<family>`` and list it in the family manifest.
 
