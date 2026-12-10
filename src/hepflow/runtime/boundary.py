@@ -89,6 +89,7 @@ class ProductAccumulator:
         self.runtime_registry = runtime_registry
         self.dataset_name = dataset_name
         self._combined: dict[tuple[str, str], Any] = {}
+        self._combined_counts: dict[tuple[str, str], int] = {}
         self._collected: dict[tuple[str, str], list[Any]] = {}
 
     def add_result(self, result: PartitionBoundaryResult) -> None:
@@ -101,6 +102,20 @@ class ProductAccumulator:
 
     def finalize(self) -> dict[tuple[str, str], Any]:
         store = dict(self._combined)
+        if self.dataset_name is not None:
+            # A value that was never combined (the dataset ran one partition) has
+            # not passed through its handler, so it carries no dataset identity.
+            # Merging it alone tags it like every combined value.
+            for key, count in self._combined_counts.items():
+                handler = _handler_for_key(self.plan, self.runtime_registry, key)
+                if count == 1 and handler is not None and handler.merge is not None:
+                    store[key] = reduce_product_values(
+                        self.plan,
+                        self.runtime_registry,
+                        key=key,
+                        values=[store[key]],
+                        dataset_name=self.dataset_name,
+                    )
         for key, values in self._collected.items():
             store[key] = reduce_product_values(
                 self.plan,
@@ -116,6 +131,7 @@ class ProductAccumulator:
         values: list[tuple[tuple[str, str], Any]],
     ) -> None:
         next_combined = dict(self._combined)
+        next_counts = dict(self._combined_counts)
         next_collected = {key: list(items) for key, items in self._collected.items()}
 
         for key, value in values:
@@ -133,11 +149,13 @@ class ProductAccumulator:
                     )
                 else:
                     next_combined[key] = value
+                next_counts[key] = next_counts.get(key, 0) + 1
                 continue
 
             next_collected.setdefault(key, []).append(value)
 
         self._combined = next_combined
+        self._combined_counts = next_counts
         self._collected = next_collected
 
 
