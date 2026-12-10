@@ -29,16 +29,16 @@ import json, sys
 from pathlib import Path
 from hepflow.api import compile_workflow_file
 from hepflow.runtime import engine
-from hepflow.runtime.persistence import save as save_module
+from hepflow.runtime.persistence import session as session_module
 
 workflow, build, out = map(Path, sys.argv[1:4])
 seen = {}
-real = save_module.persist_boundary_products
+real = session_module.persist_boundary_products
 def spy(products, *a, **k):
     for p in products:
         seen[p.partition_id] = p.value
     return real(products, *a, **k)
-engine.persist_boundary_products = spy
+session_module.persist_boundary_products = spy
 plan = compile_workflow_file(workflow, outdir=build, chunk_size=2)
 engine.execute_plan_locally(
     plan, ctx={"outdir": str(build)},

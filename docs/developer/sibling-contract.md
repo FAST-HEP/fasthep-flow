@@ -68,15 +68,14 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.registry.loaders` | `load_object` (carpenter (tests), curator (tests), render (tests)), `load_runtime_entry` (carpenter (tests)), `resolve_runtime_registry` (carpenter (tests), curator (tests)), `runtime_registry_from_config` (distributed) |
 | `hepflow.runtime` | `ComponentContext` (carpenter) |
 | `hepflow.runtime.artifacts` | `apply_delivery_status` (distributed) |
-| `hepflow.runtime.boundary` | `ProductAccumulator` (distributed), `extract_boundary_products` (distributed), `plan_partition_boundary` (distributed) |
+| `hepflow.runtime.boundary` | `ProductAccumulator` (distributed), `extract_boundary_products` (distributed) |
 | `hepflow.runtime.config` | `runtime_execution_with_overrides` (distributed (tests)) |
 | `hepflow.runtime.engine` | `build_dataset_context` (distributed), `build_partition_context` (distributed), `execute_dataset_sinks` (distributed), `execute_final_nodes` (distributed), `execute_global_side_product_nodes` (distributed), `execute_plan_partition` (distributed, render (tests)) |
 | `hepflow.runtime.hooks.manager` | `HookManager` (distributed, curator (tests)) |
 | `hepflow.runtime.materialize` | `materialize_final_products` (distributed), `materialize_product` (carpenter, curator) |
-| `hepflow.runtime.persistence.evidence` | `EvidenceLedger` (distributed) |
-| `hepflow.runtime.persistence.reuse` | `ReuseReport` (distributed), `reuse_partition_products` (distributed) |
-| `hepflow.runtime.persistence.save` | `persist_boundary_products` (distributed, carpenter (tests), curator (tests)), `persistence_root` (distributed), `provisional_plan_hash` (distributed) |
-| `hepflow.runtime.persistence.select` | `PersistenceSelection` (distributed, carpenter (tests), curator (tests)), `global_side_product_nodes` (distributed), `resolve_persistence` (distributed) |
+| `hepflow.runtime.persistence.save` | `persist_boundary_products` (carpenter (tests), curator (tests)), `persistence_root` (distributed) |
+| `hepflow.runtime.persistence.select` | `PersistenceSelection` (carpenter (tests), curator (tests)) |
+| `hepflow.runtime.persistence.session` | `PartitionPersistence` (distributed) |
 | `hepflow.runtime.products` | `register_product_bindings` (distributed) |
 | `hepflow.runtime.provenance` | `ProvenanceRecorder` (distributed), `ensure_runtime_provenance` (distributed) |
 | `hepflow.runtime.writer_manifests` | `WRITER_MANIFEST_SCHEMA_VERSION` (carpenter (tests)), `write_writer_manifests` (distributed) |
