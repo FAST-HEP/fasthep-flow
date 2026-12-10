@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -8,7 +9,7 @@ from hepflow.build_layout import BuildPaths, output_variation_from_context
 from hepflow.model.plan import ExecutionNode, ExecutionPlan
 from hepflow.registry.loaders import runtime_registry_from_config
 from hepflow.registry.runtime import RuntimeRegistry
-from hepflow.utils import accepts_keyword
+from hepflow.utils import accepts_keyword, read_json, write_json_atomic
 
 
 def materialize_final_products(
@@ -72,6 +73,48 @@ def _call_materialize(
     if accepts_keyword(materialize, "build_paths"):
         kwargs["build_paths"] = build_paths
     return materialize(value, **kwargs)
+
+
+def materialize_product(
+    node: ExecutionNode,
+    *,
+    outdir: str | Path,
+    build_paths: BuildPaths | None,
+    family: str,
+    suffix: str,
+    write: Callable[[Path], None],
+) -> dict[str, str]:
+    """Write one product below ``artifacts/<family>`` and list it in the family manifest.
+
+    The recipe of a ``materialize`` handler: ``write(path)`` writes the artifact
+    ``<product id>.<suffix>``; the returned item (``id``, ``path`` relative to the build root,
+    ``producer``) replaces any entry of the same id in ``artifacts/<family>/manifest.json``,
+    whose list is keyed by ``family`` and sorted by id.
+    """
+    paths = build_paths or BuildPaths(root=Path(outdir))
+    family_dir = paths.artifact_dir(family)
+    family_dir.mkdir(parents=True, exist_ok=True)
+    item_id = product_id(node)
+    product_path = paths.artifact(family, f"{item_id}.{suffix}")
+    write(product_path)
+    item = {
+        "id": item_id,
+        "path": paths.relative_to_root(product_path).as_posix(),
+        "producer": node.id,
+    }
+    _update_family_manifest(family_dir / "manifest.json", family, item)
+    return item
+
+
+def _update_family_manifest(path: Path, key: str, item: dict[str, str]) -> None:
+    manifest = read_json(path) if path.is_file() else {}
+    items = [
+        entry
+        for entry in manifest.get(key, [])
+        if isinstance(entry, dict) and entry.get("id") != item["id"]
+    ]
+    manifest[key] = sorted([*items, item], key=lambda entry: str(entry["id"]))
+    write_json_atomic(manifest, path, sort_keys=True)
 
 
 def product_id(node: ExecutionNode) -> str:

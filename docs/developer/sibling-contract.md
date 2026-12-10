@@ -72,7 +72,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.runtime.config` | `runtime_execution_with_overrides` (distributed (tests)) |
 | `hepflow.runtime.engine` | `build_dataset_context` (distributed), `build_partition_context` (distributed), `execute_dataset_sinks` (distributed), `execute_final_nodes` (distributed), `execute_global_side_product_nodes` (distributed), `execute_plan_partition` (distributed, render (tests)) |
 | `hepflow.runtime.hooks.manager` | `HookManager` (distributed, curator (tests)) |
-| `hepflow.runtime.materialize` | `materialize_final_products` (distributed), `product_id` (carpenter, curator) |
+| `hepflow.runtime.materialize` | `materialize_final_products` (distributed), `materialize_product` (carpenter, curator) |
 | `hepflow.runtime.persistence.evidence` | `EvidenceLedger` (distributed) |
 | `hepflow.runtime.persistence.reuse` | `ReuseReport` (distributed), `reuse_partition_products` (distributed) |
 | `hepflow.runtime.persistence.save` | `persist_boundary_products` (distributed, carpenter (tests), curator (tests)), `persistence_root` (distributed), `provisional_plan_hash` (distributed) |
