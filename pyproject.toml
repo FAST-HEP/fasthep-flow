@@ -24,7 +24,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "fasthep-toolbench",
+    "fasthep-toolbench >=2026.12.1",
     "jinja2",
     "msgspec",
     "networkx",
