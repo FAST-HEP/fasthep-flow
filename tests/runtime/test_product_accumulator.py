@@ -305,3 +305,50 @@ def _boundary_product(
         representation=representation,
         value=value,
     )
+
+
+def _tagging_handler() -> ProductHandlerEntry:
+    def combine(
+        left: dict[str, Any],
+        right: dict[str, Any],
+        *,
+        node: Any,
+        output_name: str,
+        dataset_name: str | None = None,
+    ) -> dict[str, Any]:
+        del node, output_name
+        return {"n": left["n"] + right["n"], "dataset": dataset_name}
+
+    def merge(
+        values: list[dict[str, Any]],
+        *,
+        node: Any,
+        output_name: str,
+        dataset_name: str | None = None,
+    ) -> dict[str, Any]:
+        del node, output_name
+        return {"n": sum(v["n"] for v in values), "dataset": dataset_name}
+
+    return ProductHandlerEntry(
+        combine=combine,
+        merge=merge,
+        boundary=ProductBoundaryPolicy(retain=True, representation="value"),
+    )
+
+
+@pytest.mark.parametrize("partitions", [1, 2])
+def test_dataset_accumulator_tags_the_product_whatever_the_partition_count(
+    partitions: int,
+) -> None:
+    # A dataset that ran one partition used to keep its raw value, without the dataset
+    # identity every combined value carries, and the global fold then lost datasets.
+    key = ("stage.Cut", "cutflow")
+    plan = ExecutionPlan()
+    add_node(plan, key[0], outputs={key[1]: "cutflow"})
+    registry = RuntimeRegistry(product_handlers={"cutflow": _tagging_handler()})
+    accumulator = ProductAccumulator(plan, runtime_registry=registry, dataset_name="dy")
+
+    for _ in range(partitions):
+        accumulator.add_value_store({key: {"n": 1}})
+
+    assert accumulator.finalize()[key] == {"n": partitions, "dataset": "dy"}
