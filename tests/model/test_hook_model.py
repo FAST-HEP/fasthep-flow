@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+import msgspec
 import pytest
 
 from hepflow.model.hook_events import EVENT_SCOPES, validate_event
@@ -77,3 +78,14 @@ def test_function_hook_decorator_carries_attributes() -> None:
 
     assert cast(Any, count).__hook_attrs__ == {"name": "toy.count", "mode": "augment"}
     assert cast(Any, count).__hook_events__ == ("run.partition_start",)
+
+
+def test_hook_builds_default_params_when_none_given() -> None:
+    class P(msgspec.Struct):
+        n: int = 4
+
+    class WithParams(Hook):
+        Params = P
+
+    assert WithParams().params == P(n=4)
+    assert Hook().params is None

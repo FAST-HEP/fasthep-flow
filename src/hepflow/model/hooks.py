@@ -49,6 +49,8 @@ class Hook:
     provides_context: tuple[str, ...] = ()
 
     def __init__(self, params: Any = None) -> None:
+        if params is None and self.Params is not None:
+            params = self.Params()
         self.params = params
 
     def results(self) -> dict[str, Any]:
