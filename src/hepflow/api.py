@@ -530,7 +530,7 @@ def load_plan_file(plan_path: str | Path, dataset: str | None = None) -> Executi
     dataset units next to it, those of ``dataset`` or of every compiled unit.
     """
     doc = read_yaml(str(plan_path)) or {}
-    if "execution_hooks" in doc:
+    if doc.get("execution_hooks"):
         raise ValueError(f"{plan_path} predates 'hooks'; compile it again")
     plan = ExecutionPlan(
         context=dict(doc.get("context") or {}),
