@@ -156,9 +156,9 @@ def _execution_index(
         node_executions=_node_execution_index(writer_records),
     ).to_record()
     if runtime_provenance is not None:
-        runtime_provenance.validate()
-        resources = runtime_provenance.serialise_resources()
-        executions = runtime_provenance.serialise_executions()
+        runtime_provenance.store.validate()
+        resources = runtime_provenance.store.serialise_resources()
+        executions = runtime_provenance.store.serialise_executions()
         if resources:
             index["resources"] = resources
         if executions:

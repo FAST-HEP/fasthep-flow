@@ -102,15 +102,6 @@ class ProvenanceRecorder:
                 )
         return records
 
-    def serialise_resources(self) -> dict[str, dict[str, Any]]:
-        return self._store.serialise_resources()
-
-    def serialise_executions(self) -> dict[str, dict[str, Any]]:
-        return self._store.serialise_executions()
-
-    def validate(self) -> None:
-        self._store.validate()
-
 
 def ensure_runtime_provenance(ctx: dict[str, Any]) -> ProvenanceRecorder:
     recorder = ctx.get("provenance")
