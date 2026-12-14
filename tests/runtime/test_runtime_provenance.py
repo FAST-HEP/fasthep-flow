@@ -34,7 +34,7 @@ def test_operation_provenance_records_symbols_only() -> None:
             outputs={"symbols": ["scaled_pt"]},
         )
 
-    executions = recorder.serialise_executions()
+    executions = recorder.store.serialise_executions()
     execution = executions["stage.Build::events__data__0"]
 
     assert execution["node_id"] == "stage.Build"
@@ -63,7 +63,7 @@ def test_store_validates_resource_references() -> None:
         )
 
     with pytest.raises(ValueError, match=r"unresolved resources: cms\.pileup\.2024"):
-        recorder.validate()
+        recorder.store.validate()
 
 
 def test_repeated_operations_preserve_order_and_resources_deduplicate() -> None:
@@ -82,12 +82,14 @@ def test_repeated_operations_preserve_order_and_resources_deduplicate() -> None:
     recorder.record_resource_record("resource", first)
     recorder.record_resource_record("resource", first)
 
-    execution = recorder.serialise_executions()["stage.Build::events__data__0"]
+    execution = recorder.store.serialise_executions()["stage.Build::events__data__0"]
     assert execution["operations"] == [
         {"inputs": {"symbols": ["a"]}, "outputs": {"symbols": ["b"]}},
         {"inputs": {"symbols": ["b"]}, "outputs": {"symbols": ["c"]}},
     ]
-    assert recorder.serialise_resources()["resource"]["selected"]["path"] == "first"
+    assert (
+        recorder.store.serialise_resources()["resource"]["selected"]["path"] == "first"
+    )
 
 
 def test_resource_id_conflict_fails_clearly() -> None:
