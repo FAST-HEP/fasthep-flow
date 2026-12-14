@@ -111,7 +111,7 @@ def test_no_boundary_products(tmp_path: Path) -> None:
 def test_execution_hooks_are_named(tmp_path: Path) -> None:
     plan = histogram_plan("A", "B")
     partition, selection, settings = publish_two(tmp_path, plan)
-    plan.execution_hooks = [
+    plan.hooks = [
         {"kind": "hep.dataset_context", "events": ["partition_start"]},
         {"kind": "hep.error_report", "events": ["on_node_error"]},
     ]
@@ -119,7 +119,7 @@ def test_execution_hooks_are_named(tmp_path: Path) -> None:
     _, report = _reuse(plan, partition, selection, settings, tmp_path)
 
     [item] = report.to_dict()["skipped"]
-    assert item["reason"] == "execution_hooks"
+    assert item["reason"] == "hooks"
     assert item["detail"] == "hep.dataset_context, hep.error_report"
 
 

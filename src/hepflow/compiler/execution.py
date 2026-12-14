@@ -13,7 +13,6 @@ from hepflow.model.execution import (
     ExecutionModifier,
     StageExecutionConfig,
 )
-from hepflow.model.lifecycle import WHEN_ALIASES
 from hepflow.model.persistence import normalize_persistence
 from hepflow.model.worker_environment import worker_environment_plan_from_execution
 
@@ -306,16 +305,25 @@ def merge_workflow_execution(
     }
 
 
-def merge_workflow_execution_hooks(
+def merge_workflow_hooks(
     workflow: dict[str, Any],
     *,
     context: CompileContext,
     loader: ProfileLoader,
     expansion: ProfileExpansion,
 ) -> dict[str, Any]:
-    """Merge builtin, profile and workflow ``execution_hooks`` (profiles already expanded)."""
-    layers = layered(
+    """Merge profile and workflow ``hooks`` (profiles already expanded)."""
+    layered(
         "execution_hooks",
+        builtin=None,
+        workflow=workflow,
+        context=context,
+        loader=loader,
+        expansion=expansion,
+        coerce=_reject_renamed_hooks,
+    )
+    layers = layered(
+        "hooks",
         builtin=[],
         workflow=workflow,
         context=context,
@@ -324,9 +332,18 @@ def merge_workflow_execution_hooks(
         coerce=_list,
     )
     return {
-        "execution_hooks": _merge_execution_hook_layers(layers),
-        "provenance": {"execution_hook_layers": provenance_layers(layers)},
+        "hooks": _merge_hook_layers(layers),
+        "provenance": {"hook_layers": provenance_layers(layers)},
     }
+
+
+def _reject_renamed_hooks(raw: Any) -> Any:
+    if raw is not None:
+        raise ValueError(
+            "'execution_hooks' was renamed to 'hooks'; bind hooks under 'hooks:' with "
+            "namespaced events such as run.partition_end, and put parameters under 'params'"
+        )
+    return None
 
 
 def _merge_execution_layers(layers: list[ConfigLayer]) -> dict[str, Any]:
@@ -349,43 +366,35 @@ def _merge_execution_layers(layers: list[ConfigLayer]) -> dict[str, Any]:
     return normalize_global_execution(merged)
 
 
-def _merge_execution_hook_layers(layers: list[ConfigLayer]) -> list[dict[str, Any]]:
-    merged: dict[tuple[Any, ...], dict[str, Any]] = {}
-    order: list[tuple[Any, ...]] = []
+def _merge_hook_layers(layers: list[ConfigLayer]) -> list[dict[str, Any]]:
+    """Merge the ``hooks`` of the layers in order.
 
+    A binding with the same ``(kind, scope, at, params)`` as an earlier one replaces it in
+    place; ``enabled: false`` removes every earlier binding of that ``(kind, scope, at)``.
+    """
+    merged: dict[tuple[Any, ...], dict[str, Any]] = {}
     for layer in layers:
         source = _hook_source(layer)
         for raw_hook in layer.value:
             if not isinstance(raw_hook, dict):
-                raise ValueError("execution_hooks entries must be mappings")
+                raise ValueError("hooks entries must be mappings")
             hook = dict(raw_hook)
             kind = str(hook.get("kind") or "")
             if not kind:
-                raise ValueError("execution_hooks entries must define non-empty 'kind'")
-            events = [
-                WHEN_ALIASES.get(str(event).strip(), str(event).strip())
-                for event in list(hook.get("events") or [])
-            ]
-            params = dict(hook.get("params") or {})
+                raise ValueError("hooks entries must define non-empty 'kind'")
             hook["kind"] = kind
-            hook["events"] = events
-            if params:
-                hook["params"] = params
-            else:
-                hook.pop("params", None)
             hook["source"] = source
-            match = hook.get("match")
-            key = (
+            where = (
                 kind,
-                tuple(events),
-                _freeze_for_key(params),
-                _freeze_for_key(match),
+                str(hook.get("scope") or "run"),
+                _freeze_for_key(hook.get("at")),
             )
-            if key not in merged:
-                order.append(key)
-            merged[key] = hook
-
-    return [merged[key] for key in order]
+            if hook.get("enabled", True) is False:
+                for key in [k for k in merged if k[:3] == where]:
+                    del merged[key]
+                continue
+            merged[(*where, _freeze_for_key(dict(hook.get("params") or {})))] = hook
+    return list(merged.values())
 
 
 def _hook_source(layer: ConfigLayer) -> str:

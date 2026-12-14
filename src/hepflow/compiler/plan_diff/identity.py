@@ -60,7 +60,7 @@ _SPECS: dict[tuple[str, ...], IdentitySpec] = {
     ),
     ("provenance", "registry_layers"): _LAYER,
     ("provenance", "execution_layers"): _LAYER,
-    ("provenance", "execution_hook_layers"): _LAYER,
+    ("provenance", "hook_layers"): _LAYER,
     ("provenance", "registry_changes", "added"): IdentitySpec(
         ("section", "key", "layer"), _P, True
     ),

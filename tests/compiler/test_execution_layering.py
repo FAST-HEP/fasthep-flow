@@ -1,4 +1,4 @@
-"""Characterisation of how builtin, profile and workflow ``execution``/``execution_hooks`` layer."""
+"""Characterisation of how builtin, profile and workflow ``execution``/``hooks`` layer."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def test_builtin_only_gives_the_defaults(tmp_path: Path) -> None:
         {"name": "builtin", "kind": "builtin"},
         {"name": "workflow", "kind": "workflow", "path": str(tmp_path / "wf.yaml")},
     ]
-    assert config.execution_hooks["execution_hooks"] == []
+    assert config.hooks["hooks"] == []
 
 
 def test_mapping_sections_merge_key_by_key_and_later_layers_win(tmp_path: Path) -> None:
@@ -92,7 +92,7 @@ def test_provenance_lists_the_layers_in_order_with_profile_paths(
 
     for key, provenance in (
         ("execution_layers", config.execution["provenance"]),
-        ("execution_hook_layers", config.execution_hooks["provenance"]),
+        ("hook_layers", config.hooks["provenance"]),
     ):
         layers = provenance[key]
         assert [(layer["kind"], layer["name"]) for layer in layers] == [
@@ -106,52 +106,72 @@ def test_provenance_lists_the_layers_in_order_with_profile_paths(
         assert layers[3]["path"] == str(tmp_path / "wf.yaml")
 
 
-def test_hooks_dedupe_on_kind_events_params_and_match_keeping_first_position(
+def test_hooks_dedupe_on_kind_scope_at_and_params_keeping_first_position(
     tmp_path: Path,
 ) -> None:
     profiles = {
         "a": {
-            "execution_hooks": [
-                {"kind": "k", "events": ["final"], "params": {"p": 1}},
-                {"kind": "j", "events": ["dataset"]},
+            "hooks": [
+                {"kind": "k", "events": ["run.end"], "params": {"p": 1}},
+                {"kind": "j"},
             ]
         },
-        "b": {
-            "execution_hooks": [
-                {"kind": "k", "events": ["run_end"], "params": {"p": 1}}
-            ]
-        },
+        "b": {"hooks": [{"kind": "k", "events": ["run.end"], "params": {"p": 1}}]},
     }
     workflow = {
         **_use("a", "b"),
-        "execution_hooks": [
-            {"kind": "j", "events": ["dataset_end"], "params": {}},
-            {"kind": "k", "events": ["run_end"], "match": {"stage": "s"}},
+        "hooks": [
+            {"kind": "j", "params": {}},
+            {"kind": "k", "params": {"p": 2}},
         ],
     }
 
-    hooks = _resolve(tmp_path, workflow, profiles).execution_hooks["execution_hooks"]
+    hooks = _resolve(tmp_path, workflow, profiles).hooks["hooks"]
 
-    assert [(h["kind"], h["events"], h["source"]) for h in hooks] == [
-        ("k", ["run_end"], "profile:b"),
-        ("j", ["dataset_end"], "workflow"),
-        ("k", ["run_end"], "workflow"),
+    assert [(h["kind"], h.get("params"), h["source"]) for h in hooks] == [
+        ("k", {"p": 1}, "profile:b"),
+        ("j", {}, "workflow"),
+        ("k", {"p": 2}, "workflow"),
     ]
-    assert hooks[0]["params"] == {"p": 1}
-    assert "params" not in hooks[1]
-    assert hooks[2]["match"] == {"stage": "s"}
+
+
+def test_enabled_false_removes_earlier_bindings_of_that_kind(tmp_path: Path) -> None:
+    profiles = {
+        "a": {
+            "hooks": [
+                {"kind": "k", "params": {"p": 1}},
+                {"kind": "k", "params": {"p": 2}},
+                {"kind": "k", "scope": "partition", "params": {"p": 3}},
+            ]
+        }
+    }
+    workflow = {**_use("a"), "hooks": [{"kind": "k", "enabled": False}]}
+
+    hooks = _resolve(tmp_path, workflow, profiles).hooks["hooks"]
+
+    assert [h["params"] for h in hooks] == [{"p": 3}]
+
+
+def test_execution_hooks_key_is_rejected_with_the_new_name(tmp_path: Path) -> None:
+    cases = [
+        ({"execution_hooks": [{"kind": "k"}]}, None),
+        (_use("a"), {"a": {"execution_hooks": [{"kind": "k"}]}}),
+    ]
+    for index, (workflow, profiles) in enumerate(cases):
+        with pytest.raises(ValueError, match="renamed to 'hooks'"):
+            _resolve(tmp_path / str(index), workflow, profiles)
 
 
 @pytest.mark.parametrize(
     ("workflow", "profiles", "message"),
     [
         ({"execution": "x"}, None, "execution must be a mapping"),
-        ({"execution_hooks": ["x"]}, None, "execution_hooks entries must be mappings"),
-        ({"execution_hooks": [{"events": []}]}, None, "must define non-empty 'kind'"),
+        ({"hooks": ["x"]}, None, "hooks entries must be mappings"),
+        ({"hooks": [{"events": []}]}, None, "must define non-empty 'kind'"),
         (
             _use("a"),
-            {"a": {"execution_hooks": ["x"]}},
-            "execution_hooks entries must be mappings",
+            {"a": {"hooks": ["x"]}},
+            "hooks entries must be mappings",
         ),
         (
             _use("a"),

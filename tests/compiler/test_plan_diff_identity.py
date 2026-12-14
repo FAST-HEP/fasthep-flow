@@ -27,7 +27,7 @@ G, D, R, P = (
         (("provenance", "inputs"), ("role", "declared"), P, True),
         (("provenance", "registry_layers"), ("kind", "name"), P, True),
         (("provenance", "execution_layers"), ("kind", "name"), P, True),
-        (("provenance", "execution_hook_layers"), ("kind", "name"), P, True),
+        (("provenance", "hook_layers"), ("kind", "name"), P, True),
         (
             ("provenance", "registry_changes", "added"),
             ("section", "key", "layer"),
@@ -63,7 +63,7 @@ def test_every_registered_list_has_the_documented_identity(
 @pytest.mark.parametrize(
     "path",
     [
-        ("execution_hooks",),
+        ("hooks",),
         ("data_flow", "consumers"),
         ("nodes", "params"),
         ("provenance", "registry_layers", "extra"),

@@ -72,3 +72,18 @@ class ToyWatchHook(Hook):
 @on("run.partition_start")
 def toy_function_hook(*, partition: Any, ctx: dict[str, Any]) -> None:
     del partition, ctx
+
+
+class ToyNodeHook(Hook):
+    """Observe: may be bound to nodes."""
+
+    name = "toy.node"
+    scopes = ("run", "node")
+
+    @on("run.before_node")
+    def before(self, *, node: Any, **_: Any) -> None:
+        pass
+
+    @on("run.partition_start")
+    def start(self, **_: Any) -> None:
+        pass

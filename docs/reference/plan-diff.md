@@ -27,7 +27,7 @@ The public order is fixed: `graph`, `data`, `execution`, `reports`, `provenance`
 
 Classification uses an exact structural-path table and never infers provenance from key names such
 as `path`, `source` or `hash`. The longest matching key-path prefix wins; list indices and identity
-selectors are skipped; anything unregistered is `unknown`. Classifier version: 1
+selectors are skipped; anything unregistered is `unknown`. Classifier version: 2
 (`report.to_dict()["classifier_version"]`).
 
 | Plan content (key path) | Section |
@@ -35,7 +35,7 @@ selectors are skipped; anything unregistered is `unknown`. Classifier version: 1
 | `context.datasets`, `context.dataset_names`, `partitions` | `data` |
 | `context.globals`, `context.variation`, `data_flow` | `graph` |
 | `context.workflow_path`, `context.project_root` | `provenance` |
-| `execution`, `execution_hooks` | `execution` |
+| `execution`, `hooks` | `execution` |
 | `reports` | `reports` |
 | `provenance` (including `provenance.compilation`) | `provenance` |
 | `nodes.id`, `nodes.graph_node_id`, `nodes.role`, `nodes.impl`, `nodes.inputs`, `nodes.params`, `nodes.outputs` | `graph` |
@@ -67,7 +67,7 @@ is no generic "object with `id` or `name`" matcher.
 | node `inputs` | `(node_id, input_name)` |
 | `reports` | `id` |
 | `provenance.inputs` | `(role, declared)` |
-| `provenance.registry_layers`, `execution_layers`, `execution_hook_layers` | `(kind, name)` |
+| `provenance.registry_layers`, `execution_layers`, `hook_layers` | `(kind, name)` |
 | `provenance.registry_changes.added` | `(section, key, layer)` |
 | `provenance.registry_changes.overwritten` | `(section, key, previous_layer, new_layer)` |
 | `provenance.optional_profiles_skipped` | `(profile, included_by)` |
@@ -115,7 +115,7 @@ path-valued fields is exact (no key-name guessing):
 - `provenance.inputs.resolved`
 - `provenance.registry_layers.path`
 - `provenance.execution_layers.path`
-- `provenance.execution_hook_layers.path`
+- `provenance.hook_layers.path`
 - `nodes.meta.compile_hooks.*.resolved_path`
 
 Normalisation is lexical (`posixpath`); it never resolves symlinks or reads the filesystem. The

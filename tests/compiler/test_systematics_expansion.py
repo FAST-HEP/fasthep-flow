@@ -257,7 +257,7 @@ def test_expanded_workflows_preserve_normalized_sections(
         variations=[{"name": "trigger_eff_up"}],
     )
     normalized["provenance"] = {"registry_layers": []}
-    normalized["execution_hooks"] = [{"kind": "toy.hook", "events": ["run_end"]}]
+    normalized["hooks"] = [{"kind": "toy.hook", "events": ["run_end"]}]
     normalized["styles"] = {"plain": {"color": "black"}}
     normalized["observers"] = [{"kind": "toy.observer", "at": ["stage.Scale"]}]
     normalized["products"] = [{"id": "product"}]
@@ -269,7 +269,7 @@ def test_expanded_workflows_preserve_normalized_sections(
         "registry",
         "provenance",
         "execution",
-        "execution_hooks",
+        "hooks",
         "data",
         "sources",
         "analysis",

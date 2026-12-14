@@ -22,7 +22,7 @@ _CONTAINERS: dict[tuple[str, ...], type] = {
     ("registry",): dict,
     ("provenance",): dict,
     ("execution",): dict,
-    ("execution_hooks",): list,
+    ("hooks",): list,
     ("reports",): list,
     ("data_flow",): dict,
 }

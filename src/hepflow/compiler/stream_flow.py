@@ -32,7 +32,7 @@ from hepflow.registry.defaults import (
     builtin_registry,
 )
 from hepflow.registry.node_specs import component_spec_for_node
-from hepflow.runtime.hooks.loaders import hook_spec_context_symbols, load_hook_spec
+from hepflow.runtime.hooks.loaders import load_hook
 
 
 def expression_registry_symbol_names(
@@ -55,14 +55,12 @@ def context_symbols_from_plan(
         registry = registry_cfg
     symbols = {str(name) for name in (plan.context.get("globals") or {})}
 
-    for hook in list(plan.execution_hooks or []):
+    for hook in list(plan.hooks or []):
         if not isinstance(hook, dict):
             continue
         kind = str(hook.get("kind") or "")
-        if not kind:
-            continue
-        spec = load_hook_spec(registry, kind)
-        symbols.update(str(item) for item in hook_spec_context_symbols(spec))
+        if kind:
+            symbols.update(load_hook(registry, kind)[1].provides_context)
 
     return symbols
 

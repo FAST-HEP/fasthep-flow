@@ -138,7 +138,7 @@ def test_resolvers_use_the_given_project_root(tmp_path: Path) -> None:
     for layers in (
         config.registry.provenance["registry_layers"],
         execution["provenance"]["execution_layers"],
-        config.execution_hooks["provenance"]["execution_hook_layers"],
+        config.hooks["provenance"]["hook_layers"],
     ):
         assert any(
             layer["kind"] == "profile" and layer["path"] == str(profile)

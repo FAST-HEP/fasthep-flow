@@ -70,7 +70,7 @@ def provisional_plan_hash(plan: ExecutionPlan) -> str:
             "execution": {
                 key: plan.execution.get(key) for key in ("partitioning", "file_access")
             },
-            "execution_hooks": plan.execution_hooks,
+            "hooks": plan.hooks,
         },
         sort_keys=True,
         default=str,

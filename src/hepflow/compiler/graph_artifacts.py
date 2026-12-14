@@ -14,7 +14,7 @@ def write_graph_artifacts(
     graph: nx.DiGraph,
     outdir: str | Path,
     *,
-    execution_hooks: list[dict[str, Any]] | None = None,
+    hooks: list[dict[str, Any]] | None = None,
     with_hooks: bool = False,
 ) -> dict[str, str]:
     out_path = Path(outdir)
@@ -24,7 +24,7 @@ def write_graph_artifacts(
     mermaid_path.write_text(
         _lowered_graph_to_mermaid(
             graph,
-            execution_hooks=execution_hooks,
+            hooks=hooks,
             with_hooks=with_hooks,
         ),
         encoding="utf-8",
@@ -97,7 +97,7 @@ def _edge_text(edge_data: dict[str, Any]) -> str:
 def _lowered_graph_to_mermaid(
     graph: nx.DiGraph,
     *,
-    execution_hooks: list[dict[str, Any]] | None = None,
+    hooks: list[dict[str, Any]] | None = None,
     with_hooks: bool = False,
 ) -> str:
     edges: list[Edge] = [
@@ -109,9 +109,9 @@ def _lowered_graph_to_mermaid(
         for upstream, downstream, edge_data in graph.edges(data=True)
     ]
     hook_lines: list[str] = []
-    if with_hooks and execution_hooks:
-        hook_lines.append("  subgraph Execution Hooks")
-        for index, hook in enumerate(execution_hooks):
+    if with_hooks and hooks:
+        hook_lines.append("  subgraph Hooks")
+        for index, hook in enumerate(hooks):
             kind = str(hook.get("kind") or "hook")
             events = list(hook.get("events") or [])
             event_label = ", ".join(str(event) for event in events) or "all"

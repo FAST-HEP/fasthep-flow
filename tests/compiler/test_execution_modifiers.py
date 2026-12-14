@@ -113,7 +113,7 @@ def test_global_hook_wraps_node_modifier_lifecycle(
         }
     )
     plan = _plan_with_modifier(registry, ["toy.A"])
-    plan.execution_hooks = [
+    plan.hooks = [
         {
             "kind": "toy.order",
             "events": ["around_node", "before_node", "after_node"],

@@ -26,7 +26,7 @@ class NormalizedView:
     execution: Any = (
         None  # normalized by normalize_global_execution, which owns its checks
     )
-    execution_hooks: tuple[Any, ...] = ()
+    hooks: tuple[Any, ...] = ()
     reports: tuple[Any, ...] = ()
     systematics: Mapping[str, Any] | None = None
     systematics_malformed: bool = False
@@ -52,9 +52,7 @@ class NormalizedView:
             registry=dict(_mapping(normalized.get("registry"), "registry")),
             provenance=dict(_mapping(normalized.get("provenance"), "provenance")),
             execution=normalized.get("execution"),
-            execution_hooks=tuple(
-                _list(normalized.get("execution_hooks"), "execution_hooks")
-            ),
+            hooks=tuple(_list(normalized.get("hooks"), "hooks")),
             reports=tuple(_list(normalized.get("reports"), "reports")),
             systematics=systematics if isinstance(systematics, Mapping) else None,
             systematics_malformed=systematics is not None

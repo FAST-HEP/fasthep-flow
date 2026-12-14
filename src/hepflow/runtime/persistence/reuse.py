@@ -41,7 +41,7 @@ _SIDE_EFFECT_ROLES = {"sink", "observer"}
 class ReuseReport:
     """Per partition: reused, or skipped with a reason code and detail.
 
-    Reasons: ``reuse_off``, ``no_boundary_products``, ``execution_hooks``,
+    Reasons: ``reuse_off``, ``no_boundary_products``, ``hooks``,
     ``sink_or_observer``, ``products_not_all_persisted``, ``not_published``,
     ``plan_hash_differs``, ``identity_differs``, ``validation_failed``.
     """
@@ -129,10 +129,10 @@ def _blocked(
         return ("reuse_off", "")
     if not boundary:
         return ("no_boundary_products", "")
-    if plan.execution_hooks:  # a skipped partition would skip its hooks
+    if plan.hooks:  # a skipped partition would skip its hooks
         return (
-            "execution_hooks",
-            ", ".join(_hook_label(h) for h in plan.execution_hooks),
+            "hooks",
+            ", ".join(_hook_label(h) for h in plan.hooks),
         )
     effects = [n.id for n in plan.nodes if n.role in _SIDE_EFFECT_ROLES]
     if effects:  # a skipped partition would skip their side effects

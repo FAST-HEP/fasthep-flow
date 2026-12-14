@@ -32,7 +32,7 @@ def test_the_view_reads_the_sections_of_a_normalized_workflow(
 def test_missing_sections_are_empty_not_errors() -> None:
     view = NormalizedView.from_mapping({})
 
-    assert (view.datasets, view.stages, view.reports, view.execution_hooks) == (
+    assert (view.datasets, view.stages, view.reports, view.hooks) == (
         (),
         (),
         (),
@@ -59,7 +59,7 @@ def test_the_view_does_not_change_the_dict() -> None:
         ("registry", [], "registry must be a mapping"),
         ("provenance", 3, "provenance must be a mapping"),
         ("reports", {}, "reports must be a list"),
-        ("execution_hooks", "x", "execution_hooks must be a list"),
+        ("hooks", "x", "hooks must be a list"),
     ],
 )
 def test_a_section_of_the_wrong_type_names_the_section(
