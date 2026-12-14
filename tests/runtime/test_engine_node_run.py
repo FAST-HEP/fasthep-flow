@@ -53,7 +53,7 @@ class RecordingHooks:
         self.events.append(f"after {node.id} {outputs!r}")
 
     def has_event(self, name: str) -> bool:
-        return self.error_hook and name == "on_node_error"
+        return self.error_hook and name == "run.on_node_error"
 
     def on_node_error(
         self, *, node: ExecutionNode, exc: BaseException, **_: Any

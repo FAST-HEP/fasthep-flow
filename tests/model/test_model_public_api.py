@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from hepflow.model import (
     ComponentSpec,
-    ExecutionHook,
     FlowIssue,
+    Hook,
     IssueLevel,
     OperationResult,
     ProductRef,
@@ -37,7 +37,7 @@ def test_component_workflow_import_surface_is_available() -> None:
         ).name
         == "example.component"
     )
-    assert ExecutionHook is not None
+    assert Hook is not None
     assert FlowIssue is not None
     assert IssueLevel.ERROR.name == "ERROR"
     assert OperationResult is not None

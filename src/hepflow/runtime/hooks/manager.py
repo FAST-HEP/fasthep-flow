@@ -2,78 +2,36 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
 from typing import Any
 
-from hepflow.model.lifecycle import WHEN_ALIASES
+from hepflow.model.hook_events import NODE_RUN_EVENTS
 from hepflow.registry.defaults import (
     default_runtime_registry_config,
     merge_registry_config,
 )
 from hepflow.registry.loaders import load_object, load_runtime_entry
 from hepflow.registry.refs import is_object_ref
-from hepflow.runtime.hooks.loaders import (
-    hook_spec_events,
-    load_hook_impl,
-    load_hook_spec,
+from hepflow.runtime.hooks.bindings import (
+    HOOK_ORDER,
+    MODIFIER_ORDER,
+    HookBinding,
+    HookDispatchError,
+    handlers_for,
 )
+from hepflow.runtime.hooks.loaders import instantiate_hook, load_hook
 
-NODE_EVENTS = {"before_node", "around_node", "after_node", "on_node_error"}
-
-
-@dataclass(slots=True)
-class HookBinding:
-    """One hook (or execution modifier) with the events it answers to."""
-
-    hook: Any
-    events: set[str]
-    spec: dict[str, Any]
-    source: str = "execution_hook"
-    order: int = 100
-    calls: int = 0
-
-    @property
-    def kind(self) -> str:
-        return str(self.spec.get("kind") or type(self.hook).__name__)
-
-    @property
-    def error_source(self) -> str:
-        return str(self.spec.get("source") or self.source)
-
-    def answers(self, event: str) -> bool:
-        return not self.events or event in self.events
-
-
-class HookDispatchError(RuntimeError):
-    def __init__(
-        self,
-        *,
-        kind: str,
-        event: str,
-        cause: BaseException,
-        source: str = "execution_hook",
-        node_id: str | None = None,
-    ) -> None:
-        self.kind = kind
-        self.event = event
-        self.cause = cause
-        self.source = source
-        self.node_id = node_id
-        node_text = f" for node {node_id}" if node_id else ""
-        super().__init__(
-            f"Error {source} {kind!r} failed during {event}{node_text}: {cause}"
-        )
+_NODE_METHODS = ("before_node", "around_node", "after_node", "on_node_error")
+_REVERSED = {"run.after_node", "run.on_node_error"}
 
 
 class HookManager:
     """
-    Execution lifecycle plugin dispatcher.
+    Lifecycle dispatcher for the hooks of a plan and the execution modifiers of its nodes.
 
-    Author-facing execution hooks and execution modifiers are distinct concepts,
-    but internally they share the same ordered node lifecycle. Lifecycle plugins
-    receive mutable runtime objects. Observer-style hooks should treat
-    inputs/outputs/ctx as read-only; execution modifiers may intentionally mutate
-    inputs, outputs, or ctx as part of their documented contract.
+    Hooks (``Hook`` classes and ``@on`` functions) are bound from ``plan.hooks``; at one event
+    they run ``modify`` before ``augment`` before ``observe``, in declaration order within a
+    mode. A hook in ``observe`` mode gets a read-only ``ctx``. Execution modifiers share the
+    node lifecycle, run after the hooks, and may intentionally mutate inputs, outputs or ctx.
     """
 
     def __init__(
@@ -86,7 +44,14 @@ class HookManager:
         self.registry_cfg = dict(registry_cfg or {})
         self._node_modifier_bindings: dict[str, list[HookBinding]] = {}
         for hook, events in list(hooks or []):
-            self.hooks.append(_global_binding(hook, events))
+            self.hooks.append(
+                _hook_binding(
+                    hook,
+                    set(events),
+                    {"kind": f"{type(hook).__module__}.{type(hook).__name__}"},
+                    index=len(self.hooks),
+                )
+            )
 
     @classmethod
     def from_plan(cls, plan) -> HookManager:
@@ -95,41 +60,11 @@ class HookManager:
             plan.registry or {},
         )
         manager = cls(registry_cfg=registry_cfg)
-        for hook_cfg in list(getattr(plan, "execution_hooks", []) or []):
-            if not isinstance(hook_cfg, dict):
-                continue
-            kind = str(hook_cfg.get("kind") or "")
-            if not kind:
-                continue
-            hook_spec = load_hook_spec(registry_cfg, kind)
-            configured_events = {
-                _normalize_hook_event(event)
-                for event in list(hook_cfg.get("events") or [])
-            }
-            supported_events = {
-                _normalize_hook_event(event) for event in hook_spec_events(hook_spec)
-            }
-            if not configured_events:
-                configured_events = supported_events
-            unsupported = configured_events - supported_events
-            if unsupported:
-                event = sorted(unsupported)[0]
-                raise ValueError(f"Hook {kind} does not support event {event}")
-
-            impl = load_hook_impl(registry_cfg, kind)
-            params = _hook_params(hook_cfg)
-            hook = impl(**params) if isinstance(impl, type) else impl
+        for index, entry in enumerate(list(getattr(plan, "hooks", []) or [])):
+            impl, _ = load_hook(registry_cfg, str(entry["kind"]))
+            hook = instantiate_hook(impl, dict(entry.get("params") or {}))
             manager.hooks.append(
-                _global_binding(
-                    hook,
-                    configured_events,
-                    spec={
-                        "source": "execution_hook",
-                        "scope": "global",
-                        **dict(hook_cfg),
-                        "events": sorted(configured_events),
-                    },
-                )
+                _hook_binding(hook, set(entry["events"]), dict(entry), index=index)
             )
         return manager
 
@@ -137,50 +72,42 @@ class HookManager:
         self,
         event: str,
         *,
-        reverse: bool = False,
         node: Any = None,
         **kwargs: Any,
     ) -> None:
         bindings = self._bindings_for_event(event, node=node)
-        if reverse:
-            bindings = list(reversed(bindings))
         call_kwargs = {"node": node, **kwargs} if node is not None else kwargs
         for binding in bindings:
-            method = getattr(binding.hook, event, None)
-            if binding.answers(event) and method is not None:
-                binding.calls += 1
-                with _dispatch_errors(binding, event, node):
-                    _apply_binding_params(binding, call_kwargs)
-                    method(**call_kwargs)
+            binding.calls += 1
+            with binding.guarded(event, node):
+                _apply_binding_params(binding, call_kwargs)
+                view = binding.view(call_kwargs)
+                for handler in binding.handlers[event]:
+                    handler(**view)
 
     def has_event(self, event: str, *, node: Any = None) -> bool:
-        return any(
-            binding.answers(event) and getattr(binding.hook, event, None) is not None
-            for binding in self._bindings_for_event(event, node=node)
-        )
+        return bool(self._bindings_for_event(event, node=node))
 
     @contextmanager
     def around_node(
         self, *, node, inputs: dict[str, Any], ctx: dict[str, Any]
     ) -> Iterator[None]:
         with ExitStack() as stack:
-            for binding in self._bindings_for_event("around_node", node=node):
-                method = getattr(binding.hook, "around_node", None)
-                if not binding.answers("around_node") or method is None:
-                    continue
+            for binding in self._bindings_for_event("run.around_node", node=node):
                 binding.calls += 1
-                with _dispatch_errors(binding, "around_node", node):
-                    _apply_binding_params(
-                        binding, {"node": node, "inputs": inputs, "ctx": ctx}
-                    )
-                    stack.enter_context(method(node=node, inputs=inputs, ctx=ctx))
+                with binding.guarded("run.around_node", node):
+                    kwargs = {"node": node, "inputs": inputs, "ctx": ctx}
+                    _apply_binding_params(binding, kwargs)
+                    view = binding.view(kwargs)
+                    for handler in binding.handlers["run.around_node"]:
+                        stack.enter_context(handler(**view))
             yield
 
     def partition_start(self, *, partition, ctx: dict[str, Any]) -> None:
-        self._dispatch("partition_start", partition=partition, ctx=ctx)
+        self._dispatch("run.partition_start", partition=partition, ctx=ctx)
 
     def before_node(self, *, node, inputs: dict[str, Any], ctx: dict[str, Any]) -> None:
-        self._dispatch("before_node", node=node, inputs=inputs, ctx=ctx)
+        self._dispatch("run.before_node", node=node, inputs=inputs, ctx=ctx)
 
     def after_node(
         self,
@@ -191,12 +118,7 @@ class HookManager:
         ctx: dict[str, Any],
     ) -> None:
         self._dispatch(
-            "after_node",
-            reverse=True,
-            node=node,
-            inputs=inputs,
-            outputs=outputs,
-            ctx=ctx,
+            "run.after_node", node=node, inputs=inputs, outputs=outputs, ctx=ctx
         )
 
     def on_node_error(
@@ -207,18 +129,11 @@ class HookManager:
         ctx: dict[str, Any],
         exc: BaseException,
     ) -> None:
-        self._dispatch(
-            "on_node_error",
-            reverse=True,
-            node=node,
-            inputs=inputs,
-            ctx=ctx,
-            exc=exc,
-        )
+        self._dispatch("run.on_node_error", node=node, inputs=inputs, ctx=ctx, exc=exc)
 
     def partition_end(self, *, partition, ctx: dict[str, Any], value_store) -> None:
         self._dispatch(
-            "partition_end",
+            "run.partition_end",
             partition=partition,
             ctx=ctx,
             value_store=value_store,
@@ -232,14 +147,14 @@ class HookManager:
         value_store,
     ) -> None:
         self._dispatch(
-            "dataset_end",
+            "run.dataset_end",
             dataset_name=dataset_name,
             ctx=ctx,
             value_store=value_store,
         )
 
     def run_end(self, *, plan, ctx: dict[str, Any], summary: dict[str, Any]) -> None:
-        self._dispatch("run_end", plan=plan, ctx=ctx, summary=summary)
+        self._dispatch("run.end", plan=plan, ctx=ctx, summary=summary)
         self._merge_hook_summaries(summary)
         summary["hooks"] = self.usage_summary()
         ctx["_hook_summary"] = summary["hooks"]
@@ -274,14 +189,21 @@ class HookManager:
             results = _hook_results(binding.hook)
             if results:
                 item["results"] = results
+            if binding.errors:
+                item["errors"] = list(binding.errors)
             enabled.append(item)
         return {"enabled": enabled}
 
     def _bindings_for_event(self, event: str, *, node: Any = None) -> list[HookBinding]:
-        bindings = list(self.hooks)
-        if node is not None and event in NODE_EVENTS:
-            bindings.extend(self._node_modifier_bindings_for(node))
-        return sorted(bindings, key=lambda binding: binding.order)
+        bindings = [b for b in self.hooks if b.answers(event, node)]
+        if node is not None and event in NODE_RUN_EVENTS:
+            bindings.extend(
+                b
+                for b in self._node_modifier_bindings_for(node)
+                if b.answers(event, node)
+            )
+        bindings.sort(key=lambda binding: binding.sort_key)
+        return list(reversed(bindings)) if event in _REVERSED else bindings
 
     def _node_modifier_bindings_for(self, node: Any) -> list[HookBinding]:
         node_id = _node_id(node)
@@ -302,6 +224,11 @@ class HookManager:
                 HookBinding(
                     hook=hook,
                     events=events,
+                    handlers={
+                        f"run.{method}": [getattr(hook, method)]
+                        for method in _NODE_METHODS
+                        if f"run.{method}" in events
+                    },
                     spec={
                         "kind": name,
                         "source": "execution_modifier",
@@ -312,7 +239,9 @@ class HookManager:
                         "params": params,
                     },
                     source="execution_modifier",
-                    order=300 + index,
+                    order=MODIFIER_ORDER + index,
+                    mode="modify",
+                    on_error="fail",
                 )
             )
         self._node_modifier_bindings[node_id] = bindings
@@ -369,52 +298,49 @@ class HookManager:
         ]
 
 
-_SUMMARY_SPEC_KEYS = ("source", "scope", "node", "mutates", "params")
+_SUMMARY_SPEC_KEYS = (
+    "source",
+    "mode",
+    "scope",
+    "at",
+    "node",
+    "mutates",
+    "params",
+    "on_error",
+)
 
 
-def _global_binding(
-    hook: Any, events: set[str], *, spec: dict[str, Any] | None = None
+def _hook_binding(
+    hook: Any, events: set[str], spec: dict[str, Any], *, index: int
 ) -> HookBinding:
-    normalized = {_normalize_hook_event(event) for event in events}
-    kind = f"{type(hook).__module__}.{type(hook).__name__}"
+    mode = str(spec.get("mode") or getattr(hook, "mode", "observe"))
+    spec = {
+        "source": "hook",
+        **spec,
+        "events": sorted(events),
+        "mode": mode,
+    }
     return HookBinding(
         hook=hook,
-        events=normalized,
-        spec=spec
-        or {"kind": kind, "events": sorted(normalized), "source": "execution_hook"},
+        events=events,
+        handlers=handlers_for(hook, events),
+        spec=spec,
+        source=str(spec["source"] or "hook"),
+        index=index,
+        mode=mode,
+        scope=str(spec.get("scope") or "run"),
+        at=tuple(spec.get("at") or ()),
+        on_error=str(spec.get("on_error") or ("warn" if mode == "observe" else "fail")),
+        order=HOOK_ORDER,
     )
 
 
-@contextmanager
-def _dispatch_errors(binding: HookBinding, event: str, node: Any) -> Iterator[None]:
-    try:
-        yield
-    except Exception as exc:
-        raise HookDispatchError(
-            kind=binding.kind,
-            event=event,
-            cause=exc,
-            source=binding.error_source,
-            node_id=_node_id(node),
-        ) from exc
-
-
-def _hook_params(hook_cfg: dict[str, Any]) -> dict[str, Any]:
-    params = dict(hook_cfg.get("params") or {})
-    for key, value in hook_cfg.items():
-        if key in {"kind", "events", "source", "provenance", "params"}:
-            continue
-        params.setdefault(key, value)
-    return params
-
-
-def _normalize_hook_event(event: Any) -> str:
-    value = str(event).strip()
-    return WHEN_ALIASES.get(value, value)
-
-
 def _supported_node_events(hook: Any) -> set[str]:
-    return {event for event in NODE_EVENTS if callable(getattr(hook, event, None))}
+    return {
+        f"run.{method}"
+        for method in _NODE_METHODS
+        if callable(getattr(hook, method, None))
+    }
 
 
 def _apply_binding_params(binding: HookBinding, call_kwargs: dict[str, Any]) -> None:
@@ -435,3 +361,6 @@ def _hook_results(hook: Any) -> dict[str, Any]:
         return {}
     results = method()
     return dict(results) if isinstance(results, dict) else {}
+
+
+__all__ = ["HookDispatchError", "HookManager"]

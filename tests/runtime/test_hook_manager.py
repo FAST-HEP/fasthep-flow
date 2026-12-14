@@ -8,13 +8,17 @@ from typing import Any
 
 import pytest
 
+from hepflow.model.hooks import Hook, on
 from hepflow.runtime.hooks.manager import HookDispatchError, HookManager
 
 NODE = SimpleNamespace(id="stage.A", meta={})
 
 
-class _Recorder:
+class _Recorder(Hook):
+    mode = "augment"
+
     def __init__(self, name: str, log: list[str], *, fail_on: str | None = None):
+        super().__init__()
         self.name = name
         self.log = log
         self.fail_on = fail_on
@@ -24,15 +28,19 @@ class _Recorder:
         if self.fail_on == event:
             raise RuntimeError(f"{self.name} broke on {event}")
 
+    @on("run.before_node")
     def before_node(self, **_: Any) -> None:
         self._hit("before")
 
+    @on("run.after_node")
     def after_node(self, **_: Any) -> None:
         self._hit("after")
 
+    @on("run.end")
     def run_end(self, **_: Any) -> None:
         self._hit("run_end")
 
+    @on("run.around_node")
     @contextmanager
     def around_node(self, **_: Any):
         self._hit("around")
@@ -40,7 +48,12 @@ class _Recorder:
 
 
 def _manager(*hooks: _Recorder, events: set[str] | None = None) -> HookManager:
-    wanted = events or {"before_node", "after_node", "around_node", "run_end"}
+    wanted = events or {
+        "run.before_node",
+        "run.after_node",
+        "run.around_node",
+        "run.end",
+    }
     return HookManager([(hook, set(wanted)) for hook in hooks])
 
 
@@ -67,8 +80,8 @@ def test_hook_failure_is_wrapped_with_kind_event_and_node() -> None:
     error = info.value
     assert error.kind.endswith("_Recorder")
     assert (error.event, error.source, error.node_id) == (
-        "before_node",
-        "execution_hook",
+        "run.before_node",
+        "hook",
         "stage.A",
     )
     assert isinstance(error.cause, RuntimeError)
@@ -84,19 +97,19 @@ def test_around_node_failure_is_wrapped_and_names_the_event() -> None:
     ):
         pass
 
-    assert info.value.event == "around_node"
+    assert info.value.event == "run.around_node"
     assert info.value.node_id == "stage.A"
 
 
 def test_events_filter_which_methods_run() -> None:
     log: list[str] = []
-    manager = _manager(_Recorder("a", log), events={"after_node"})
+    manager = _manager(_Recorder("a", log), events={"run.after_node"})
 
     _call_before(manager)
 
     assert log == []
-    assert manager.has_event("after_node", node=NODE)
-    assert not manager.has_event("before_node", node=NODE)
+    assert manager.has_event("run.after_node", node=NODE)
+    assert not manager.has_event("run.before_node", node=NODE)
 
 
 def test_usage_summary_counts_calls_and_lists_global_scope() -> None:
@@ -107,13 +120,14 @@ def test_usage_summary_counts_calls_and_lists_global_scope() -> None:
     (item,) = manager.usage_summary()["enabled"]
 
     assert item["calls"] == 2
-    assert item["source"] == "execution_hook"
+    assert item["source"] == "hook"
     assert item["events"] == sorted(item["events"])
     assert item["kind"].endswith("_Recorder")
 
 
-class _Summarising:
+class _Summarising(Hook):
     def __init__(self, summary: dict[str, Any]) -> None:
+        super().__init__()
         self._summary = summary
 
     def summary(self) -> dict[str, Any]:
@@ -123,9 +137,9 @@ class _Summarising:
 def test_run_end_merges_hook_summaries() -> None:
     manager = HookManager(
         [
-            (_Summarising({"list": [1, 2], "map": {"a": 1}, "scalar": 1}), {"run_end"}),
-            (_Summarising({"list": [2, 3], "map": {"b": 2}, "scalar": 2}), {"run_end"}),
-            (_Summarising({"fresh": [1, 1]}), {"run_end"}),
+            (_Summarising({"list": [1, 2], "map": {"a": 1}, "scalar": 1}), {"run.end"}),
+            (_Summarising({"list": [2, 3], "map": {"b": 2}, "scalar": 2}), {"run.end"}),
+            (_Summarising({"fresh": [1, 1]}), {"run.end"}),
         ]
     )
     summary: dict[str, Any] = {"list": [0], "map": {"z": 0}}
@@ -141,7 +155,7 @@ def test_run_end_merges_hook_summaries() -> None:
 
 
 def test_summary_value_replaces_a_summary_entry_of_another_type() -> None:
-    manager = HookManager([(_Summarising({"k": [1]}), {"run_end"})])
+    manager = HookManager([(_Summarising({"k": [1]}), {"run.end"})])
     summary: dict[str, Any] = {"k": "text"}
 
     manager.run_end(plan=None, ctx={}, summary=summary)

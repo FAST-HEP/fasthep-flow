@@ -13,7 +13,7 @@ _REF_SECTIONS: dict[str, tuple[str, tuple[tuple[str, bool], ...]]] = {
     "render": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
     "progress_sinks": (" with 'impl'", (("impl", True),)),
     "backends": (" with 'impl'", (("impl", True), ("spec", False))),
-    "hooks": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
+    "hooks": (" with 'impl'", (("impl", True), ("spec", False))),
 }
 
 

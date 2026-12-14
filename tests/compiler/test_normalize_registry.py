@@ -64,9 +64,9 @@ CASES = [
     ({"hooks": {"": "a:b"}}, "registry.hooks keys must be non-empty strings"),
     (
         {"hooks": {"n": 3}},
-        "registry.hooks['n'] must be a mapping with 'spec' and 'impl'",
+        "registry.hooks['n'] must be a mapping with 'impl'",
     ),
-    ({"hooks": {"n": {}}}, "registry.hooks['n'].spec must be 'module:object'"),
+    ({"hooks": {"n": {}}}, "registry.hooks['n'].impl must be 'module:object'"),
     ({"backends": "x"}, "registry.backends must be a mapping"),
     ({"backends": {"": "a:b"}}, "registry.backends keys must be non-empty strings"),
     ({"backends": {"n": 3}}, "registry.backends['n'] must be a mapping with 'impl'"),

@@ -132,70 +132,11 @@ def _hook_entry(registry_cfg: dict[str, Any], kind: str) -> dict[str, Any]:
     return entry
 
 
-# Legacy loaders for ``execution_hooks``; removed with the manager migration (Task 5).
-def load_hook_spec(
-    registry_cfg: dict[str, Any],
-    kind: str,
-) -> RuntimeComponentSpec:
-    spec_ref = _legacy_object_ref(registry_cfg, kind, "spec")
-    return RuntimeComponentSpec.from_obj(load_object(spec_ref))
-
-
-def hook_spec_events(spec: RuntimeComponentSpec) -> list[str]:
-    events = dict(spec.lifecycle or {}).get("events")
-    return _legacy_checked_string_list(
-        [] if events is None else events, spec, "lifecycle.events"
-    )
-
-
-def hook_spec_context_symbols(spec: RuntimeComponentSpec) -> list[str]:
-    context = dict(spec.result or {}).get("context") or []
-    return _legacy_checked_string_list(context, spec, "result.context")
-
-
-def _legacy_checked_string_list(
-    value: Any, spec: RuntimeComponentSpec, where: str
-) -> list[str]:
-    if not isinstance(value, list) or not all(
-        isinstance(item, str) and item for item in value
-    ):
-        raise ValueError(f"Hook spec {spec.name!r} {where} must be a list of strings")
-    return list(value)
-
-
-def load_hook_impl(
-    registry_cfg: dict[str, Any],
-    kind: str,
-) -> Any:
-    return load_object(_legacy_object_ref(registry_cfg, kind, "impl"))
-
-
-def _legacy_object_ref(registry_cfg: dict[str, Any], kind: str, key: str) -> str:
-    ref = _legacy_hook_entry(registry_cfg, kind).get(key)
-    if not is_object_ref(ref):
-        raise TypeError(
-            f"Execution hook '{kind}' must define string '{key}' as 'module:object'"
-        )
-    return str(ref)
-
-
-def _legacy_hook_entry(registry_cfg: dict[str, Any], kind: str) -> dict[str, Any]:
-    hooks = dict((registry_cfg or {}).get("hooks") or {})
-    entry = hooks.get(kind)
-    if not isinstance(entry, dict):
-        raise KeyError(f"Unknown execution hook kind '{kind}'")
-    return entry
-
-
 __all__ = [
     "HookDescription",
     "describe_hook",
-    "hook_spec_context_symbols",
-    "hook_spec_events",
     "instantiate_hook",
     "load_hook",
     "load_hook_class",
-    "load_hook_impl",
-    "load_hook_spec",
     "validate_hook_params",
 ]

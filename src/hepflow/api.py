@@ -252,11 +252,9 @@ def normalise_workflow_file(
 
     config = resolve_workflow_config(workflow, context=context)
     registry_result = config.registry
-    execution_result = config.execution
-    hooks_result = config.hooks
 
     normalized["registry"] = registry_result.registry
-    normalized["execution"] = execution_result["execution"]
+    normalized["execution"] = config.execution["execution"]
     if per_dataset is not None:
         normalized["execution"] = with_per_dataset(normalized["execution"], per_dataset)
     validate_dataset_selection(
@@ -267,11 +265,11 @@ def normalise_workflow_file(
             for record in list((normalized.get("data") or {}).get("datasets") or [])
         ],
     )
-    normalized["hooks"] = hooks_result["hooks"]
+    normalized["hooks"] = config.hooks["hooks"]
     normalized.update(context.to_normalized())
     normalized.setdefault("provenance", {}).update(registry_result.provenance)
-    normalized.setdefault("provenance", {}).update(execution_result["provenance"])
-    normalized.setdefault("provenance", {}).update(hooks_result["provenance"])
+    normalized.setdefault("provenance", {}).update(config.execution["provenance"])
+    normalized.setdefault("provenance", {}).update(config.hooks["provenance"])
     normalized["provenance"]["root"] = str(context.project_root)
     normalized["provenance"]["compilation"] = compilation_provenance()
     collector = InputCollector()
@@ -533,9 +531,7 @@ def load_plan_file(plan_path: str | Path, dataset: str | None = None) -> Executi
     """
     doc = read_yaml(str(plan_path)) or {}
     if "execution_hooks" in doc:
-        raise ValueError(
-            f"{plan_path} was compiled before 'execution_hooks' was renamed to 'hooks'; compile it again"
-        )
+        raise ValueError(f"{plan_path} predates 'hooks'; compile it again")
     plan = ExecutionPlan(
         context=dict(doc.get("context") or {}),
         registry=dict(doc.get("registry") or {}),

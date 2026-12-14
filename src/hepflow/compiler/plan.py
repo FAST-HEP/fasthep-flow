@@ -135,8 +135,7 @@ def build_execution_plan(
             )
         )
 
-    _resolve_plan_hooks(plan)
-    _validate_connected_scopes(plan)
+    _validate_plan_structure(plan)
     plan.context = build_plan_context(
         plan,
         datasets_by_name=context_datasets_by_name,
@@ -159,8 +158,8 @@ def build_execution_plan(
     return plan
 
 
-def _resolve_plan_hooks(plan: ExecutionPlan) -> None:
-    """Validate the hook bindings against their hooks and the plan's nodes."""
+def _validate_plan_structure(plan: ExecutionPlan) -> None:
+    """Resolve the hook bindings against their hooks and nodes; check the connected scopes."""
     plan.hooks = resolve_hook_bindings(
         plan.hooks,
         registry_cfg=merge_registry_config(
@@ -168,6 +167,7 @@ def _resolve_plan_hooks(plan: ExecutionPlan) -> None:
         ),
         node_ids=[node.id for node in plan.nodes],
     )
+    _validate_connected_scopes(plan)
 
 
 def _decide_source_reads(plan: ExecutionPlan) -> None:

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.toy_components.hook_classes import (
+from tests.toy_components.hooks import (
     ToyContextHook,
     ToyWatchHook,
     toy_function_hook,
@@ -17,9 +17,9 @@ from hepflow.runtime.hooks.loaders import (
 
 REGISTRY = {
     "hooks": {
-        "toy.watch": {"impl": "tests.toy_components.hook_classes:ToyWatchHook"},
+        "toy.watch": {"impl": "tests.toy_components.hooks:ToyWatchHook"},
         "toy.context": {
-            "impl": "tests.toy_components.hook_classes:ToyContextHook",
+            "impl": "tests.toy_components.hooks:ToyContextHook",
             "spec": "tests.toy_components.hook_specs:OVERRIDE_SPEC",
         },
     }

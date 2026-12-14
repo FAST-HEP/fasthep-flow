@@ -6,9 +6,9 @@ from hepflow.compiler.hook_bindings import resolve_hook_bindings
 
 REGISTRY = {
     "hooks": {
-        "toy.watch": {"impl": "tests.toy_components.hook_classes:ToyWatchHook"},
-        "toy.context": {"impl": "tests.toy_components.hook_classes:ToyContextHook"},
-        "toy.node": {"impl": "tests.toy_components.hook_classes:ToyNodeHook"},
+        "toy.watch": {"impl": "tests.toy_components.hooks:ToyWatchHook"},
+        "toy.context": {"impl": "tests.toy_components.hooks:ToyContextHook"},
+        "toy.node": {"impl": "tests.toy_components.hooks:ToyNodeHook"},
     }
 }
 NODES = ["stage.A", "stage.B"]
