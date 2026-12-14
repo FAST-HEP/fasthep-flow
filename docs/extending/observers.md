@@ -3,7 +3,7 @@
 Observers inspect workflow products at selected points without becoming part of the main transformation path.
 
 ```{note}
-Observers are planned to become hooks bound to a node (see {doc}`execution-hooks`); until then they work as described here.
+Observers are planned to become hooks bound to a node (see {doc}`hooks`); until then they work as described here.
 ```
 
 They are intended for capabilities such as:
@@ -37,7 +37,7 @@ Observers use the same {doc}`specification and implementation model <operations-
 This page focuses on what is distinctive about their role in a workflow.
 
 ```{note}
-Runtime lifecycle callbacks (timing, memory, warnings, errors) are not observers; they are {doc}`execution hooks <execution-hooks>`, enabled by a profile rather than declared in `observers:`.
+Runtime lifecycle callbacks (timing, memory, warnings, errors) are not observers; they are {doc}`hooks <hooks>`, enabled by a profile rather than declared in `observers:`.
 ```
 
 ```{note}

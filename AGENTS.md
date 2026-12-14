@@ -68,7 +68,7 @@ It does not own domain implementations:
 - Documentation source: `docs/`
 - Runtime hooks (`Hook`, `@on`, `hooks:` bindings, `HookManager`): contract in
   `src/hepflow/model/hooks.py` and `src/hepflow/runtime/hooks/`; human docs in
-  `docs/extending/execution-hooks.md`. Observers (`observers:` in workflow YAML)
+  `docs/extending/hooks.md`. Observers (`observers:` in workflow YAML)
   are a separate mechanism, see `docs/extending/observers.md`.
 
 ## Development Commands
