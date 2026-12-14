@@ -20,7 +20,7 @@ PATH_FIELDS: tuple[tuple[str, ...], ...] = (
     ("provenance", "inputs", "resolved"),
     ("provenance", "registry_layers", "path"),
     ("provenance", "execution_layers", "path"),
-    ("provenance", "execution_hook_layers", "path"),
+    ("provenance", "hook_layers", "path"),
     ("nodes", "meta", "compile_hooks", "*", "resolved_path"),
 )
 

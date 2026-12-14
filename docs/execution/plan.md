@@ -98,7 +98,7 @@ provenance:
 execution:
   ...
 
-execution_hooks:
+hooks:
   ...
 
 reports:
@@ -118,7 +118,7 @@ These sections answer different questions:
 | `registry`        | resolved capabilities and implementations              |
 | `provenance`      | how the execution environment was assembled            |
 | `execution`       | requested backend and execution configuration          |
-| `execution_hooks` | runtime lifecycle extensions                           |
+| `hooks`           | runtime lifecycle extensions                           |
 | `reports`         | configured reporting behaviour                         |
 | `data_flow`       | compiler-derived field dependencies                    |
 
@@ -676,7 +676,7 @@ See {doc}`environments` for execution environments and backend configuration.
 The plan can also contain capabilities that participate in runtime lifecycle events:
 
 ```yaml
-execution_hooks: []
+hooks: []
 reports: []
 ```
 

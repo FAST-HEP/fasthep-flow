@@ -13,6 +13,7 @@ from hepflow.compiler.execution import (
     validate_stage_execution_resource_references,
 )
 from hepflow.compiler.file_access import resolve_file_access
+from hepflow.compiler.hook_bindings import resolve_hook_bindings
 from hepflow.compiler.inactive_inputs import validate_plan_applicability
 from hepflow.compiler.inline_variations import apply_inline_variation_branches_to_graph
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
@@ -35,7 +36,6 @@ from hepflow.compiler.stream_flow import (
     infer_data_flow,
 )
 from hepflow.model.graph import get_graph_node
-from hepflow.model.lifecycle import WHEN_ALIASES
 from hepflow.model.plan import (
     ExecutionNode,
     ExecutionPartition,
@@ -49,6 +49,10 @@ from hepflow.registry.backends import (
     backend_build_directories,
     validate_backend_execution,
 )
+from hepflow.registry.defaults import (
+    default_runtime_registry_config,
+    merge_registry_config,
+)
 
 
 def build_execution_plan(
@@ -59,7 +63,7 @@ def build_execution_plan(
     registry: dict[str, Any] | None = None,
     provenance: dict[str, Any] | None = None,
     execution: dict[str, Any] | None = None,
-    execution_hooks: list[dict[str, Any]] | None = None,
+    hooks: list[dict[str, Any]] | None = None,
     compile_context: CompileContext | None = None,
     datasets: list[dict[str, Any]] | None = None,
     analysis_globals: dict[str, Any] | None = None,
@@ -70,7 +74,7 @@ def build_execution_plan(
     plan.registry = dict(registry or {})
     plan.provenance = dict(provenance or {})
     plan.execution = normalize_global_execution(execution)
-    plan.execution_hooks = _normalize_execution_hooks(execution_hooks or [])
+    plan.hooks = [dict(hook) for hook in hooks or []]
     file_access = list(plan.execution.get("file_access") or [])
     context_datasets_by_name: dict[str, dict[str, Any]] = {
         str(dataset["name"]): _context_dataset(dataset, file_access)
@@ -131,7 +135,7 @@ def build_execution_plan(
             )
         )
 
-    _validate_connected_scopes(plan)
+    _validate_plan_structure(plan)
     plan.context = build_plan_context(
         plan,
         datasets_by_name=context_datasets_by_name,
@@ -152,6 +156,18 @@ def build_execution_plan(
         plan, chunk_size=chunk_size, dataset=dataset
     )
     return plan
+
+
+def _validate_plan_structure(plan: ExecutionPlan) -> None:
+    """Resolve the hook bindings against their hooks and nodes; check the connected scopes."""
+    plan.hooks = resolve_hook_bindings(
+        plan.hooks,
+        registry_cfg=merge_registry_config(
+            default_runtime_registry_config(), plan.registry or {}
+        ),
+        node_ids=[node.id for node in plan.nodes],
+    )
+    _validate_connected_scopes(plan)
 
 
 def _decide_source_reads(plan: ExecutionPlan) -> None:
@@ -213,7 +229,7 @@ def build_plan_from_normalized(
         registry=dict(view.registry or {}),
         provenance=dict(view.provenance or {}),
         execution=execution,
-        execution_hooks=list(view.execution_hooks),
+        hooks=list(view.hooks),
         compile_context=CompileContext.from_normalized(normalized),
         datasets=[dict(d) for d in view.datasets],
         analysis_globals=dict(view.analysis_globals or {}),
@@ -279,24 +295,6 @@ def _connected_scopes_compatible(
 
 def _is_reusable_global_side_product(kind: str, *, input_name: str) -> bool:
     return input_name != "stream" and kind != "event_stream"
-
-
-def _normalize_execution_hooks(
-    execution_hooks: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    normalized: list[dict[str, Any]] = []
-    for hook in list(execution_hooks or []):
-        if not isinstance(hook, dict):
-            normalized.append(hook)
-            continue
-        item = dict(hook)
-        if "events" in item:
-            item["events"] = [
-                WHEN_ALIASES.get(str(event).strip(), str(event).strip())
-                for event in list(item.get("events") or [])
-            ]
-        normalized.append(item)
-    return normalized
 
 
 def _context_dataset(

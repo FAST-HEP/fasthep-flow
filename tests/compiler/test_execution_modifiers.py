@@ -105,18 +105,21 @@ def test_global_hook_wraps_node_modifier_lifecycle(
             **toy_registry,
             "hooks": {
                 **dict(toy_registry.get("hooks") or {}),
-                "toy.order": {
-                    "spec": "tests.toy_components.hooks:TOY_ORDER_HOOK_SPEC",
-                    "impl": "tests.toy_components.hooks:ToyOrderHook",
-                },
+                "toy.order": {"impl": "tests.toy_components.hooks:ToyOrderHook"},
             },
         }
     )
     plan = _plan_with_modifier(registry, ["toy.A"])
-    plan.execution_hooks = [
+    plan.hooks = [
         {
             "kind": "toy.order",
-            "events": ["around_node", "before_node", "after_node"],
+            "source": "workflow",
+            "mode": "augment",
+            "scope": "run",
+            "at": [],
+            "events": ["run.after_node", "run.around_node", "run.before_node"],
+            "params": {},
+            "on_error": "fail",
         }
     ]
     node = plan.get_node("stage.Scale")

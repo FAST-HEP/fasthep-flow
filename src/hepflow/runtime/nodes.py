@@ -42,7 +42,7 @@ def _dispatch_node_error(
     ctx: dict[str, Any],
     exc: BaseException,
 ) -> None:
-    if not hook_manager.has_event("on_node_error"):
+    if not hook_manager.has_event("run.on_node_error"):
         logger.error(
             "Runtime error in node %s: %s: %s", node.id, type(exc).__name__, exc
         )

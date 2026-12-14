@@ -122,7 +122,7 @@ class ExecutionPlan:
             "config": {},
         }
     )
-    execution_hooks: list[dict[str, Any]] = field(default_factory=list)
+    hooks: list[dict[str, Any]] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
     data_flow: dict[str, Any] = field(default_factory=dict)
 
@@ -146,7 +146,7 @@ class ExecutionPlan:
             "registry": self.registry,
             "provenance": self.provenance,
             "execution": self.execution,
-            "execution_hooks": self.execution_hooks,
+            "hooks": self.hooks,
             "reports": self.reports,
             "data_flow": self.data_flow,
         }

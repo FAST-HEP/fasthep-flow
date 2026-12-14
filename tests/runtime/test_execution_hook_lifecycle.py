@@ -6,40 +6,30 @@ from typing import Any
 import pytest
 
 from hepflow.api import compile_workflow_file, run_plan_file
-from hepflow.compiler.lower_graph import lower_workflow_to_graph
-from hepflow.compiler.normalize import normalize_workflow
-from hepflow.compiler.plan import build_execution_plan
-from hepflow.model.hooks import ExecutionHook
+from hepflow.model.hooks import Hook, on
 from hepflow.model.lifecycle import normalize_lifecycle_event
-from hepflow.runtime.hooks.loaders import (
-    hook_spec_context_symbols,
-    hook_spec_events,
-    load_hook_spec,
-)
 from hepflow.runtime.hooks.manager import HookManager
 from hepflow.utils import write_yaml
+
+_HOOK_REGISTRY = {
+    "toy.context": {"impl": "tests.toy_components.hooks:ToyContextHook"},
+}
+
+
+def _hooked_workflow(toy_workflow: dict[str, Any], hooks: list[dict[str, Any]]):
+    workflow = dict(toy_workflow)
+    workflow["registry"] = {**dict(workflow["registry"]), "hooks": _HOOK_REGISTRY}
+    workflow["hooks"] = hooks
+    return workflow
 
 
 def test_hook_context_result_symbols_are_visible_to_data_flow(
     tmp_path: Path,
     toy_workflow: dict[str, Any],
 ) -> None:
-    workflow = dict(toy_workflow)
-    workflow["registry"] = {
-        **dict(workflow["registry"]),
-        "hooks": {
-            "toy.context": {
-                "spec": "tests.toy_components.hooks:TOY_CONTEXT_HOOK_SPEC",
-                "impl": "tests.toy_components.hooks:ToyContextHook",
-            }
-        },
-    }
-    workflow["execution_hooks"] = [
-        {
-            "kind": "toy.context",
-            "events": ["partition_start"],
-        }
-    ]
+    workflow = _hooked_workflow(
+        toy_workflow, [{"kind": "toy.context", "events": ["run.partition_start"]}]
+    )
     workflow["analysis"]["stages"][0]["params"] = {
         "source": "toy_context",
         "output": "from_context",
@@ -56,86 +46,38 @@ def test_hook_context_result_symbols_are_visible_to_data_flow(
     )
 
 
-def test_component_spec_shaped_hook_loads_metadata(
-    toy_workflow: dict[str, Any],
-) -> None:
-    registry = {
-        **dict(toy_workflow["registry"]),
-        "hooks": {
-            "toy.context": {
-                "spec": "tests.toy_components.hooks:TOY_CONTEXT_HOOK_SPEC",
-                "impl": "tests.toy_components.hooks:ToyContextHook",
-            }
-        },
-    }
-
-    spec = load_hook_spec(registry, "toy.context")
-
-    assert spec.name == "toy.context"
-    assert spec.kind == "hook"
-    assert hook_spec_events(spec) == [
-        "partition_start",
-        "around_node",
-        "before_node",
-        "after_node",
-        "run_end",
-    ]
-    assert hook_spec_context_symbols(spec) == ["toy_context"]
-
-
 def test_hook_executes_lifecycle_event_and_records_summary(
     tmp_path: Path,
     toy_workflow: dict[str, Any],
 ) -> None:
-    workflow = dict(toy_workflow)
-    workflow["registry"] = {
-        **dict(workflow["registry"]),
-        "hooks": {
-            "toy.context": {
-                "spec": "tests.toy_components.hooks:TOY_CONTEXT_HOOK_SPEC",
-                "impl": "tests.toy_components.hooks:ToyContextHook",
-            }
-        },
-    }
-    workflow["execution_hooks"] = [
-        {
-            "kind": "toy.context",
-            "events": [
-                "partition_start",
-                "around_node",
-                "before_node",
-                "after_node",
-                "run_end",
-            ],
-            "params": {"value": "from-hook"},
-        }
-    ]
+    workflow = _hooked_workflow(
+        toy_workflow, [{"kind": "toy.context", "params": {"value": "from-hook"}}]
+    )
     workflow_path = tmp_path / "workflow.yaml"
     write_yaml(workflow, workflow_path)
     build_dir = tmp_path / "build"
-    compile_workflow_file(workflow_path, outdir=build_dir)
+    plan = compile_workflow_file(workflow_path, outdir=build_dir)
     result = run_plan_file(build_dir / "compile" / "plan.yaml", outdir=build_dir)
 
-    assert result.summary["hooks"]["enabled"][0]["kind"] == "toy.context"
-    assert result.summary["hooks"]["enabled"][0]["calls"] > 0
+    assert plan.hooks[0]["params"] == {"value": "from-hook"}
+    assert plan.hooks[0]["mode"] == "augment"
+    item = result.summary["hooks"]["enabled"][0]
+    assert item["kind"] == "toy.context"
+    assert item["calls"] > 0
+    assert item["mode"] == "augment"
 
 
-def test_invalid_hook_event_raises(toy_workflow: dict[str, Any]) -> None:
-    workflow = dict(toy_workflow)
-    workflow["registry"] = {
-        **dict(workflow["registry"]),
-        "hooks": {
-            "toy.context": {
-                "spec": "tests.toy_components.hooks:TOY_CONTEXT_HOOK_SPEC",
-                "impl": "tests.toy_components.hooks:ToyContextHook",
-            }
-        },
-    }
-    workflow["execution_hooks"] = [{"kind": "toy.context", "events": ["not_an_event"]}]
-    plan = _compile_hooked_plan(workflow)
+def test_event_the_hook_has_no_method_for_is_a_compile_error(
+    tmp_path: Path, toy_workflow: dict[str, Any]
+) -> None:
+    workflow = _hooked_workflow(
+        toy_workflow, [{"kind": "toy.context", "events": ["run.dataset_end"]}]
+    )
+    workflow_path = tmp_path / "workflow.yaml"
+    write_yaml(workflow, workflow_path)
 
-    with pytest.raises(ValueError, match="does not support event not_an_event"):
-        HookManager.from_plan(plan)
+    with pytest.raises(ValueError, match=r"toy\.context.*run\.dataset_end"):
+        compile_workflow_file(workflow_path, outdir=tmp_path / "build")
 
 
 def test_lifecycle_aliases_keep_final_as_run_end() -> None:
@@ -143,27 +85,24 @@ def test_lifecycle_aliases_keep_final_as_run_end() -> None:
 
 
 def test_usage_summary_carries_hook_results() -> None:
-    class Recording(ExecutionHook):
+    class Recording(Hook):
+        @on("run.partition_end")
+        def end(self, **_: Any) -> None:
+            pass
+
         def results(self) -> dict:
             return {"records": [{"partition_id": "p0"}]}
 
-    class Silent(ExecutionHook):
-        pass
+    class Silent(Hook):
+        @on("run.end")
+        def end(self, **_: Any) -> None:
+            pass
 
-    manager = HookManager([(Recording(), {"partition_end"}), (Silent(), {"run_end"})])
+    manager = HookManager(
+        [(Recording(), {"run.partition_end"}), (Silent(), {"run.end"})]
+    )
 
     enabled = manager.usage_summary()["enabled"]
 
     assert enabled[0]["results"] == {"records": [{"partition_id": "p0"}]}
     assert "results" not in enabled[1]
-
-
-def _compile_hooked_plan(workflow: dict[str, Any]) -> Any:
-    normalized = normalize_workflow(workflow)
-    normalized["execution_hooks"] = workflow.get("execution_hooks", [])
-    graph = lower_workflow_to_graph(normalized)
-    return build_execution_plan(
-        graph,
-        registry=normalized["registry"],
-        execution_hooks=normalized["execution_hooks"],
-    )

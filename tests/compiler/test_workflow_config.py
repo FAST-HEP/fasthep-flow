@@ -20,7 +20,7 @@ def _profile_project(tmp_path: Path) -> Path:
         yaml.safe_dump(
             {
                 "execution": {"config": {"a": 1}},
-                "execution_hooks": [{"kind": "x", "events": ["run_end"]}],
+                "hooks": [{"kind": "x", "events": ["run_end"]}],
             }
         )
     )
@@ -53,12 +53,12 @@ def test_every_profile_is_read_once_per_compile(
 
     assert reads == {"outer": 1, "base": 1, "missing": 1}
     assert config.execution["execution"]["config"]["a"] == 1
-    assert config.execution_hooks["execution_hooks"][0]["kind"] == "x"
+    assert config.hooks["hooks"][0]["kind"] == "x"
     skipped = config.registry.provenance["optional_profiles_skipped"]
     assert [item["profile"] for item in skipped] == ["missing"]
     for key, layers in (
         ("execution_layers", config.execution["provenance"]),
-        ("execution_hook_layers", config.execution_hooks["provenance"]),
+        ("hook_layers", config.hooks["provenance"]),
     ):
         assert [layer["name"] for layer in layers[key]] == [
             "builtin",

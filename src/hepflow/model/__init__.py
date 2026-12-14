@@ -6,7 +6,7 @@ from hepflow.model.execution import (
     NodeResourceIntent,
     resolve_node_resource_intent,
 )
-from hepflow.model.hooks import ExecutionHook
+from hepflow.model.hooks import Hook, HookMode, HookParams, hook, on
 from hepflow.model.issues import FlowIssue, IssueLevel
 from hepflow.model.products import OperationResult, ProductRef
 from hepflow.model.resources import ResolvedResource
@@ -21,9 +21,11 @@ ComponentSpec = RuntimeComponentSpec
 
 __all__ = [
     "ComponentSpec",
-    "ExecutionHook",
     "ExecutionModifier",
     "FlowIssue",
+    "Hook",
+    "HookMode",
+    "HookParams",
     "IssueLevel",
     "NodeResourceIntent",
     "OperationResult",
@@ -33,5 +35,7 @@ __all__ = [
     "SystematicVariation",
     "SystematicWeightRule",
     "SystematicsConfig",
+    "hook",
+    "on",
     "resolve_node_resource_intent",
 ]

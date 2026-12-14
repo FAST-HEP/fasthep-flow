@@ -252,11 +252,9 @@ def normalise_workflow_file(
 
     config = resolve_workflow_config(workflow, context=context)
     registry_result = config.registry
-    execution_result = config.execution
-    hooks_result = config.execution_hooks
 
     normalized["registry"] = registry_result.registry
-    normalized["execution"] = execution_result["execution"]
+    normalized["execution"] = config.execution["execution"]
     if per_dataset is not None:
         normalized["execution"] = with_per_dataset(normalized["execution"], per_dataset)
     validate_dataset_selection(
@@ -267,11 +265,11 @@ def normalise_workflow_file(
             for record in list((normalized.get("data") or {}).get("datasets") or [])
         ],
     )
-    normalized["execution_hooks"] = hooks_result["execution_hooks"]
+    normalized["hooks"] = config.hooks["hooks"]
     normalized.update(context.to_normalized())
     normalized.setdefault("provenance", {}).update(registry_result.provenance)
-    normalized.setdefault("provenance", {}).update(execution_result["provenance"])
-    normalized.setdefault("provenance", {}).update(hooks_result["provenance"])
+    normalized.setdefault("provenance", {}).update(config.execution["provenance"])
+    normalized.setdefault("provenance", {}).update(config.hooks["provenance"])
     normalized["provenance"]["root"] = str(context.project_root)
     normalized["provenance"]["compilation"] = compilation_provenance()
     collector = InputCollector()
@@ -532,12 +530,14 @@ def load_plan_file(plan_path: str | Path, dataset: str | None = None) -> Executi
     dataset units next to it, those of ``dataset`` or of every compiled unit.
     """
     doc = read_yaml(str(plan_path)) or {}
+    if doc.get("execution_hooks"):
+        raise ValueError(f"{plan_path} predates 'hooks'; compile it again")
     plan = ExecutionPlan(
         context=dict(doc.get("context") or {}),
         registry=dict(doc.get("registry") or {}),
         provenance=dict(doc.get("provenance") or {}),
         execution=dict(doc.get("execution") or {}),
-        execution_hooks=list(doc.get("execution_hooks") or []),
+        hooks=list(doc.get("hooks") or []),
         reports=list(doc.get("reports") or []),
         data_flow=dict(doc.get("data_flow") or {}),
     )

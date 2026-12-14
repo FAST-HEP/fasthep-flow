@@ -1,6 +1,6 @@
 """Resolve the profile-driven sections of a workflow in one pass.
 
-``registry``, ``execution`` and ``execution_hooks`` are each layered as builtin, selected
+``registry``, ``execution`` and ``hooks`` are each layered as builtin, selected
 profiles, workflow. They share the ``use.profiles`` list, its expansion and the profile files, so
 one :class:`~hepflow.compiler.profiles.ProfileLoader` expands the names once and reads each
 profile file once per compile.
@@ -14,7 +14,7 @@ from typing import Any
 from hepflow.compiler.context import CompileContext
 from hepflow.compiler.execution import (
     merge_workflow_execution,
-    merge_workflow_execution_hooks,
+    merge_workflow_hooks,
 )
 from hepflow.compiler.profiles import ProfileLoader, normalize_profile_names
 from hepflow.compiler.registry_resolution import merge_workflow_registry
@@ -29,7 +29,7 @@ class WorkflowConfig:
     execution: dict[
         str, Any
     ]  # {"execution": ..., "provenance": {"execution_layers": ...}}
-    execution_hooks: dict[str, Any]  # {"execution_hooks": ..., "provenance": {...}}
+    hooks: dict[str, Any]  # {"hooks": ..., "provenance": {...}}
 
 
 def resolve_workflow_config(
@@ -50,7 +50,7 @@ def resolve_workflow_config(
         execution=merge_workflow_execution(
             workflow, context=context, loader=loader, expansion=expansion
         ),
-        execution_hooks=merge_workflow_execution_hooks(
+        hooks=merge_workflow_hooks(
             workflow, context=context, loader=loader, expansion=expansion
         ),
     )

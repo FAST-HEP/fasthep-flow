@@ -50,7 +50,7 @@ def _plan_doc() -> dict[str, Any]:
         "partitions": [_partition_doc(0), _partition_doc(1)],
         "reports": [{"id": "r1", "outputs": [{"path": "a.png", "format": "png"}]}],
         "execution": {"backend": "local"},
-        "execution_hooks": [{"events": ["start"]}, {"events": ["end"]}],
+        "hooks": [{"events": ["start"]}, {"events": ["end"]}],
         "provenance": {
             "root": "/a",
             "inputs": [
@@ -271,10 +271,10 @@ def test_duplicate_strict_identities_are_invalid(mutate: Any) -> None:
 
 
 def test_anonymous_insertion_in_the_middle_is_one_added() -> None:
-    old = _mutated(lambda p: p.update(execution_hooks=[{"e": i} for i in range(6)]))
+    old = _mutated(lambda p: p.update(hooks=[{"e": i} for i in range(6)]))
     new = _mutated(
         lambda p: p.update(
-            execution_hooks=[{"e": 0}, {"e": 1}, {"e": 2}, {"e": "new"}]
+            hooks=[{"e": 0}, {"e": 1}, {"e": 2}, {"e": "new"}]
             + [{"e": i} for i in range(3, 6)]
         )
     )
@@ -284,17 +284,17 @@ def test_anonymous_insertion_in_the_middle_is_one_added() -> None:
 
 
 def test_anonymous_pure_reorder_is_a_difference() -> None:
-    new = _mutated(lambda p: p["execution_hooks"].reverse())
+    new = _mutated(lambda p: p["hooks"].reverse())
     report = _diff(_plan_doc(), new)
     assert not report.equal
     assert {e.section for e in report.entries} == {DiffSection.EXECUTION}
 
 
 def test_changed_anonymous_item_is_a_leaf_change_at_its_index() -> None:
-    new = _mutated(lambda p: p["execution_hooks"][1].update(events=["stop"]))
+    new = _mutated(lambda p: p["hooks"][1].update(events=["stop"]))
     (entry,) = _diff(_plan_doc(), new).entries
     assert entry.kind is DiffKind.CHANGED
-    assert entry.rendered_location == "execution_hooks[1].events[0]"
+    assert entry.rendered_location == "hooks[1].events[0]"
 
 
 def test_compile_hooks_record_changes_are_provenance_only() -> None:

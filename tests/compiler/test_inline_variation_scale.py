@@ -209,7 +209,7 @@ def _timed_execution_plan(
         registry=dict(normalized.get("registry") or {}),
         provenance=dict(normalized.get("provenance") or {}),
         execution=plan_module.normalize_global_execution(normalized.get("execution")),
-        execution_hooks=list(normalized.get("execution_hooks") or []),
+        hooks=list(normalized.get("hooks") or []),
         datasets=list((normalized.get("data") or {}).get("datasets") or []),
         analysis_globals=dict((normalized.get("analysis") or {}).get("globals") or {}),
     )

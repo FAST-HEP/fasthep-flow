@@ -62,7 +62,7 @@ The reasons:
 |---|---|
 | `reuse_off` | `reuse` is not enabled |
 | `no_boundary_products` | the partition has no boundary products |
-| `execution_hooks` | the plan has execution hooks (detail: their names) |
+| `hooks` | the plan has execution hooks (detail: their names) |
 | `sink_or_observer` | the plan has sinks or observers (detail: their node ids) |
 | `products_not_all_persisted` | a boundary product is not persisted |
 | `not_published` | no manifest was published for a product |
