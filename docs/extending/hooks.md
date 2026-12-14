@@ -13,11 +13,10 @@ This page describes the run-phase hooks that Flow runs today. Their events are n
 A hook is a class derived from `hepflow.model.hooks.Hook`. Methods are bound to events with `@on`; one class can bundle several events (for example a memory hook needs `run.before_node` and `run.after_node`).
 
 ```python
-import msgspec
-from hepflow.model.hooks import Hook, on
+from hepflow.model.hooks import Hook, HookParams, on
 
 
-class UsageParams(msgspec.Struct):
+class UsageParams(HookParams):
     label: str = "usage"
     limit: int = 3
 
@@ -73,7 +72,7 @@ def tick(*, partition, ctx):
 
 ### Parameters
 
-`Params` is an optional `msgspec.Struct` that declares the parameters, their types and their defaults. Flow validates a binding's `params:` at compile time and writes the resolved values (defaults filled in) to the plan. An unknown or mistyped parameter is an error that names the hook and the parameter. A hook without `Params` takes no parameters. The hook receives the validated object as `self.params`.
+`Params` is an optional subclass of `HookParams` (a `msgspec.Struct`) that declares the parameters, their types and their defaults. A field without a default is a required parameter; a field with a default is optional. Unknown keys are an error. A hook that accepts free-form input says so with an explicit field, for example `extra: dict[str, Any] = {}`; a hook with a required parameter cannot be built without `params:`. Flow validates a binding's `params:` at compile time and writes the resolved values (defaults filled in) to the plan. An unknown or mistyped parameter is an error that names the hook and the parameter. A hook without `Params` takes no parameters. The hook receives the validated object as `self.params`.
 
 ### Context symbols
 

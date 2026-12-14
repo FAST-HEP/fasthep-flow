@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, Literal, TypeVar
 
+import msgspec
+
 from hepflow.model.hook_events import validate_event
 
 HookMode = Literal["observe", "augment", "modify"]
@@ -32,25 +34,39 @@ def hook(**attrs: Any) -> Callable[[F], F]:
     return decorate
 
 
+class HookParams(msgspec.Struct, forbid_unknown_fields=True, kw_only=True):
+    """Base of every hook's ``Params``.
+
+    A field without a default is a required parameter; a field with a default is optional.
+    Unknown keys are an error. A hook that accepts free-form input declares it explicitly,
+    for example ``extra: dict[str, Any] = {}``.
+    """
+
+
 class Hook:
     """A sidecar that reacts to lifecycle events; the methods are bound with ``@on``.
 
     ``mode`` says what the hook may do: ``observe`` only reads (it may still write
     artifacts such as a usage report), ``augment`` may change the context, ``modify``
     may change node inputs, outputs or the plan. ``Params`` is an optional
-    ``msgspec.Struct`` that declares the parameters, their types and defaults;
+    ``HookParams`` subclass that declares the parameters, their types and defaults;
     ``provides_context`` names the context symbols the hook adds.
     """
 
     name: str | None = None
     mode: HookMode = "observe"
     scopes: tuple[str, ...] = ("run",)
-    Params: type | None = None
+    Params: type[HookParams] | None = None
     provides_context: tuple[str, ...] = ()
 
     def __init__(self, params: Any = None) -> None:
         if params is None and self.Params is not None:
-            params = self.Params()
+            try:
+                params = self.Params()
+            except TypeError as exc:
+                raise TypeError(
+                    f"{type(self).__name__} has required parameters; pass them in 'params:'"
+                ) from exc
         self.params = params
 
     def results(self) -> dict[str, Any]:

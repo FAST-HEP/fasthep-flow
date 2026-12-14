@@ -8,7 +8,7 @@ import msgspec
 
 from hepflow.model.component_spec import RuntimeComponentSpec
 from hepflow.model.hook_events import validate_event
-from hepflow.model.hooks import HookMode, hook_methods
+from hepflow.model.hooks import HookMode, HookParams, hook_methods
 from hepflow.registry.loaders import load_object
 from hepflow.registry.refs import is_object_ref
 
@@ -36,6 +36,8 @@ def describe_hook(
         scopes = tuple(cls.scopes)
         events = tuple(hook_methods(cls))
         params = getattr(cls, "Params", None)
+        if params is not None and not issubclass(params, HookParams):
+            raise TypeError(f"Hook {name!r}: Params must subclass HookParams")
         provides = tuple(cls.provides_context)
     else:
         attrs = dict(getattr(impl, "__hook_attrs__", {}))
@@ -103,8 +105,12 @@ def validate_hook_params(
     try:
         instance = msgspec.convert(params, struct, strict=True)
     except msgspec.ValidationError as exc:
-        found = re.search(r"\$\.(\w+)", str(exc))
-        where = f"parameter {found.group(1)!r}" if found else "parameters"
+        found = re.search(r"\$\.(\w+)|required field `(\w+)`", str(exc))
+        where = (
+            f"parameter {(found.group(1) or found.group(2))!r}"
+            if found
+            else "parameters"
+        )
         raise ValueError(f"Hook {kind!r}: {where}: {exc}") from exc
     return {name: getattr(instance, name) for name in fields}
 

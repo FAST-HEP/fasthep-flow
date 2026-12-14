@@ -6,7 +6,7 @@ import msgspec
 import pytest
 
 from hepflow.model.hook_events import EVENT_SCOPES, validate_event
-from hepflow.model.hooks import Hook, hook, hook_methods, on
+from hepflow.model.hooks import Hook, HookParams, hook, hook_methods, on
 
 
 def test_on_registers_event_on_method() -> None:
@@ -81,7 +81,7 @@ def test_function_hook_decorator_carries_attributes() -> None:
 
 
 def test_hook_builds_default_params_when_none_given() -> None:
-    class P(msgspec.Struct):
+    class P(HookParams):
         n: int = 4
 
     class WithParams(Hook):
@@ -89,3 +89,23 @@ def test_hook_builds_default_params_when_none_given() -> None:
 
     assert WithParams().params == P(n=4)
     assert Hook().params is None
+
+
+def test_hook_with_required_params_needs_them() -> None:
+    class Required(HookParams):
+        n: int
+
+    class NeedsParams(Hook):
+        Params = Required
+
+    with pytest.raises(TypeError, match="required parameters"):
+        NeedsParams()
+    assert NeedsParams(Required(n=2)).params.n == 2
+
+
+def test_hook_params_reject_unknown_keys_in_subclasses() -> None:
+    class P(HookParams):
+        n: int = 1
+
+    with pytest.raises(msgspec.ValidationError, match="unknown field"):
+        msgspec.convert({"n": 1, "m": 2}, P)

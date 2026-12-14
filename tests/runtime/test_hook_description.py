@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import msgspec
 import pytest
 from tests.toy_components.hooks import (
     ToyContextHook,
@@ -101,3 +102,18 @@ def test_instantiate_passes_params_instance() -> None:
     hook = instantiate_hook(ToyWatchHook, {"label": "x", "limit": 1})
     assert hook.params.label == "x"
     assert instantiate_hook(toy_function_hook, {}) is toy_function_hook
+
+
+def test_a_plain_struct_as_params_is_rejected() -> None:
+    class Plain(msgspec.Struct):
+        n: int = 1
+
+    class Bad(Hook):
+        name = "toy.bad"
+        Params = Plain  # type: ignore[assignment]
+
+        @on("run.end")
+        def end(self, **kwargs): ...
+
+    with pytest.raises(TypeError, match=r"toy\.bad.*subclass HookParams"):
+        describe_hook(Bad)

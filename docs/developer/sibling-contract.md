@@ -56,7 +56,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.compiler.profiles` | `load_profile_config` (curator (tests), distributed (tests), render (tests), workshop (tests)) |
 | `hepflow.compiler.workflow_config` | `resolve_workflow_config` (distributed) |
 | `hepflow.model.data_flow` | `DataDependencyResult` (carpenter), `DependencyContext` (carpenter) |
-| `hepflow.model.hooks` | `Hook`, `on`, `hook`, `HookMode` (curator) |
+| `hepflow.model.hooks` | `Hook`, `HookParams`, `on`, `hook`, `HookMode` (curator) |
 | `hepflow.model.io` | `ArtifactManifest` (distributed), `ArtifactReference` (distributed), `OutputResult` (carpenter, curator, render, workshop, distributed (tests)) |
 | `hepflow.model.issues` | `FlowIssue` (render), `IssueLevel` (render) |
 | `hepflow.model.persistence` | `PersistenceSettings` (distributed, carpenter (tests), curator (tests)), `SaveOutcome` (carpenter, curator, distributed (tests)), `SavedPayload` (carpenter, curator, distributed (tests)) |

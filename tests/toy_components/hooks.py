@@ -6,12 +6,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-import msgspec
-
-from hepflow.model.hooks import Hook, hook, on
+from hepflow.model.hooks import Hook, HookParams, hook, on
 
 
-class ToyContextParams(msgspec.Struct):
+class ToyContextParams(HookParams):
     value: str = "ready"
 
 
@@ -46,7 +44,7 @@ class ToyContextHook(Hook):
         summary["toy_hook_events"] = list(self.events)
 
 
-class ToyWatchParams(msgspec.Struct):
+class ToyWatchParams(HookParams):
     label: str = "watch"
     limit: int = 3
 
