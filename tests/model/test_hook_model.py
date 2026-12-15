@@ -51,8 +51,8 @@ def test_on_rejects_unknown_event() -> None:
         on("run.bogus")
 
 
-@pytest.mark.parametrize("event", ["post.manifest_ready", "compile.pre_normalise"])
-def test_reserved_namespaces_are_not_implemented(event: str) -> None:
+@pytest.mark.parametrize("event", ["post.manifest_ready", "post.end"])
+def test_reserved_namespace_is_not_implemented(event: str) -> None:
     with pytest.raises(ValueError, match="not implemented yet"):
         validate_event(event)
 
