@@ -303,6 +303,8 @@ There are three channels:
 `results()` carries data, so keep it small and serialisable (numbers, strings, lists and dicts of those). Do not put secrets or large arrays in it.
 ```
 
+With persistence and `reuse: true`, the share of `results()` a partition added is stored with that partition's evidence and merged back when the partition is reused, so an `observe` hook does not block reuse (`augment` and `modify` bindings still do). Keep `results()` cumulative and append-only for lists, so the share can be told apart (`docs/execution/persistence.md`, "Hook results").
+
 ---
 
 ## Example

@@ -49,10 +49,21 @@ Remote roots (`root://`, `https://`) are a backend's job and are refused here.
 boundary products from the published sets when every boundary product is persisted, the
 manifest's `plan_hash` equals the current plan's, the set validates (payload sizes and
 `sha256`) and the plan has no sink whose side effects a skipped partition
-would lose, and the plan has no run hooks (a skipped partition skips them). The
+would lose, and the plan has no `augment` or `modify` run hook (a skipped partition skips them; an
+`observe` hook does not block, see "Hook results" below). The
 restored products, their evidence and a consumption record reach the run only when every
 product of the partition can be reused (`summary["persistence"]["consumed"]` lists them).
 Anything else, including a corrupt set, runs the producers.
+
+### Hook results
+
+The evidence of a product also holds `hook_results`: the share of each hook's `results()` that the
+partition added (`{index, kind, results}` per hook binding; lists grow at the end, dicts gain keys,
+other values are replaced). A reused partition merges its stored share into the `hooks` section of the
+run summary, so a restart reports what an uninterrupted run reports; list entries of reused partitions
+come after those of partitions that ran. Files a hook wrote (for example schema reports) are not copied:
+the results keep their paths, which stay valid while the output directory does. The evidence
+`schema_version` is `"2"` for this field.
 
 With `reuse: true`, `summary["persistence"]["reuse"]` (so `run_summary.yaml`) says what happened
 for every partition: `{"attempted": 9, "reused": 0, "skipped": [{"partition", "reason", "detail"}]}`.
@@ -62,7 +73,7 @@ The reasons:
 |---|---|
 | `reuse_off` | `reuse` is not enabled |
 | `no_boundary_products` | the partition has no boundary products |
-| `hooks` | the plan has run hooks, including observers and modifiers (detail: their names) |
+| `hooks` | the plan has an `augment` or `modify` run hook (detail: their names) |
 | `sink` | the plan has sinks (detail: their node ids) |
 | `products_not_all_persisted` | a boundary product is not persisted |
 | `not_published` | no manifest was published for a product |

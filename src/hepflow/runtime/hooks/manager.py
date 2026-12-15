@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from typing import Any
@@ -15,6 +16,7 @@ from hepflow.runtime.hooks.bindings import (
     handlers_for,
 )
 from hepflow.runtime.hooks.loaders import instantiate_hook, load_hook
+from hepflow.runtime.hooks.results import merge_results, results_delta
 
 _REVERSED = {"run.after_node", "run.on_node_error"}
 
@@ -169,6 +171,40 @@ class HookManager:
                 else:
                     summary[key] = value
 
+    def results_snapshot(self) -> dict[int, dict[str, Any]]:
+        """Each binding's ``results()`` now, to take a partition's share against."""
+        return {b.index: copy.deepcopy(_hook_results(b.hook)) for b in self.hooks}
+
+    def results_since(
+        self, snapshot: dict[int, dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """The share of results added since ``snapshot``: ``{index, kind, results}`` records."""
+        records: list[dict[str, Any]] = []
+        for binding in self.hooks:
+            delta = results_delta(
+                snapshot.get(binding.index, {}), _hook_results(binding.hook)
+            )
+            if delta:
+                records.append(
+                    {"index": binding.index, "kind": binding.kind, "results": delta}
+                )
+        return records
+
+    def restore_results(self, records: list[dict[str, Any]]) -> None:
+        """Merge the stored share of a reused partition into the summary.
+
+        A record that matches no binding (same index and kind) is ignored: the plan hash
+        covers the bindings, so only an edited evidence file can produce one.
+        """
+        for record in records:
+            for binding in self.hooks:
+                if binding.index == record.get("index") and binding.kind == record.get(
+                    "kind"
+                ):
+                    binding.restored = merge_results(
+                        binding.restored, dict(record.get("results") or {})
+                    )
+
     def usage_summary(self) -> dict[str, Any]:
         enabled: list[dict[str, Any]] = []
         for binding in self.hooks:
@@ -179,7 +215,7 @@ class HookManager:
                 "calls": binding.calls,
             }
             item.update({key: spec[key] for key in _SUMMARY_SPEC_KEYS if key in spec})
-            results = _hook_results(binding.hook)
+            results = merge_results(_hook_results(binding.hook), binding.restored)
             if results:
                 item["results"] = results
             if binding.errors:

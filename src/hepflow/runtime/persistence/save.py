@@ -101,6 +101,7 @@ def persist_boundary_products(
     store: ProvenanceStore | None = None,
     attempt_id: str = "attempt-1",
     plan_hash: str | None = None,
+    hook_results: list[dict[str, Any]] | None = None,
 ) -> list[BoundaryProduct]:
     """Save the selected products; return the products with their manifest recorded.
 
@@ -132,6 +133,7 @@ def persist_boundary_products(
             store or ProvenanceStore(),
             attempt_id,
             outdir=outdir,
+            hook_results=hook_results,
         )
         saved.append(
             replace(
@@ -151,6 +153,7 @@ def _save_one(
     attempt_id: str,
     *,
     outdir: str | Path,
+    hook_results: list[dict[str, Any]] | None = None,
 ) -> Path:
     assert capability.save is not None
     identity = {
@@ -204,7 +207,11 @@ def _save_one(
     except ValueError:
         shown = str(folder)
     evidence = build_evidence(
-        store, identity=identity, attempt_id=attempt_id, status="succeeded"
+        store,
+        identity=identity,
+        attempt_id=attempt_id,
+        status="succeeded",
+        hook_results=hook_results,
     )
     who = {
         "producer_node": product.node_id,
