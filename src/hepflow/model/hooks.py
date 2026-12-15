@@ -6,6 +6,7 @@ from typing import Any, Literal, TypeVar
 import msgspec
 
 from hepflow.model.hook_events import validate_event
+from hepflow.model.products import OperationResult
 
 HookMode = Literal["observe", "augment", "modify"]
 
@@ -95,3 +96,21 @@ def hook_methods(cls: type) -> dict[str, list[str]]:
         for event in events:
             methods.setdefault(event, []).append(name)
     return methods
+
+
+def default_node_output(node: Any, outputs: Any) -> Any:
+    """The value of ``node``'s default output in what ``run.after_node`` received as ``outputs``.
+
+    The default output is ``stream``, else ``hist``, else the first one. A node with several
+    outputs returns a mapping keyed by output name (or an ``OperationResult``); a node with one
+    returns the value itself.
+    """
+    names = list(getattr(node, "outputs", None) or {})
+    if not names:
+        raise ValueError(f"Node {getattr(node, 'id', node)!r} has no outputs")
+    name = "stream" if "stream" in names else "hist" if "hist" in names else names[0]
+    if isinstance(outputs, OperationResult):
+        return outputs.products[name]
+    if isinstance(outputs, dict) and set(outputs) == set(names):
+        return outputs[name]
+    return outputs

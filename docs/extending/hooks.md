@@ -251,7 +251,7 @@ flowchart LR
 
 ### Observing
 
-An `observe` hook inspects a product at one or more workflow points without becoming part of the main transformation path: diagnostics, schema inspection, validation, monitoring, metadata. It receives the node's `outputs` in `run.after_node` and may write artifacts (a schema snapshot writes a report file); what it writes does not become a product downstream transforms can consume. If downstream operations need the result, a transform is the right abstraction.
+An `observe` hook inspects a product at one or more workflow points without becoming part of the main transformation path: diagnostics, schema inspection, validation, monitoring, metadata. It receives the node's `outputs` in `run.after_node` (`hepflow.model.hooks.default_node_output(node, outputs)` picks the default output: `stream`, else `hist`, else the first) and may write artifacts (a schema snapshot writes a report file); what it writes does not become a product downstream transforms can consume. If downstream operations need the result, a transform is the right abstraction.
 
 ```yaml
 hooks:

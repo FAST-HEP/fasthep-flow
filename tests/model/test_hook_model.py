@@ -1,12 +1,21 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any, cast
 
 import msgspec
 import pytest
 
 from hepflow.model.hook_events import EVENT_SCOPES, validate_event
-from hepflow.model.hooks import Hook, HookParams, hook, hook_methods, on
+from hepflow.model.hooks import (
+    Hook,
+    HookParams,
+    default_node_output,
+    hook,
+    hook_methods,
+    on,
+)
+from hepflow.model.products import OperationResult
 
 
 def test_on_registers_event_on_method() -> None:
@@ -109,3 +118,37 @@ def test_hook_params_reject_unknown_keys_in_subclasses() -> None:
 
     with pytest.raises(msgspec.ValidationError, match="unknown field"):
         msgspec.convert({"n": 1, "m": 2}, P)
+
+
+@pytest.mark.parametrize(
+    ("node_outputs", "outputs", "expected"),
+    [
+        ({"stream": "event_stream"}, {"pt": [1]}, {"pt": [1]}),
+        (
+            {"stream": "event_stream", "cutflow": "cutflow"},
+            {"stream": 1, "cutflow": 2},
+            1,
+        ),
+        ({"hist": "histogram", "meta": "report"}, {"hist": "h", "meta": "m"}, "h"),
+        ({"a": "x", "b": "y"}, {"a": 1, "b": 2}, 1),
+    ],
+    ids=["single-keeps-a-dict-value", "stream-first", "hist-second", "first-otherwise"],
+)
+def test_default_node_output(
+    node_outputs: dict[str, str], outputs: Any, expected: Any
+) -> None:
+    node = SimpleNamespace(id="n", outputs=node_outputs)
+
+    assert default_node_output(node, outputs) == expected
+
+
+def test_default_node_output_of_an_operation_result() -> None:
+    node = SimpleNamespace(id="n", outputs={"hist": "histogram"})
+    result = OperationResult(products={"hist": "h"}, product_refs=[])
+
+    assert default_node_output(node, result) == "h"
+
+
+def test_default_node_output_needs_an_output() -> None:
+    with pytest.raises(ValueError, match="has no outputs"):
+        default_node_output(SimpleNamespace(id="n", outputs={}), None)
