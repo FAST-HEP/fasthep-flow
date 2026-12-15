@@ -43,7 +43,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.backends.model` | `BackendResult` (distributed) |
 | `hepflow.model.backend` | `BackendSpec` (distributed) |
 | `hepflow.build_layout` | `BuildPaths` (carpenter, curator, distributed, render), `compile_dir` (cli), `graph_dir` (cli), `normalized_path` (cli), `partition_output_roots` (distributed), `plan_path` (cli) |
-| `hepflow.compiler.compile_hooks` | `CompileHookContext` (curator (tests)) |
+| `hepflow.compiler.hooks.model` | `CompileHookContext` (curator (tests)) |
 | `hepflow.compiler.context` | `CompileContext` (distributed) |
 | `hepflow.compiler.stream_flow` | `context_symbols_from_plan` (curator (tests)) |
 | `hepflow.compiler.dependency_rules` | `parse_component_data_dependencies` (carpenter) |
