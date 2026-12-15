@@ -120,7 +120,8 @@ def validate_hook_params(
             else "parameters"
         )
         raise ValueError(f"Hook {kind!r}: {where}: {exc}") from exc
-    return {name: getattr(instance, name) for name in fields}
+    resolved = {name: getattr(instance, name) for name in fields}
+    return dict(msgspec.json.decode(msgspec.json.encode(resolved)))  # lists, not tuples
 
 
 def instantiate_hook(impl: Any, params: dict[str, Any]) -> Any:
