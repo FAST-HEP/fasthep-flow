@@ -13,7 +13,7 @@ from hepflow.compiler.execution import (
     validate_stage_execution_resource_references,
 )
 from hepflow.compiler.file_access import resolve_file_access
-from hepflow.compiler.hook_bindings import resolve_hook_bindings
+from hepflow.compiler.hook_bindings import hook_registry, resolve_hook_bindings
 from hepflow.compiler.inactive_inputs import validate_plan_applicability
 from hepflow.compiler.inline_variations import apply_inline_variation_branches_to_graph
 from hepflow.compiler.lower_graph import lower_workflow_to_graph
@@ -48,10 +48,6 @@ from hepflow.model.plan import (
 from hepflow.registry.backends import (
     backend_build_directories,
     validate_backend_execution,
-)
-from hepflow.registry.defaults import (
-    default_runtime_registry_config,
-    merge_registry_config,
 )
 
 
@@ -162,12 +158,24 @@ def _validate_plan_structure(plan: ExecutionPlan) -> None:
     """Resolve the hook bindings against their hooks and nodes; check the connected scopes."""
     plan.hooks = resolve_hook_bindings(
         plan.hooks,
-        registry_cfg=merge_registry_config(
-            default_runtime_registry_config(), plan.registry or {}
-        ),
+        registry_cfg=hook_registry(plan.registry),
         node_ids=[node.id for node in plan.nodes],
     )
+    if per_dataset_enabled(plan.execution):
+        _reject_run_scope_compile_hooks(plan)
     _validate_connected_scopes(plan)
+
+
+def _reject_run_scope_compile_hooks(plan: ExecutionPlan) -> None:
+    """Per-dataset compiles write one unit per dataset; a compile hook runs for each of them."""
+    for binding in plan.hooks:
+        if binding["scope"] == "run" and any(
+            event.startswith("compile.") for event in binding["events"]
+        ):
+            raise ValueError(
+                f"Hook {binding['kind']!r}: a compile hook with scope 'run' is not supported "
+                "with execution.partitioning.per_dataset; bind it with scope 'dataset'"
+            )
 
 
 def _decide_source_reads(plan: ExecutionPlan) -> None:
@@ -359,7 +367,7 @@ def build_execution_partitions(
         local_numbers = per_dataset_enabled(plan.execution)
         # A compile hook may still provide the per-file counts; the unit writer checks again
         # with them (`derive_unit_partitions`), so the plan build does not stop or warn here.
-        require_counts = not (local_numbers and counting_hook_names(plan.registry))
+        require_counts = not (local_numbers and counting_hook_names(plan))
         for dataset_name, dataset_context in datasets_by_name.items():
             if dataset is not None and dataset_name != dataset:
                 continue

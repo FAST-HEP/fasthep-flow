@@ -327,9 +327,10 @@ params:
 
 Hook entries are applied left-to-right. Each hook receives the current parameter
 value and returns the value to pass to the next hook. Flow resolves hook names
-through the compile-hook registry, records each transformation in
-compile-hook provenance, and writes only the final canonical value into the
-execution plan.
+through the `hooks` registry section, validates the other keys of an entry as the
+hook's `HookParams`, records each transformation under `nodes[].meta.param_hooks`,
+and writes only the final canonical value into the execution plan. A spec can
+also list `compile.node` hooks under a top-level `hooks:`; see {doc}`hooks`.
 
 Parameter compile hooks should be pure: they should transform only the provided
 value using the read-only compile context they are given. They should not mutate
@@ -341,7 +342,7 @@ Architecturally, `hepflow.compiler.compile_hooks` is the compiler phase entry
 point. It decides when compile hooks run during plan construction and artifact
 generation. The reusable framework and Flow-owned implementations live under
 `hepflow.compiler.hooks`: `model` contains hook context/result objects,
-`registry` resolves named hooks, `runner` executes ordered hook chains, and
+`runner` dispatches the phase hooks and executes ordered parameter hook chains, and
 individual pure hooks such as `expand_field_glob` live in their own modules.
 The registry entry `kind` distinguishes compile-hook use cases within this
 single compile-hook system.
@@ -594,13 +595,12 @@ The role-specific pages focus on what is distinctive about each operation rather
 
 The same architectural idea can also apply outside ordinary runtime nodes.
 
-For example, compile hooks currently expose both a spec and implementation:
+For example, hooks are registered with an implementation only; the class declares its events, mode and parameters:
 
 ```yaml
-compile_hooks:
+hooks:
   fasthep.render.graph_d2:
-    spec: fasthep_render.graph.compile_hooks:GRAPH_D2_RENDER_HOOK_SPEC
-    impl: fasthep_render.graph.compile_hooks:render_graph_d2_hook
+    impl: fasthep_render.graph.compile_hooks:GraphD2
 ```
 
 The contract is different because the capability participates during compilation rather than in the runtime data-flow graph, but the same separation remains useful:
@@ -646,7 +646,7 @@ Flow's other extension points use the same registry/profile architecture, but th
 The goal is the same: make behaviour that Flow must reason about explicit rather than hiding it inside implementation code.
 ```
 
-See {doc}`compile-hooks`, {doc}`execution-modifiers`, and {doc}`backends` for their respective lifecycle roles.
+See {doc}`hooks`, {doc}`execution-modifiers`, and {doc}`backends` for their respective lifecycle roles.
 
 ---
 
@@ -701,7 +701,7 @@ For role-specific contracts:
 
 Other extension points are described in:
 
-- {doc}`compile-hooks`
+- {doc}`hooks`
 - {doc}`execution-modifiers`
 - {doc}`backends`
 

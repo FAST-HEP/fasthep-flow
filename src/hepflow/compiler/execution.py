@@ -16,6 +16,9 @@ from hepflow.model.execution import (
 from hepflow.model.persistence import normalize_persistence
 from hepflow.model.worker_environment import worker_environment_plan_from_execution
 
+#: Hooks every workflow has unless it removes them with ``enabled: false``.
+_BUILTIN_HOOKS: list[dict[str, Any]] = [{"kind": "flow.software"}]
+
 _BUILTIN_EXECUTION: dict[str, Any] = {
     "backend": "local",
     "strategy": "default",
@@ -324,7 +327,7 @@ def merge_workflow_hooks(
     )
     layers = layered(
         "hooks",
-        builtin=[],
+        builtin=_BUILTIN_HOOKS,
         workflow=workflow,
         context=context,
         loader=loader,

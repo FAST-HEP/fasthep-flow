@@ -14,7 +14,7 @@ from hepflow.compiler.graph_artifacts import (
     lowered_graph_to_json,
     write_graph_artifacts,
 )
-from hepflow.compiler.hooks.registry import HookScope
+from hepflow.compiler.hooks.model import HookScope
 from hepflow.compiler.inputs_manifest import (
     MANIFEST_NAME,
     InputCollector,

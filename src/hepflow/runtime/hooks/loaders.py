@@ -23,6 +23,7 @@ class HookDescription:
     events: tuple[str, ...]
     params_schema: dict[str, Any]
     provides_context: tuple[str, ...]
+    provides_artifacts: tuple[str, ...] = ()
 
 
 def describe_hook(
@@ -39,6 +40,7 @@ def describe_hook(
         if params is not None and not issubclass(params, HookParams):
             raise TypeError(f"Hook {name!r}: Params must subclass HookParams")
         provides = tuple(cls.provides_context)
+        artifacts = tuple(cls.provides_artifacts)
     else:
         attrs = dict(getattr(impl, "__hook_attrs__", {}))
         name = str(attrs.get("name") or getattr(impl, "__name__", "hook"))
@@ -47,6 +49,7 @@ def describe_hook(
         events = tuple(dict.fromkeys(getattr(impl, "__hook_events__", ())))
         params = None
         provides = tuple(attrs.get("provides_context", ()))
+        artifacts = tuple(attrs.get("provides_artifacts", ()))
     schema = msgspec.json.schema(params) if params is not None else {}
     if spec is not None:
         spec_events = (dict(spec.lifecycle or {}).get("events")) or []
@@ -66,6 +69,7 @@ def describe_hook(
         events=tuple(sorted(events)),
         params_schema=schema,
         provides_context=provides,
+        provides_artifacts=artifacts,
     )
 
 

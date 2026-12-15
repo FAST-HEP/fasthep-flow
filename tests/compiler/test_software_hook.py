@@ -13,12 +13,12 @@ import hepflow
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.hooks import software as software_module
 from hepflow.compiler.hooks.model import CompileHookContext
-from hepflow.compiler.hooks.software import SOFTWARE_HOOK_SPEC, software
+from hepflow.compiler.hooks.software import SoftwareHook, software
 from hepflow.registry.defaults import default_runtime_registry_config
+from hepflow.runtime.hooks.loaders import describe_hook
 
 REAL_SOFTWARE_CAPTURE = True
-SOFTWARE_IMPL = "hepflow.compiler.hooks.software:software"
-SOFTWARE_SPEC = "hepflow.compiler.hooks.software:SOFTWARE_HOOK_SPEC"
+SOFTWARE_IMPL = "hepflow.compiler.hooks.software:SoftwareHook"
 
 
 def _runs_from_installed_checkout() -> bool:
@@ -121,19 +121,24 @@ def test_missing_git_gives_null_and_note(
     assert data["git"]["root"]["note"]
 
 
-def test_hook_spec_runs_after_datasets() -> None:
-    assert SOFTWARE_HOOK_SPEC["lifecycle"] == {"when": "after_datasets"}
-    assert SOFTWARE_HOOK_SPEC["result"] == {"artifacts": ["software"]}
+def test_hook_class_observes_after_datasets_and_provides_the_software_artifact() -> (
+    None
+):
+    description = describe_hook(SoftwareHook)
+
+    assert description.events == ("compile.after_datasets",)
+    assert description.mode == "observe"
+    assert description.provides_artifacts == ("software",)
+    assert description.scopes == ("dataset", "run")
 
 
 def test_default_registry_and_profile_yaml_list_flow_software() -> None:
-    defaults = default_runtime_registry_config()["compile_hooks"]["flow.software"]
+    defaults = default_runtime_registry_config()["hooks"]["flow.software"]
     yaml_path = Path(__file__).parents[2] / "src/hepflow/profiles/registry.yaml"
     loaded = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
-    profile = loaded["registry"]["compile_hooks"]["flow.software"]
+    profile = loaded["registry"]["hooks"]["flow.software"]
 
-    assert defaults["impl"] == profile["impl"] == SOFTWARE_IMPL
-    assert defaults["spec"] == profile["spec"] == SOFTWARE_SPEC
+    assert defaults == profile == {"impl": SOFTWARE_IMPL}
 
 
 def test_git_capture_can_be_disabled(

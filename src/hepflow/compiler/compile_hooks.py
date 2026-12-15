@@ -5,9 +5,14 @@ from typing import Any
 
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.context import CompileContext
-from hepflow.compiler.hooks.model import CompileHookContext
-from hepflow.compiler.hooks.registry import HookScope, phase_compile_hook_entries
+from hepflow.compiler.hook_bindings import hook_registry
+from hepflow.compiler.hooks.model import (
+    CompileHookContext,
+    HookScope,
+    ParamCompileHookContext,
+)
 from hepflow.compiler.hooks.runner import (
+    run_node_compile_hooks,
     run_parameter_hook_chains_for_node,
     run_phase_hooks,
 )
@@ -23,6 +28,7 @@ from hepflow.registry.defaults import (
     builtin_registry,
 )
 from hepflow.registry.node_specs import component_spec_for_node
+from hepflow.runtime.hooks.loaders import load_hook
 
 
 def run_compile_hooks(
@@ -35,20 +41,19 @@ def run_compile_hooks(
     records: list[dict[str, Any]] | None = None,
     scope: HookScope | None = None,
 ) -> dict[str, Any]:
-    """Run registry-provided compile hooks for one compile phase.
+    """Run the compile hooks bound to ``compile.<when>`` in ``plan.hooks``.
 
     When ``records`` is given, one record per hook that ran is appended to it. ``scope``
-    limits the run to the hooks of that scope (see :func:`hook_scope`).
+    limits the run to the bindings of that scope.
     """
-    artifact_map = dict(artifacts or {})
     ctx = CompileHookContext(
         normalized=dict(normalized or {}),
         plan_context=dict(plan.context or {}),
         build_paths=build_paths,
-        artifacts=artifact_map,
+        artifacts=dict(artifacts or {}),
     )
     return run_phase_hooks(
-        registry=plan.registry, context=ctx, when=when, records=records, scope=scope
+        plan=plan, context=ctx, when=when, records=records, scope=scope
     )
 
 
@@ -56,18 +61,20 @@ def run_compile_hooks(
 DATASET_METADATA_ARTIFACT = "dataset_metadata"
 
 
-def counting_hook_names(registry: dict[str, Any] | None) -> list[str]:
-    """Names of the enabled ``after_datasets`` hooks that produce ``dataset_metadata``.
+def counting_hook_names(plan: ExecutionPlan) -> list[str]:
+    """Kinds of the ``compile.after_datasets`` bindings that produce ``dataset_metadata``.
 
     Their result can fill event counts the dataset record lacks (per-dataset write-back), so
     a compile that needs counts waits for them.
     """
+    registry = hook_registry(plan.registry)
     return [
-        name
-        for name, _entry, spec in phase_compile_hook_entries(
-            registry, when="after_datasets", scope="dataset"
-        )
-        if DATASET_METADATA_ARTIFACT in list((spec.result or {}).get("artifacts") or [])
+        str(binding["kind"])
+        for binding in plan.hooks
+        if "compile.after_datasets" in binding["events"]
+        and binding["scope"] == "dataset"
+        and DATASET_METADATA_ARTIFACT
+        in load_hook(registry, str(binding["kind"]))[1].provides_artifacts
     ]
 
 
@@ -107,6 +114,7 @@ def run_param_compile_hooks(
             input_fields_by_context=input_fields_by_context,
             compile_context=compile_context,
         )
+        _run_node_hooks(node, spec, registry, compile_context)
         for param_name, records in provenance_by_param.items():
             _record_param_hook_provenance(
                 node_id=node.id,
@@ -123,6 +131,24 @@ def run_param_compile_hooks(
             params=node.params,
             schema=spec.params,
         )
+
+
+def _run_node_hooks(
+    node: Any,
+    spec: Any,
+    registry: dict[str, Any],
+    compile_context: CompileContext | None,
+) -> None:
+    if not spec.hooks:
+        return
+    context = ParamCompileHookContext(
+        workflow_dir=str(compile_context.entry_dir) if compile_context else None,
+        project_root=str(compile_context.project_root) if compile_context else None,
+    )
+    records = run_node_compile_hooks(
+        node=node, spec=spec, registry=registry, context=context
+    )
+    node.meta["node_hooks"] = records
 
 
 def _active_contexts(
@@ -214,7 +240,7 @@ def _validate_param_type(
 
 
 def _param_source_suffix(*, node_meta: dict[str, Any], param_name: str) -> str:
-    records = dict(node_meta.get("compile_hooks") or {}).get(param_name)
+    records = dict(node_meta.get("param_hooks") or {}).get(param_name)
     if not isinstance(records, list):
         return ""
     for record in records:
@@ -235,8 +261,8 @@ def _record_param_hook_provenance(
     spec_name: str,
     emit_warnings: bool,
 ) -> None:
-    compile_hooks = node_meta.setdefault("compile_hooks", {})
-    compile_hooks[param_name] = [dict(record) for record in records]
+    param_hooks = node_meta.setdefault("param_hooks", {})
+    param_hooks[param_name] = [dict(record) for record in records]
     if not emit_warnings:
         return
     for record in records:

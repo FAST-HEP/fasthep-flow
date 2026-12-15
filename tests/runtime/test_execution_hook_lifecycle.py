@@ -59,8 +59,9 @@ def test_hook_executes_lifecycle_event_and_records_summary(
     plan = compile_workflow_file(workflow_path, outdir=build_dir)
     result = run_plan_file(build_dir / "compile" / "plan.yaml", outdir=build_dir)
 
-    assert plan.hooks[0]["params"] == {"value": "from-hook"}
-    assert plan.hooks[0]["mode"] == "augment"
+    (binding,) = [h for h in plan.hooks if h["kind"] == "toy.context"]
+    assert binding["params"] == {"value": "from-hook"}
+    assert binding["mode"] == "augment"
     item = result.summary["hooks"]["enabled"][0]
     assert item["kind"] == "toy.context"
     assert item["calls"] > 0

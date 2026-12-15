@@ -200,7 +200,7 @@ def test_reuse_reports_the_consumption_in_the_run_context(
 def test_reuse_is_refused_when_the_plan_has_execution_hooks(tmp_path: Path) -> None:
     plan = histogram_plan("A", "B")
     partition, selection, settings = publish_two(tmp_path, plan)
-    plan.hooks = [{"name": "timing"}]
+    plan.hooks = [{"kind": "timing", "events": ["run.end"]}]
 
     result, _, _ = _reuse(plan, partition, selection, settings, tmp_path)
 

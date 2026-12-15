@@ -150,7 +150,7 @@ def test_motivating_relocation_is_provenance_only() -> None:
             {
                 "id": "n",
                 "meta": {
-                    "compile_hooks": {
+                    "param_hooks": {
                         "p": [{"hook": "h", "resolved_path": f"{root}/s.yaml"}]
                     }
                 },

@@ -27,14 +27,26 @@ from fasthep_toolbench.package.environment import (
 
 from hepflow.compiler.hooks.model import CompileHookContext
 from hepflow.compiler.normalized_view import NormalizedView
+from hepflow.model.hooks import Hook, HookParams, on
 
-SOFTWARE_HOOK_SPEC = {
-    "name": "flow.software",
-    "kind": "compile_hook",
-    "version": "1.0",
-    "lifecycle": {"when": "after_datasets"},
-    "result": {"artifacts": ["software"]},
-}
+
+class SoftwareParams(HookParams):
+    git: bool = True
+
+
+class SoftwareHook(Hook):
+    """Observe: record the software environment as the ``software`` artifact."""
+
+    name = "flow.software"
+    mode = "observe"
+    scopes = ("dataset", "run")
+    provides_artifacts = ("software",)
+    Params = SoftwareParams
+
+    @on("compile.after_datasets")
+    def capture(self, *, ctx: CompileHookContext) -> dict[str, Any]:
+        return software(ctx, git=self.params.git)
+
 
 ENVIRONMENT_PREFIXES = ("FASTHEP_", "HEPFLOW_")
 GIT_MAX_WORKERS = 4

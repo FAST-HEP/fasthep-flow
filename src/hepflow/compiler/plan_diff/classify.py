@@ -10,7 +10,7 @@ from __future__ import annotations
 from hepflow.compiler.plan_diff.model import DiffSection, Key, Location
 
 #: Bump by hand with every table edit; ``test_classifier_version_guard`` enforces it.
-CLASSIFIER_VERSION = 2
+CLASSIFIER_VERSION = 3
 
 _G, _D, _E, _R, _P = (
     DiffSection.GRAPH,
@@ -56,7 +56,6 @@ _REGISTRY_SECTIONS: dict[str, DiffSection] = {
     "product_handlers": _E,
     "resource_kinds": _E,
     "report_templates": _R,
-    "compile_hooks": _P,
 }
 
 _TABLE: tuple[tuple[tuple[str, ...], DiffSection], ...] = (
@@ -77,7 +76,8 @@ _TABLE: tuple[tuple[tuple[str, ...], DiffSection], ...] = (
     *((("nodes", key), _E) for key in ("input_scope", "output_scope")),
     *((("nodes", key), _E) for key in ("partitioning", "materialize")),
     (("nodes", "meta", "execution"), _E),
-    (("nodes", "meta", "compile_hooks"), _P),
+    (("nodes", "meta", "param_hooks"), _P),
+    (("nodes", "meta", "node_hooks"), _P),
     *((("nodes", "meta", key), _G) for key in _NODE_META_GRAPH),
     *((("registry", name), section) for name, section in _REGISTRY_SECTIONS.items()),
 )

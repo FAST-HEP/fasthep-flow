@@ -295,7 +295,7 @@ Sinks define output boundaries in the runtime data-flow graph.
 
 The remaining extension mechanisms act at different points in the workflow lifecycle:
 
-- {doc}`compile-hooks` extend the compilation process
+- {doc}`hooks` extend the compilation process
 - {doc}`execution-modifiers` adapt runtime preparation or execution behaviour
 
 For related concepts:

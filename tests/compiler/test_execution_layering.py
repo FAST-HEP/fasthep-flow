@@ -43,7 +43,7 @@ def test_builtin_only_gives_the_defaults(tmp_path: Path) -> None:
         {"name": "builtin", "kind": "builtin"},
         {"name": "workflow", "kind": "workflow", "path": str(tmp_path / "wf.yaml")},
     ]
-    assert config.hooks["hooks"] == []
+    assert config.hooks["hooks"] == [{"kind": "flow.software", "source": "builtin"}]
 
 
 def test_mapping_sections_merge_key_by_key_and_later_layers_win(tmp_path: Path) -> None:
@@ -126,7 +126,7 @@ def test_hooks_dedupe_on_kind_scope_at_and_params_keeping_first_position(
         ],
     }
 
-    hooks = _resolve(tmp_path, workflow, profiles).hooks["hooks"]
+    hooks = _user_hooks(_resolve(tmp_path, workflow, profiles))
 
     assert [(h["kind"], h.get("params"), h["source"]) for h in hooks] == [
         ("k", {"p": 1}, "profile:b"),
@@ -147,9 +147,31 @@ def test_enabled_false_removes_earlier_bindings_of_that_kind(tmp_path: Path) -> 
     }
     workflow = {**_use("a"), "hooks": [{"kind": "k", "enabled": False}]}
 
-    hooks = _resolve(tmp_path, workflow, profiles).hooks["hooks"]
+    hooks = _user_hooks(_resolve(tmp_path, workflow, profiles))
 
     assert [h["params"] for h in hooks] == [{"p": 3}]
+
+
+def test_the_builtin_software_hook_can_be_removed_and_rebound_with_other_params(
+    tmp_path: Path,
+) -> None:
+    workflow = {
+        "hooks": [
+            {"kind": "flow.software", "enabled": False},
+            {"kind": "flow.software", "params": {"git": False}},
+        ]
+    }
+
+    hooks = _resolve(tmp_path, workflow, None).hooks["hooks"]
+
+    assert [(h["kind"], h.get("params"), h["source"]) for h in hooks] == [
+        ("flow.software", {"git": False}, "workflow")
+    ]
+
+
+def _user_hooks(config: Any) -> list[dict[str, Any]]:
+    """The resolved hooks without the builtin ``flow.software`` binding."""
+    return [h for h in config.hooks["hooks"] if h["source"] != "builtin"]
 
 
 def test_execution_hooks_key_is_rejected_with_the_new_name(tmp_path: Path) -> None:

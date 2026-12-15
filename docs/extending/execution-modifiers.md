@@ -268,7 +268,7 @@ The execution-modifier API is still evolving. The examples here describe the cur
 
 Execution modifiers extend runtime behaviour without becoming part of the workflow's scientific data-flow graph.
 
-Continue with {doc}`compile-hooks`, which provide the corresponding extension point on the other side of the execution plan: **during compilation**.
+Continue with {doc}`hooks`, whose compile-phase events act on the other side of the execution plan: **during compilation**.
 
 For related concepts:
 

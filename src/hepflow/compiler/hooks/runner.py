@@ -1,70 +1,132 @@
 from __future__ import annotations
 
-from typing import Any
+import logging
+from dataclasses import replace
+from types import MappingProxyType
+from typing import Any, cast
 
 from hepflow.compiler.context import CompileContext
+from hepflow.compiler.hook_bindings import hook_registry
 from hepflow.compiler.hooks.model import (
     CompileHookContext,
     CompileHookResult,
+    HookScope,
     ParamCompileHookContext,
 )
-from hepflow.compiler.hooks.registry import (
-    HookScope,
-    phase_compile_hook_entries,
-    resolve_compile_hook,
-)
 from hepflow.model.component_spec import RuntimeComponentSpec
-from hepflow.model.plan import ExecutionNode
+from hepflow.model.plan import ExecutionNode, ExecutionPlan
+from hepflow.runtime.hooks.bindings import MODE_RANK, handlers_for
+from hepflow.runtime.hooks.loaders import (
+    instantiate_hook,
+    load_hook,
+    validate_hook_params,
+)
+
+log = logging.getLogger(__name__)
 
 
 def run_phase_hooks(
     *,
-    registry: dict[str, Any] | None,
+    plan: ExecutionPlan,
     context: CompileHookContext,
     when: str,
     records: list[dict[str, Any]] | None = None,
     scope: HookScope | None = None,
 ) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for name, entry, _spec in phase_compile_hook_entries(
-        registry, when=when, scope=scope
-    ):
-        impl_ref = str(entry["impl"])
-        try:
-            hook = resolve_compile_hook(registry, name, kind="phase")
-            params = dict(entry.get("params") or {})
-            result = hook.impl(context, **params)
-        except Exception as exc:
-            raise RuntimeError(
-                f"Compile hook {name!r} failed during {when!r} "
-                f"using {impl_ref!r}: {exc}"
-            ) from exc
+    """Run the bindings of ``plan.hooks`` that answer ``compile.<when>``.
 
-        record: dict[str, Any] = {
-            "name": name,
-            "phase": when,
-            "params": params,
-            "artifacts": [],
-        }
+    ``modify`` runs before ``augment`` before ``observe``, declaration order within a mode.
+    Returns the artifacts the hooks produced; ``records`` gets one record per hook that ran.
+    """
+    event = f"compile.{when}"
+    registry = hook_registry(plan.registry)
+    chosen = sorted(
+        (
+            (index, binding)
+            for index, binding in enumerate(plan.hooks)
+            if event in binding["events"]
+            and (scope is None or binding["scope"] == scope)
+        ),
+        key=lambda pair: (MODE_RANK[pair[1]["mode"]], pair[0]),
+    )
+    out: dict[str, Any] = {}
+    for _index, binding in chosen:
+        record = _run_phase_binding(binding, registry, context, event, when, out)
         if records is not None:
             records.append(record)
-        if result is None:
-            continue
-        if not isinstance(result, dict):
-            raise TypeError(
-                f"Compile hook {name!r} during {when!r} returned "
-                f"{type(result).__name__}; expected a mapping of artifact names to data"
-            )
-        for artifact_name, artifact_data in result.items():
-            if not isinstance(artifact_name, str) or not artifact_name.strip():
-                raise ValueError(
-                    f"Compile hook {name!r} returned invalid artifact name: "
-                    f"{artifact_name!r}"
-                )
-            out[artifact_name.strip()] = artifact_data
-            record["artifacts"].append(artifact_name.strip())
-            context.artifacts[artifact_name.strip()] = artifact_data
     return out
+
+
+def _run_phase_binding(
+    binding: dict[str, Any],
+    registry: dict[str, Any],
+    context: CompileHookContext,
+    event: str,
+    when: str,
+    out: dict[str, Any],
+) -> dict[str, Any]:
+    kind = str(binding["kind"])
+    impl, _ = load_hook(registry, kind)
+    hook = instantiate_hook(impl, dict(binding["params"]))
+    view = _read_only(context) if binding["mode"] == "observe" else context
+    record: dict[str, Any] = {
+        "name": kind,
+        "phase": when,
+        "mode": binding["mode"],
+        "params": dict(binding["params"]),
+        "artifacts": [],
+    }
+    try:
+        results = [handler(ctx=view) for handler in handlers_for(hook, {event})[event]]
+    except Exception as exc:
+        if binding["on_error"] == "warn":
+            record["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("Compile hook %r failed during %s: %s", kind, when, exc)
+            return record
+        ref = registry["hooks"][kind]["impl"]
+        raise RuntimeError(
+            f"Compile hook {kind!r} failed during {when!r} using {ref!r}: {exc}"
+        ) from exc
+    for result in results:
+        _collect_artifacts(kind, when, result, context, out, record)
+    return record
+
+
+def _collect_artifacts(
+    kind: str,
+    when: str,
+    result: Any,
+    context: CompileHookContext,
+    out: dict[str, Any],
+    record: dict[str, Any],
+) -> None:
+    if result is None:
+        return
+    if not isinstance(result, dict):
+        raise TypeError(
+            f"Compile hook {kind!r} during {when!r} returned "
+            f"{type(result).__name__}; expected a mapping of artifact names to data"
+        )
+    for artifact_name, artifact_data in result.items():
+        if not isinstance(artifact_name, str) or not artifact_name.strip():
+            raise ValueError(
+                f"Compile hook {kind!r} returned invalid artifact name: "
+                f"{artifact_name!r}"
+            )
+        name = artifact_name.strip()
+        out[name] = artifact_data
+        record["artifacts"].append(name)
+        context.artifacts[name] = artifact_data
+
+
+def _read_only(context: CompileHookContext) -> CompileHookContext:
+    """A view of ``context`` an ``observe`` hook cannot change."""
+    return replace(
+        context,
+        normalized=cast(Any, MappingProxyType(context.normalized)),
+        plan_context=cast(Any, MappingProxyType(context.plan_context)),
+        artifacts=cast(Any, MappingProxyType(context.artifacts)),
+    )
 
 
 def run_parameter_hook_chains_for_node(
@@ -154,8 +216,6 @@ def param_hook_chain(
                 "requires non-empty 'name'"
             )
         hook = dict(raw_hook)
-        hook["_param_name"] = param_name
-        hook["_spec_name"] = spec_name
         hooks.append(hook)
     return hooks
 
@@ -170,12 +230,18 @@ def run_single_parameter_hook(
     spec_name: str,
 ) -> CompileHookResult:
     hook_name = str(hook_options["name"])
-    hook = resolve_compile_hook(registry, hook_name, kind="parameter")
+    options = {
+        k: v for k, v in hook_options.items() if k != "name" and not k.startswith("_")
+    }
+    impl, _ = load_hook(hook_registry(registry), hook_name)
     try:
-        result = hook.impl(
-            value=value,
-            options={k: v for k, v in hook_options.items() if k != "name"},
-            context=context,
+        params = validate_hook_params(impl, hook_name, options)
+    except ValueError as exc:
+        raise ValueError(f"{spec_name} parameter {param_name!r}: {exc}") from exc
+    hook = instantiate_hook(impl, params)
+    try:
+        result = handlers_for(hook, {"compile.param"})["compile.param"][0](
+            value=value, context=context, param_name=param_name, spec_name=spec_name
         )
     except Exception as exc:
         raise RuntimeError(
@@ -184,16 +250,46 @@ def run_single_parameter_hook(
         ) from exc
     if isinstance(result, CompileHookResult):
         return result
-    if isinstance(result, dict) and "value" in result:
-        provenance = result.get("provenance") or {}
-        if not isinstance(provenance, dict):
-            raise TypeError(
-                f"Parameter compile hook {hook_name!r} provenance must be a mapping"
-            )
-        return CompileHookResult(value=result["value"], provenance=provenance)
     raise TypeError(
         f"Parameter compile hook {hook_name!r} must return CompileHookResult"
     )
+
+
+def run_node_compile_hooks(
+    *,
+    node: ExecutionNode,
+    spec: RuntimeComponentSpec,
+    registry: dict[str, Any],
+    context: ParamCompileHookContext,
+) -> list[dict[str, Any]]:
+    """Run the ``compile.node`` hooks of ``spec`` on ``node``; return their provenance.
+
+    A hook may change ``node.params``; what it returns (a mapping or ``None``) is recorded.
+    """
+    records: list[dict[str, Any]] = []
+    for raw in spec.hooks:
+        name = str(raw.get("name") or "")
+        if not name:
+            raise ValueError(f"{spec.name} hooks entries require a non-empty 'name'")
+        impl, _ = load_hook(hook_registry(registry), name)
+        options = {k: v for k, v in raw.items() if k != "name"}
+        try:
+            params = validate_hook_params(impl, name, options)
+        except ValueError as exc:
+            raise ValueError(f"{spec.name} node hook: {exc}") from exc
+        hook = instantiate_hook(impl, params)
+        handlers = handlers_for(hook, {"compile.node"}).get("compile.node") or []
+        if not handlers:
+            raise ValueError(f"Hook {name!r} has no compile.node method")
+        for handler in handlers:
+            try:
+                provenance = handler(node=node, spec=spec, context=context)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Node compile hook {name!r} failed for {node.id}: {exc}"
+                ) from exc
+            records.append({"hook": name, **dict(provenance or {})})
+    return records
 
 
 def require_identical_param_hook_outputs(

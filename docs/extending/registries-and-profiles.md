@@ -59,15 +59,13 @@ registry:
     ...
   sinks:
     ...
-  compile_hooks:
-    ...
   execution_modifiers:
     ...
   backends:
     ...
 ```
 
-It can also contain supporting capabilities such as functions, constants, product handlers, and execution hooks.
+It can also contain supporting capabilities such as functions, constants, product handlers, and hooks (`hooks:`, run and compile phase).
 
 The `resource_kinds` section describes the kinds of external resources a workflow can declare under `execution.resources`. Each kind lists the fields of such a resource that hold input paths, so that the compiler can resolve them (see {doc}`../authoring/paths`):
 
@@ -432,7 +430,7 @@ Continue with:
 - {doc}`transforms` for product-to-product computation
 - {doc}`observers` for inspection and diagnostics
 - {doc}`sinks` for producing outputs and artifacts
-- {doc}`compile-hooks` for extending compilation
+- {doc}`hooks` for extending compilation
 - {doc}`execution-modifiers` for adapting runtime execution
 - {doc}`backends` for mapping execution onto computing infrastructure
 

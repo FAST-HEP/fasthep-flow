@@ -25,7 +25,7 @@ can be checked against its consumers.
 Names reached through strings are part of the contract too and are not seen by the import check:
 
 - the registry sections Flow reads, `hepflow.registry.defaults.REGISTRY_SECTIONS`:
-  `functions`, `constants`, `sinks`, `sources`, `observers`, `transforms`, `backends`, `hooks`, `compile_hooks`,
+  `functions`, `constants`, `sinks`, `sources`, `observers`, `transforms`, `backends`, `hooks`,
   `render`, `progress_sinks`, `report_templates`, `execution_modifiers`, `product_handlers`, `resource_kinds`;
 - the `module:attr` entries of those sections in profiles and registries (`spec` and `impl`), see
   [](../extending/registries-and-profiles.md);
@@ -43,7 +43,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.backends.model` | `BackendResult` (distributed) |
 | `hepflow.model.backend` | `BackendSpec` (distributed) |
 | `hepflow.build_layout` | `BuildPaths` (carpenter, curator, distributed, render), `compile_dir` (cli), `graph_dir` (cli), `normalized_path` (cli), `partition_output_roots` (distributed), `plan_path` (cli) |
-| `hepflow.compiler.compile_hooks` | `CompileHookContext` (curator (tests)) |
+| `hepflow.compiler.hooks.model` | `CompileHookContext` (curator (tests)) |
 | `hepflow.compiler.context` | `CompileContext` (distributed) |
 | `hepflow.compiler.stream_flow` | `context_symbols_from_plan` (curator (tests)) |
 | `hepflow.compiler.dependency_rules` | `parse_component_data_dependencies` (carpenter) |

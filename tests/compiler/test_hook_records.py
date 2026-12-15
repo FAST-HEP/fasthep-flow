@@ -5,39 +5,21 @@ from pathlib import Path
 from typing import Any
 
 import networkx as nx
+from tests.toy_components.compile_hooks import toy_plan
 
 from hepflow.build_layout import BuildPaths, ensure_build_layout
 from hepflow.compiler.artifacts import write_compile_artifacts, write_plan_artifacts
 from hepflow.compiler.compile_hooks import run_compile_hooks
+from hepflow.compiler.hook_bindings import hook_registry
 from hepflow.model.plan import ExecutionPlan
-from hepflow.registry.defaults import (
-    default_runtime_registry_config,
-    merge_registry_config,
-)
-
-_TOY = "tests.toy_components.compile_hooks"
 
 
 def _hook_plan() -> ExecutionPlan:
-    return ExecutionPlan(
+    return toy_plan(
+        {"kind": "toy.dataset_metadata"},
+        {"kind": "toy.silent"},
+        {"kind": "toy.graph_render"},
         context={"datasets": {"data": {"name": "data", "files": ["data.root"]}}},
-        registry={
-            "compile_hooks": {
-                "toy.dataset_metadata": {
-                    "spec": f"{_TOY}:DATASET_METADATA_HOOK_SPEC",
-                    "impl": f"{_TOY}:dataset_metadata_hook",
-                },
-                "toy.silent": {
-                    "spec": f"{_TOY}:SILENT_HOOK_SPEC",
-                    "impl": f"{_TOY}:silent_hook",
-                    "params": {"x": 1},
-                },
-                "toy.graph_render": {
-                    "spec": f"{_TOY}:GRAPH_RENDER_HOOK_SPEC",
-                    "impl": f"{_TOY}:graph_render_hook",
-                },
-            }
-        },
     )
 
 
@@ -54,13 +36,15 @@ def test_run_compile_hooks_appends_records(tmp_path: Path) -> None:
         {
             "name": "toy.dataset_metadata",
             "phase": "after_datasets",
+            "mode": "augment",
             "params": {},
             "artifacts": ["dataset_metadata"],
         },
         {
             "name": "toy.silent",
             "phase": "after_datasets",
-            "params": {"x": 1},
+            "mode": "augment",
+            "params": {},
             "artifacts": [],
         },
     ]
@@ -87,9 +71,7 @@ def test_write_compile_artifacts_returns_hashed_records(tmp_path: Path) -> None:
 
 def test_plan_artifacts_records_keep_run_order_across_phases(tmp_path: Path) -> None:
     plan = _hook_plan()
-    plan.registry = merge_registry_config(
-        default_runtime_registry_config(), plan.registry
-    )
+    plan.registry = hook_registry(plan.registry)
     records = write_plan_artifacts(
         plan=plan, graph=nx.DiGraph(), outdir=tmp_path, normalized={"sources": {}}
     )

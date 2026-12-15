@@ -157,9 +157,9 @@ The top-level keys, in this order:
 | `root` | the project root of the compile |
 | `bundle_id` | identity of the whole compile bundle (see below) |
 | `plan_hash` | hash of `plan.yaml` that does not depend on the project root (see below) |
-| `software` | `software.json` listed with its `sha256` and `size`; `null` when no compile hook wrote it |
+| `software` | `software.json` listed with its `sha256` and `size`; `null` when no compile hook wrote it (`flow.software` is bound by default; remove it with `enabled: false` under `hooks:`) |
 | `invocation` | how the compile was called: `workflow_path`, `outdir`, `root`, `timestamp`, `hostname`, the caller's own options (`caller`) and `chunk_size` |
-| `hooks` | the phase compile hooks that ran (`after_datasets`, `after_compile`), with the parameters they ran with and the artifacts they wrote |
+| `hooks` | the phase compile hooks that ran (`after_datasets`, `after_compile`), with their mode, the parameters they ran with (defaults filled in) and the artifacts they wrote |
 | `inputs` | one row per input file |
 
 In `inputs`, `declared` is what the author wrote, `resolved` what ended up in the plan, and

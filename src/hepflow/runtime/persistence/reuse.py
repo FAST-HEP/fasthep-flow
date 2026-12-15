@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from hepflow.model.hook_events import run_bindings
 from hepflow.model.persistence import PersistenceSettings
 from hepflow.model.plan import ExecutionPartition, ExecutionPlan
 from hepflow.model.product_manifest import ProductEntry, ProductManifest
@@ -129,11 +130,9 @@ def _blocked(
         return ("reuse_off", "")
     if not boundary:
         return ("no_boundary_products", "")
-    if plan.hooks:  # a skipped partition would skip its hooks
-        return (
-            "hooks",
-            ", ".join(_hook_label(h) for h in plan.hooks),
-        )
+    hooks = run_bindings(plan.hooks)
+    if hooks:  # a skipped partition would skip its hooks
+        return ("hooks", ", ".join(_hook_label(h) for h in hooks))
     effects = [n.id for n in plan.nodes if n.role in _SIDE_EFFECT_ROLES]
     if effects:  # a skipped partition would skip their side effects
         return ("sink_or_observer", ", ".join(effects))

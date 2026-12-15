@@ -21,7 +21,7 @@ def _load(tmp_path: Path, value: str) -> Any:
     context = ParamCompileHookContext(
         workflow_dir=str(tmp_path), project_root=str(tmp_path)
     )
-    return load_mapping(value=value, options={"formats": ["yaml"]}, context=context)
+    return load_mapping(value=value, formats=["yaml"], context=context)
 
 
 def test_load_mapping_names_a_directory(tmp_path: Path) -> None:

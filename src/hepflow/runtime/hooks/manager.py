@@ -61,11 +61,12 @@ class HookManager:
         )
         manager = cls(registry_cfg=registry_cfg)
         for index, entry in enumerate(list(getattr(plan, "hooks", []) or [])):
+            events = {e for e in entry["events"] if e.startswith("run.")}
+            if not events:
+                continue
             impl, _ = load_hook(registry_cfg, str(entry["kind"]))
             hook = instantiate_hook(impl, dict(entry.get("params") or {}))
-            manager.hooks.append(
-                _hook_binding(hook, set(entry["events"]), dict(entry), index=index)
-            )
+            manager.hooks.append(_hook_binding(hook, events, dict(entry), index=index))
         return manager
 
     def _dispatch(
