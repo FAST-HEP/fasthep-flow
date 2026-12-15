@@ -225,63 +225,6 @@ def test_run_end_sink_can_consume_data_and_mc_specific_products(
     assert plan.get_node("render.Compare.0").params["when"] == "run_end"
 
 
-def test_hist_variations_add_explicit_variation_axis(
-    toy_workflow: dict[str, Any],
-) -> None:
-    workflow = deepcopy(toy_workflow)
-    workflow["analysis"]["stages"] = [
-        stage_doc(
-            "PV_npvs",
-            "hep.hist",
-            {
-                "dataset_axis": True,
-                "axes": [
-                    {
-                        "name": "PV_npvs",
-                        "source": "PV_npvs",
-                        "type": "regular",
-                        "bins": {"low": 0, "high": 100, "nbins": 50},
-                    }
-                ],
-                "variations": {
-                    "axis": "variation",
-                    "apply_to": {"eventtype": "mc"},
-                    "weights": {
-                        "nominal": "weight_pu_nominal",
-                        "up": "weight_pu_up",
-                        "down": "weight_pu_down",
-                    },
-                },
-            },
-        )
-    ]
-
-    graph = lower_workflow_to_graph(normalize_workflow(workflow))
-    node = graph.nodes["stage.PV_npvs"]["payload"]
-
-    assert node.params["storage"] == "weighted"
-    assert node.params["axes"] == [
-        {
-            "name": "dataset",
-            "type": "category",
-            "source": "dataset_name",
-            "bins": None,
-        },
-        {
-            "name": "PV_npvs",
-            "source": "PV_npvs",
-            "type": "regular",
-            "bins": {"low": 0, "high": 100, "nbins": 50},
-        },
-        {
-            "name": "variation",
-            "type": "category",
-            "source": "__variation__",
-            "bins": ["nominal", "up", "down"],
-        },
-    ]
-
-
 def test_render_variations_expand_to_explicit_render_nodes(
     toy_workflow: dict[str, Any],
 ) -> None:

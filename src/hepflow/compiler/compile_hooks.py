@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import warnings
+from types import MappingProxyType
 from typing import Any
+
+import networkx as nx
 
 from hepflow.build_layout import BuildPaths
 from hepflow.compiler.context import CompileContext
@@ -22,6 +25,7 @@ from hepflow.compiler.stream_flow import (
     expression_registry_symbol_names,
     input_stream_fields_by_context,
 )
+from hepflow.model.graph import get_graph_node
 from hepflow.model.plan import ExecutionPlan
 from hepflow.model.plan_applicability import active_plan_nodes_for_dataset
 from hepflow.registry.defaults import (
@@ -114,7 +118,6 @@ def run_param_compile_hooks(
             input_fields_by_context=input_fields_by_context,
             compile_context=compile_context,
         )
-        _run_node_hooks(node, spec, registry, compile_context)
         for param_name, records in provenance_by_param.items():
             _record_param_hook_provenance(
                 node_id=node.id,
@@ -133,22 +136,32 @@ def run_param_compile_hooks(
         )
 
 
-def _run_node_hooks(
-    node: Any,
-    spec: Any,
-    registry: dict[str, Any],
+def run_graph_node_hooks(
+    graph: nx.DiGraph,
+    *,
+    registry_cfg: dict[str, Any] | None,
     compile_context: CompileContext | None,
 ) -> None:
-    if not spec.hooks:
-        return
+    """Run the ``compile.node`` hooks the specs list on the nodes of a lowered graph.
+
+    Nodes are visited producers first, so a hook sees the finished hooks of its producers in
+    ``context.graph_nodes``. The records go to ``node.meta["node_hooks"]``.
+    """
+    registry = builtin_registry(registry_cfg or {})
+    nodes = MappingProxyType({n: get_graph_node(graph, n) for n in graph.nodes})
     context = ParamCompileHookContext(
         workflow_dir=str(compile_context.entry_dir) if compile_context else None,
         project_root=str(compile_context.project_root) if compile_context else None,
+        graph_nodes=nodes,
     )
-    records = run_node_compile_hooks(
-        node=node, spec=spec, registry=registry, context=context
-    )
-    node.meta["node_hooks"] = records
+    for node_id in nx.topological_sort(graph):
+        node = nodes[node_id]
+        spec = component_spec_for_node(node, registry)
+        if spec is None or not spec.hooks:
+            continue
+        node.meta["node_hooks"] = run_node_compile_hooks(
+            node=node, spec=spec, registry=registry, context=context
+        )
 
 
 def _active_contexts(

@@ -55,3 +55,27 @@ def test_a_spec_hook_without_a_compile_node_method_is_an_error(
 
     with pytest.raises(ValueError, match=r"flow\.expand_field_glob.*compile\.node"):
         stage_plan(registry, [_stage("toy.bad_node_hook")], fields=["Foo_a"])
+
+
+def test_a_node_hook_sees_the_finished_hooks_of_its_producer(
+    toy_registry: dict[str, Any],
+) -> None:
+    registry = _registry(toy_registry, "toy.node_hooked", "TOY_NODE_HOOK_SPEC")
+    registry["transforms"]["toy.reads_producer"] = {
+        "spec": "tests.toy_components.transforms:TOY_READS_PRODUCER_SPEC",
+        "impl": "tests.toy_components.transforms:run_toy_field_glob",
+    }
+
+    plan = stage_plan(
+        registry,
+        [
+            stage_doc("First", "toy.node_hooked", {"fields": ["Foo_*"], "plain": []}),
+            stage_doc("Second", "toy.reads_producer", {"fields": [], "plain": []}),
+        ],
+        fields=["Foo_a"],
+    )
+
+    assert plan.get_node("stage.Second").params["plain"] == ["t"]
+    assert plan.get_node("stage.Second").meta["node_hooks"] == [
+        {"hook": "toy.read_producer", "from": "stage.First"}
+    ]
