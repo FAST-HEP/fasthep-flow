@@ -59,6 +59,8 @@ class HookBinding:
     on_error: str = "fail"
     calls: int = 0
     errors: list[dict[str, Any]] = field(default_factory=list)
+    #: results of partitions that were reused, merged into the hook's own in the summary
+    restored: dict[str, Any] = field(default_factory=dict)
 
     @property
     def kind(self) -> str:

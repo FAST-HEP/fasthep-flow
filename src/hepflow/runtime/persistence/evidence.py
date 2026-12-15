@@ -20,7 +20,7 @@ from hepflow.runtime.persistence.errors import ConflictingProvenance, InvalidBin
 from hepflow.runtime.provenance.model import ExecutionRecord, ResolvedResourceRecord
 from hepflow.runtime.provenance.store import ProvenanceStore
 
-EVIDENCE_SCHEMA_VERSION = "1"
+EVIDENCE_SCHEMA_VERSION = "2"
 _CREDENTIAL_KEY = re.compile(
     r"(?:^|[_\-.])(?:token|secret|passw(?:or)?d|credential|x509|proxy|api[_\-]?key|"
     r"authorization|auth|bearer|cookie|private[_\-]?key|access[_\-]?key|"
@@ -51,8 +51,10 @@ def build_evidence(
     identity: dict[str, Any],
     attempt_id: str,
     status: str,
+    hook_results: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Evidence for one product: its partition's executions and the resources they read."""
+    """Evidence for one product: its partition's executions, the resources they read and the
+    share of hook results the partition added (``HookManager.results_since``)."""
     partition = identity.get("partition_id")
     executions = {
         execution_id: execution.to_record()
@@ -78,6 +80,7 @@ def build_evidence(
             for resource_id in resource_ids
             if resource_id in resources
         },
+        "hook_results": list(hook_results or []),
     }
 
 

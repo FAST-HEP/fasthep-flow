@@ -212,6 +212,7 @@ def execute_plan_locally(
             try:
                 boundary_products = persistence.reuse(partition, store=recorder.store)
                 if boundary_products is None:
+                    results_before = hook_manager.results_snapshot()
                     value_store = execute_plan_partition(
                         plan,
                         ctx=partition_ctx,
@@ -230,8 +231,14 @@ def execute_plan_locally(
                         boundary_products,
                         store=recorder.store,
                         attempt_id=attempt_id,
+                        hook_results=hook_manager.results_since(results_before),
                     )
                     del value_store
+                else:
+                    for product in boundary_products[:1]:
+                        hook_manager.restore_results(
+                            list(product.metadata.get("hook_results") or [])
+                        )
                 boundary_result = PartitionBoundaryResult(
                     partition=partition,
                     products=boundary_products,

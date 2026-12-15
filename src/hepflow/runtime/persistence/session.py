@@ -93,6 +93,7 @@ class PartitionPersistence:
         *,
         store: ProvenanceStore | None,
         attempt_id: str,
+        hook_results: list[dict[str, Any]] | None = None,
     ) -> list[BoundaryProduct]:
         """The products with their manifests recorded; unchanged when persistence is off."""
         if not self.enabled:
@@ -106,6 +107,7 @@ class PartitionPersistence:
             store=store,
             attempt_id=attempt_id,
             plan_hash=self.plan_hash,
+            hook_results=hook_results,
         )
 
     def summary(self) -> dict[str, Any]:
