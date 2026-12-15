@@ -11,14 +11,12 @@ REGISTRY_SECTIONS: tuple[str, ...] = (
     "constants",
     "sinks",
     "sources",
-    "observers",
     "transforms",
     "backends",
     "hooks",
     "render",
     "progress_sinks",
     "report_templates",
-    "execution_modifiers",
     "product_handlers",
     "resource_kinds",
 )
@@ -74,7 +72,6 @@ def default_runtime_registry_config() -> dict[str, Any]:
     return {
         "sinks": {},
         "sources": {},
-        "observers": {},
         "transforms": {},
         "backends": {
             "local.default": {
@@ -98,7 +95,6 @@ def default_runtime_registry_config() -> dict[str, Any]:
         "render": {},
         "progress_sinks": {},
         "report_templates": {},
-        "execution_modifiers": {},
         "resource_kinds": {
             "file": {"path_fields": ["path"]},
         },

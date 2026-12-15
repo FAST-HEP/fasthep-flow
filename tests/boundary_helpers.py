@@ -52,7 +52,7 @@ def add_node(
     plan: ExecutionPlan,
     node_id: str,
     *,
-    role: Literal["source", "transform", "observer", "sink"] = "transform",
+    role: Literal["source", "transform", "sink"] = "transform",
     inputs: list[tuple[str, str, str]] | None = None,
     outputs: dict[str, str],
     input_scope: Literal["partition", "dataset", "global"] = "partition",

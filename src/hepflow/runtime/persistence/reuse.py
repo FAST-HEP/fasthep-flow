@@ -1,7 +1,7 @@
 """Restart: take a partition's boundary products from published sets.
 
 Only for the same plan (the recorded ``plan_hash`` must match) and only when every
-boundary product of the partition is persisted and the plan has no sink or observer
+boundary product of the partition is persisted and the plan has no sink
 whose side effects a skipped partition would lose. Anything else runs the producers.
 A set that fails validation (missing manifest, payload or evidence, changed size or
 sha256) is never reused.
@@ -35,7 +35,7 @@ from hepflow.runtime.persistence.save import (
 from hepflow.runtime.persistence.select import PersistenceSelection
 from hepflow.runtime.provenance.store import ProvenanceStore
 
-_SIDE_EFFECT_ROLES = {"sink", "observer"}
+_SIDE_EFFECT_ROLES = {"sink"}
 
 
 @dataclass
@@ -43,7 +43,7 @@ class ReuseReport:
     """Per partition: reused, or skipped with a reason code and detail.
 
     Reasons: ``reuse_off``, ``no_boundary_products``, ``hooks``,
-    ``sink_or_observer``, ``products_not_all_persisted``, ``not_published``,
+    ``sink``, ``products_not_all_persisted``, ``not_published``,
     ``plan_hash_differs``, ``identity_differs``, ``validation_failed``.
     """
 
@@ -135,7 +135,7 @@ def _blocked(
         return ("hooks", ", ".join(_hook_label(h) for h in hooks))
     effects = [n.id for n in plan.nodes if n.role in _SIDE_EFFECT_ROLES]
     if effects:  # a skipped partition would skip their side effects
-        return ("sink_or_observer", ", ".join(effects))
+        return ("sink", ", ".join(effects))
     if {spec.key() for spec in boundary} != set(selection.persisted):
         return ("products_not_all_persisted", "")
     return None

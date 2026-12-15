@@ -81,22 +81,12 @@ def test_weight_rewrite_only_updates_analysis_stages(
     toy_workflow: dict[str, Any],
 ) -> None:
     workflow = workflow_with_systematics(workflow_with_weight_expr(toy_workflow))
-    workflow["observers"] = [
-        {
-            "kind": "toy.observer",
-            "at": ["stage.Scale"],
-            "params": {"weight_expr": "ObserverWeight"},
-        }
-    ]
     normalized = normalize_workflow(workflow)
 
     variation = expand_systematics(normalized)[1]
 
     assert variation.workflow["analysis"]["stages"][0]["params"]["weight_expr"] == (
         "(EventWeight) * (TriggerEffWeight_up)"
-    )
-    assert variation.workflow["observers"][0]["params"]["weight_expr"] == (
-        "ObserverWeight"
     )
 
 

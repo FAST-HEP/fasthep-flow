@@ -38,11 +38,9 @@ registry:
     toy.write_manifest:
       spec: tests.toy_components.sinks:TOY_WRITE_MANIFEST_SPEC
       impl: tests.toy_components.sinks:run_toy_write_manifest
-  observers:
-    toy.observe:
-      spec: tests.toy_components.observers:TOY_OBSERVER_SPEC
-      impl: tests.toy_components.observers:run_toy_observer
   hooks:
+    toy.observe:
+      impl: tests.toy_components.hooks:ToyObserveHook
     toy.context:
       spec: tests.toy_components.hooks:TOY_CONTEXT_HOOK_SPEC
       impl: tests.toy_components.hooks:ToyContextHook

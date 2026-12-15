@@ -10,7 +10,7 @@ from __future__ import annotations
 from hepflow.compiler.plan_diff.model import DiffSection, Key, Location
 
 #: Bump by hand with every table edit; ``test_classifier_version_guard`` enforces it.
-CLASSIFIER_VERSION = 3
+CLASSIFIER_VERSION = 4
 
 _G, _D, _E, _R, _P = (
     DiffSection.GRAPH,
@@ -30,9 +30,6 @@ _NODE_META_GRAPH = (
     "source_name",
     "stream_id",
     "inserted_by",
-    "observed_node",
-    "parent_kind",
-    "parent_name",
     "style_ref",
     "input_node",
     "variation",
@@ -47,12 +44,10 @@ _REGISTRY_SECTIONS: dict[str, DiffSection] = {
     "sources": _G,
     "transforms": _G,
     "sinks": _G,
-    "observers": _G,
     "render": _G,
     "backends": _E,
     "hooks": _E,
     "progress_sinks": _E,
-    "execution_modifiers": _E,
     "product_handlers": _E,
     "resource_kinds": _E,
     "report_templates": _R,

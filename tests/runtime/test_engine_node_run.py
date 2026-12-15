@@ -1,6 +1,6 @@
 """Characterise how the engine runs a node: hook order, store and error dispatch.
 
-All six execution paths (a source, a transform, an observer and a partition sink in
+All six execution paths (a source, a transform and a partition sink in
 ``execute_plan_partition``; ``execute_global_side_product_nodes``;
 ``execute_dataset_sinks``; ``execute_final_nodes``) follow one sequence. The tests pin it
 so that the paths can share one implementation.
@@ -67,7 +67,7 @@ def _hooks(events: list[str], *, error_hook: bool = True) -> HookManager:
 
 def _toy_node(
     node_id: str,
-    role: Literal["source", "transform", "observer", "sink"],
+    role: Literal["source", "transform", "sink"],
     *,
     inputs: tuple[str, ...] = (),
     output_scope: Literal["partition", "dataset", "global"] = "partition",
@@ -118,10 +118,6 @@ def operations(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         check(transform_name)
         return {"t": sorted(inputs)}
 
-    def run_observer(*, observer_name: str, **_: Any) -> Any:
-        check(observer_name)
-        return {"o": True}
-
     def run_sink(*, sink_name: str, ctx: dict[str, Any], **_: Any) -> tuple[Any, None]:
         check(sink_name)
         state["sink_ctx"] = {k: ctx.get(k) for k in ("datasets", "x")}
@@ -129,7 +125,6 @@ def operations(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
     monkeypatch.setattr(nodes, "run_source", run_source)
     monkeypatch.setattr(nodes, "run_transform", run_transform)
-    monkeypatch.setattr(nodes, "run_observer", run_observer)
     monkeypatch.setattr(nodes, "run_sink", run_sink)
     return state
 
@@ -138,7 +133,6 @@ def _chain() -> ExecutionPlan:
     return _toy_plan(
         _toy_node("src", "source"),
         _toy_node("tr", "transform", inputs=("src",)),
-        _toy_node("obs", "observer", inputs=("tr",)),
         _toy_node("sink", "sink", inputs=("tr",), when="partition_end"),
     )
 
@@ -163,10 +157,6 @@ def test_partition_runs_every_role_in_the_same_sequence(
         "before tr",
         "after tr {'t': ['stream']}",
         "around.exit tr",
-        "around.enter obs",
-        "before obs",
-        "after obs {'o': True}",
-        "around.exit obs",
         "around.enter sink",
         "before sink",
         "after sink {}",
@@ -176,15 +166,12 @@ def test_partition_runs_every_role_in_the_same_sequence(
     assert operations["calls"] == [
         "toy.source",
         "toy.transform",
-        "toy.observer",
         "toy.sink",
     ]
-    assert set(store) == {("src", "out"), ("tr", "out"), ("obs", "out")}
+    assert set(store) == {("src", "out"), ("tr", "out")}
 
 
-@pytest.mark.parametrize(
-    "failing", ["toy.source", "toy.transform", "toy.observer", "toy.sink"]
-)
+@pytest.mark.parametrize("failing", ["toy.source", "toy.transform", "toy.sink"])
 def test_partition_dispatches_the_error_and_reraises(
     operations: dict[str, Any], failing: str
 ) -> None:
@@ -201,7 +188,6 @@ def test_partition_dispatches_the_error_and_reraises(
     node_id = {
         "toy.source": "src",
         "toy.transform": "tr",
-        "toy.observer": "obs",
         "toy.sink": "sink",
     }[failing]
     assert events[-2:] == [f"around.exit {node_id}", f"error {node_id} RuntimeError"]
@@ -331,8 +317,6 @@ def test_a_transform_runs_after_node_before_the_store_the_other_roles_after(
         "after src",
         "after tr",
         "store tr",
-        "store obs",
-        "after obs",
         "store sink",
         "after sink",
     ]

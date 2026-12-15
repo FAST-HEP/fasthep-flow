@@ -10,7 +10,6 @@ from hepflow.compiler.layers import ConfigLayer, layered, provenance_layers
 from hepflow.compiler.profiles import ProfileExpansion, ProfileLoader
 from hepflow.model.execution import (
     ExecutionConfig,
-    ExecutionModifier,
     StageExecutionConfig,
 )
 from hepflow.model.persistence import normalize_persistence
@@ -130,14 +129,11 @@ def normalize_stage_execution(raw: Any) -> dict[str, Any] | None:
     if timeout is not None and not isinstance(timeout, str | int):
         raise ValueError("stage execution.timeout must be a string or integer")
 
-    modifiers_raw = raw.get("modifiers", [])
-
     return StageExecutionConfig(
         require=require,
         prefer=prefer,
         fallback=fallback,
         timeout=timeout,
-        modifiers=normalise_execution_modifiers(modifiers_raw),
     ).to_dict()
 
 
@@ -181,60 +177,6 @@ def _normalize_execution_staging(raw: dict[str, Any]) -> dict[str, Any]:
     if mode not in {"shared", "transfer"}:
         raise ValueError("execution.staging.mode must be 'shared' or 'transfer'")
     return {"mode": mode}
-
-
-def normalise_execution_modifiers(raw: Any) -> list[ExecutionModifier]:
-    """
-    Normalise stage execution modifiers.
-
-    Modifier names are intentionally metadata-only for now. Registry resolution
-    will live here, or in a nearby helper, once concrete modifier specs/impls are
-    introduced under an `execution_modifiers` registry section.
-    """
-    if raw is None:
-        return []
-    if not isinstance(raw, list):
-        raise ValueError("stage execution.modifiers must be a list")
-
-    modifiers: list[ExecutionModifier] = []
-    seen: set[str] = set()
-    for idx, item in enumerate(raw):
-        if isinstance(item, str):
-            name = item.strip()
-            params: dict[str, Any] = {}
-            if not name:
-                raise ValueError(
-                    f"stage execution.modifiers[{idx}] must be a non-empty string"
-                )
-        elif isinstance(item, dict):
-            raw_name = item.get("name")
-            if raw_name is None:
-                raise ValueError(
-                    f"stage execution.modifiers[{idx}] mapping must define name"
-                )
-            if not isinstance(raw_name, str) or not raw_name.strip():
-                raise ValueError(
-                    f"stage execution.modifiers[{idx}].name must be a non-empty string"
-                )
-            name = raw_name.strip()
-            raw_params = item.get("params", {})
-            if not isinstance(raw_params, dict):
-                raise ValueError(
-                    f"stage execution.modifiers[{idx}].params must be a mapping"
-                )
-            params = dict(raw_params)
-        else:
-            raise ValueError(
-                f"stage execution.modifiers[{idx}] must be a string or mapping"
-            )
-
-        if name in seen:
-            raise ValueError(
-                f"stage execution.modifiers contains duplicate modifier {name!r}"
-            )
-        seen.add(name)
-        modifiers.append(ExecutionModifier(name=name, params=params))
-    return modifiers
 
 
 def validate_stage_execution_resource_references(

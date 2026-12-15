@@ -9,7 +9,6 @@ registry:
   constants: {}
   sources: {}
   transforms: {}
-  observers: {}
   sinks: {}
   backends:
     local.default:

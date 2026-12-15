@@ -267,21 +267,6 @@ def _derive_artifact_output_path(
     return str(_absolute(out_path))
 
 
-def run_observer(
-    *,
-    observer_name: str,
-    target: Any,
-    params: dict[str, Any],
-    registry_cfg: dict[str, Any] | None,
-    ctx: dict[str, Any] | None = None,
-) -> Any:
-    spec, impl = load_runtime_spec_and_impl(registry_cfg, "observers", observer_name)
-    if target is None:
-        raise ValueError("Observer target is None")
-    _validate_required_params(spec=spec, params=params)
-    return impl(target=target, **params, ctx=component_context(ctx))
-
-
 def run_source(
     *,
     source_name: str,

@@ -38,11 +38,8 @@ def _sourceless_registry() -> dict[str, Any]:
                 "impl": "tests.toy_components.sinks:run_toy_write",
             }
         },
-        "observers": {
-            "toy.observe": {
-                "spec": "tests.toy_components.observers:TOY_OBSERVER_SPEC",
-                "impl": "tests.toy_components.observers:run_toy_observer",
-            }
+        "hooks": {
+            "toy.observe": {"impl": "tests.toy_components.hooks:ToyObserveHook"},
         },
         "product_handlers": {
             "toy_product": {
@@ -141,12 +138,12 @@ def test_a_stream_stage_after_a_stream_stage_is_unchanged() -> None:
     assert graph.has_edge("stage.Scale", "stage.Second")
 
 
-def test_a_source_less_workflow_runs_with_an_observer_and_a_writer(
+def test_a_source_less_workflow_runs_with_an_observe_hook_and_a_writer(
     tmp_path: Path,
 ) -> None:
     workflow = _stages_workflow(
         [{**PRODUCT, "write": [WRITE]}],
-        observers=[{"kind": "toy.observe", "at": ["stage.Product"]}],
+        hooks=[{"kind": "toy.observe", "scope": "node", "at": ["stage.Product"]}],
     )
     path = tmp_path / "workflow.yaml"
     write_yaml(workflow, path)

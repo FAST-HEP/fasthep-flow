@@ -59,6 +59,9 @@ class Hook:
     Params: type[HookParams] | None = None
     provides_context: tuple[str, ...] = ()
     provides_artifacts: tuple[str, ...] = ()
+    #: ``False`` means the hook reads structure or metadata, never the data it is bound to,
+    #: so a source that feeds only such hooks can be read for metadata only.
+    reads_data: bool = True
 
     def __init__(self, params: Any = None) -> None:
         if params is None and self.Params is not None:

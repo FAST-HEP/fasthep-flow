@@ -9,7 +9,6 @@ _REF_SECTIONS: dict[str, tuple[str, tuple[tuple[str, bool], ...]]] = {
     "sinks": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
     "sources": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
     "transforms": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
-    "observers": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
     "render": (" with 'spec' and 'impl'", (("spec", True), ("impl", True))),
     "progress_sinks": (" with 'impl'", (("impl", True),)),
     "backends": (" with 'impl'", (("impl", True), ("spec", False))),
@@ -23,7 +22,6 @@ _REGISTRY_CHECK_ORDER = (
     "sinks",
     "sources",
     "transforms",
-    "observers",
     "render",
     "progress_sinks",
     "resource_kinds",
@@ -39,7 +37,6 @@ _REGISTRY_SECTIONS = (
     "sinks",
     "sources",
     "transforms",
-    "observers",
     "backends",
     "hooks",
     "render",
@@ -51,6 +48,12 @@ _REGISTRY_SECTIONS = (
 
 def normalize_registry(raw: dict[str, Any] | None) -> dict[str, Any]:
     raw = ensure_mapping(raw or {}, "registry")
+    for old in ("observers", "execution_modifiers"):
+        if old in raw:
+            raise ValueError(
+                f"registry.{old} was merged into registry.hooks: register the hook "
+                "there with 'impl' and bind it under 'hooks:' with 'scope: node' and 'at'"
+            )
     if "compile_hooks" in raw:
         raise ValueError(
             "registry.compile_hooks was merged into registry.hooks: register the hook "

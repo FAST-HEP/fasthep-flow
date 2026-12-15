@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from hepflow.model.component_spec import RuntimeComponentSpec
 from hepflow.model.execution import (
-    ExecutionModifier,
     NodeResourceIntent,
     resolve_node_resource_intent,
 )
@@ -21,7 +20,6 @@ ComponentSpec = RuntimeComponentSpec
 
 __all__ = [
     "ComponentSpec",
-    "ExecutionModifier",
     "FlowIssue",
     "Hook",
     "HookMode",

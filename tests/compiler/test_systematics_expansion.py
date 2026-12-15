@@ -259,7 +259,6 @@ def test_expanded_workflows_preserve_normalized_sections(
     normalized["provenance"] = {"registry_layers": []}
     normalized["hooks"] = [{"kind": "toy.hook", "events": ["run_end"]}]
     normalized["styles"] = {"plain": {"color": "black"}}
-    normalized["observers"] = [{"kind": "toy.observer", "at": ["stage.Scale"]}]
     normalized["products"] = [{"id": "product"}]
 
     expanded = expand_systematics(normalized)
@@ -274,7 +273,6 @@ def test_expanded_workflows_preserve_normalized_sections(
         "sources",
         "analysis",
         "styles",
-        "observers",
         "products",
     ]:
         assert workflow[key] == normalized[key]

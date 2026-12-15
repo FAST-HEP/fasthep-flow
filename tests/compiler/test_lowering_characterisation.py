@@ -28,7 +28,6 @@ from hepflow.compiler.stream_flow import (
 from hepflow.model.plan import ExecutionNode, ExecutionPlan, PlanInputRef
 
 _STREAM = {"stream": "event_stream"}
-_REPORT = {"report": "report"}
 _ARTIFACT = {"artifact": "artifact"}
 
 
@@ -59,12 +58,11 @@ def _execution(**stage: Any) -> dict[str, Any]:
         "prefer": "cpu",
         "fallback": None,
         "timeout": None,
-        "modifiers": [],
     } | stage
 
 
 def _chained_needs_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
-    """Chained needs, a from, attached inspect/write/observer blocks and stage execution."""
+    """Chained needs, a from, attached write blocks and stage execution."""
     return {
         **toy_workflow,
         "execution": {"resources": {"cpu": {"cpus": 1}}},
@@ -72,7 +70,6 @@ def _chained_needs_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
             "events": {
                 "kind": "toy.source",
                 "stream_type": "event_stream",
-                "inspect": [{"kind": "toy.observe"}],
             }
         },
         "analysis": {
@@ -81,7 +78,6 @@ def _chained_needs_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
                     "A",
                     "toy.scale",
                     {"factor": 2},
-                    inspect=[{"kind": "toy.observe"}],
                     write=[{"kind": "toy.write", "path": "a.json", "when": "final"}],
                 ),
                 stage_doc(
@@ -98,7 +94,6 @@ def _chained_needs_workflow(toy_workflow: dict[str, Any]) -> dict[str, Any]:
                 ),
             ]
         },
-        "observers": [{"kind": "toy.observe", "at": ["stage.C"]}],
     }
 
 
@@ -111,24 +106,16 @@ def test_lowered_graph_of_chained_needs_from_and_attached_blocks(
 
     assert list(nodes) == [
         "read.events",
-        "inspect.events.0",
         "stage.A",
-        "inspect.A.0",
         "write.A.0",
         "stage.B",
         "stage.C",
         "stage.D",
         "stage.W",
-        "observe.toy_observe.0.stage_C",
     ]
     assert nodes["read.events"]["meta"] == {
         "source_name": "events",
         "workflow_kind": "toy.source",
-    }
-    assert nodes["inspect.events.0"]["meta"] == {
-        "parent_kind": "source",
-        "parent_name": "events",
-        "workflow_kind": "toy.observe",
     }
     assert nodes["stage.A"] == {
         "role": "transform",
@@ -155,20 +142,12 @@ def test_lowered_graph_of_chained_needs_from_and_attached_blocks(
         "scope": None,
         "meta": {"stage_id": "W", "workflow_op": "toy.write"},
     }
-    assert nodes["observe.toy_observe.0.stage_C"]["meta"] == {
-        "observed_node": "stage.C",
-        "inserted_by": "lower_graph",
-    }
-    assert nodes["inspect.A.0"]["outputs"] == _REPORT
     assert edges == [
-        ("read.events", "inspect.events.0", "stream", "target"),
         ("read.events", "stage.A", "stream", "stream"),
-        ("stage.A", "inspect.A.0", "stream", "target"),
         ("stage.A", "stage.B", "stream", "stream"),
         ("stage.A", "stage.C", "stream", "stream"),
         ("stage.A", "write.A.0", "stream", "target"),
         ("stage.B", "stage.D", "stream", "stream"),
-        ("stage.C", "observe.toy_observe.0.stage_C", "stream", "target"),
         ("stage.C", "stage.W", "stream", "target"),
     ]
 

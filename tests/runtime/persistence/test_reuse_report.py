@@ -123,7 +123,7 @@ def test_execution_hooks_are_named(tmp_path: Path) -> None:
     assert item["detail"] == "hep.dataset_context, hep.error_report"
 
 
-def test_sinks_and_observers_are_named(tmp_path: Path) -> None:
+def test_sinks_are_named(tmp_path: Path) -> None:
     plan = histogram_plan("A", "B")
     partition, selection, settings = publish_two(tmp_path, plan)
     plan.add_node(execution_node("stage.Write", role="sink", impl="hep.write"))
@@ -131,7 +131,7 @@ def test_sinks_and_observers_are_named(tmp_path: Path) -> None:
     _, report = _reuse(plan, partition, selection, settings, tmp_path)
 
     [item] = report.to_dict()["skipped"]
-    assert item["reason"] == "sink_or_observer"
+    assert item["reason"] == "sink"
     assert "stage.Write" in item["detail"]
 
 
