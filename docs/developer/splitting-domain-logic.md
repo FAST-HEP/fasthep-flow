@@ -57,8 +57,10 @@ fasthep compile workflow.yaml --outdir after    # new stack
 fasthep diff before/compile/plan.yaml after/compile/plan.yaml
 ```
 
-The report must say the plans are semantically equal. The change in provenance (`node_hooks`
-records on the nodes) is expected and is classified as provenance, not semantics.
+The graph, data and node `params` sections must report no change. Two kinds of difference are
+expected: the new hooks appear under `registry.hooks` (the execution section, because the registry
+is part of the plan), and the nodes gain `meta.node_hooks` records (provenance). Anything else, in
+particular a changed `params`, means the hook does not reproduce what the compiler did.
 
 ## Checklist for the next move
 
