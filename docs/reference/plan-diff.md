@@ -27,7 +27,7 @@ The public order is fixed: `graph`, `data`, `execution`, `reports`, `provenance`
 
 Classification uses an exact structural-path table and never infers provenance from key names such
 as `path`, `source` or `hash`. The longest matching key-path prefix wins; list indices and identity
-selectors are skipped; anything unregistered is `unknown`. Classifier version: 2
+selectors are skipped; anything unregistered is `unknown`. Classifier version: 3
 (`report.to_dict()["classifier_version"]`).
 
 | Plan content (key path) | Section |
@@ -40,12 +40,11 @@ selectors are skipped; anything unregistered is `unknown`. Classifier version: 2
 | `provenance` (including `provenance.compilation`) | `provenance` |
 | `nodes.id`, `nodes.graph_node_id`, `nodes.role`, `nodes.impl`, `nodes.inputs`, `nodes.params`, `nodes.outputs` | `graph` |
 | `nodes.input_scope`, `nodes.output_scope`, `nodes.partitioning`, `nodes.materialize`, `nodes.meta.execution` | `execution` |
-| `nodes.meta.compile_hooks` (the whole mapping) | `provenance` |
+| `nodes.meta.param_hooks`, `nodes.meta.node_hooks` (the whole mappings) | `provenance` |
 | `nodes.meta.stage_id`, `nodes.meta.workflow_op`, `nodes.meta.workflow_kind`, `nodes.meta.output_layout`, `nodes.meta.applies_to`, `nodes.meta.join_name`, `nodes.meta.source_name`, `nodes.meta.stream_id`, `nodes.meta.inserted_by`, `nodes.meta.observed_node`, `nodes.meta.parent_kind`, `nodes.meta.parent_name`, `nodes.meta.style_ref`, `nodes.meta.input_node`, `nodes.meta.variation`, `nodes.meta.variation_of`, `nodes.meta.export_of`, `nodes.meta.collection_for` | `graph` |
 | `registry.functions`, `registry.constants`, `registry.sources`, `registry.transforms`, `registry.sinks`, `registry.observers`, `registry.render` | `graph` |
 | `registry.backends`, `registry.hooks`, `registry.progress_sinks`, `registry.execution_modifiers`, `registry.product_handlers`, `registry.resource_kinds` | `execution` |
 | `registry.report_templates` | `reports` |
-| `registry.compile_hooks` | `provenance` |
 | any other top-level key, `context.*`, `nodes.*`, node meta key or `registry.*` section | `unknown` |
 
 A compile-hook record describes how a value was derived; the final value that affects the analysis
@@ -100,7 +99,7 @@ The location fields that may differ are `declared`, `resolved` and `origin`. Not
 ambiguous equal hashes (several rows sharing `(role, sha256)` on either side), a missing or
 malformed hash, a changed role, size or note all leave the rows as plain `added` / `removed`
 entries. A row whose `(role, declared)` is unchanged but whose `resolved` path differs is an
-ordinary `changed` leaf, not a move. Compile-hook records (`nodes[].meta.compile_hooks`) and layer
+ordinary `changed` leaf, not a move. Compile-hook records (`nodes[].meta.param_hooks`) and layer
 `path` fields are never paired; they are `changed` leaves with path display.
 
 ## Path display
@@ -116,7 +115,7 @@ path-valued fields is exact (no key-name guessing):
 - `provenance.registry_layers.path`
 - `provenance.execution_layers.path`
 - `provenance.hook_layers.path`
-- `nodes.meta.compile_hooks.*.resolved_path`
+- `nodes.meta.param_hooks.*.resolved_path`
 
 Normalisation is lexical (`posixpath`); it never resolves symlinks or reads the filesystem. The
 display value of a leaf entry is `{"value", "label"}` in `old_display` / `new_display`, with the

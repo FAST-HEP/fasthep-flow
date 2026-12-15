@@ -49,9 +49,8 @@ The main extension points are:
 | {doc}`transforms` | consume and produce workflow products |
 | {doc}`observers` | inspect products without becoming part of the main transformation path |
 | {doc}`sinks` | consume products and produce artifacts or external outputs |
-| {doc}`compile-hooks` | extend the compilation process |
 | {doc}`execution-modifiers` | adapt runtime execution behaviour |
-| {doc}`hooks` | sidecars on lifecycle events: timing, memory, warnings, errors, context |
+| {doc}`hooks` | sidecars on compile and run events: metadata, timing, memory, warnings, errors, context |
 | {doc}`backends` | map executable work onto computing infrastructure |
 
 The first four participate directly in the executable workflow graph. Compile hooks, execution modifiers, and backends extend the surrounding compilation and execution machinery.
@@ -155,7 +154,7 @@ my_extension/
         ├── sources/
         ├── transforms/
         ├── sinks/
-        └── compile_hooks/
+        └── hooks/
 ```
 
 Its registry can expose capabilities such as:
@@ -267,7 +266,6 @@ The individual extension points are documented in:
 - {doc}`transforms`
 - {doc}`observers`
 - {doc}`sinks`
-- {doc}`compile-hooks`
 - {doc}`execution-modifiers`
 - {doc}`hooks`
 - {doc}`backends`
@@ -284,6 +282,5 @@ observers
 sinks
 execution-modifiers
 hooks
-compile-hooks
 backends
 ```

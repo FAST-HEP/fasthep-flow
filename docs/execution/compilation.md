@@ -473,8 +473,9 @@ artifacts/files/<stem>/<dataset>/<N>.<ext>   data files, as before
 - A phase compile hook runs once per unit, with a context whose `datasets` holds only the
   selected dataset (the others are stubs without files, which a counting hook would record as
   empty). Its artifacts are written into the unit as `datasets/<name>/<artifact>.json`, so two
-  datasets never share a path. `hook_scope` (`compiler/hooks/registry.py`) says where a hook
-  runs: a parameter hook is plan scope (metadata only), a phase hook dataset scope.
+  datasets never share a path. The scope of the binding says where a hook runs: a phase hook
+  binds with scope `dataset` (once per unit, the default) or `run`; a `run`-scope compile hook is
+  rejected with per-dataset mode. Parameter and node hooks run when the plan is built, once.
 - A hook that produces the `dataset_metadata` artifact can supply the per-file event counts a
   dataset lacks. The unit writer maps its per-file entries (`files: {<path>: {entries: N}}`, the
   curator hook needs `add_per_file: true`) onto `file_nevents` by file path: a file without a
