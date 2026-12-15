@@ -261,7 +261,7 @@ hooks:
     params: {out: schema}
 ```
 
-`at:` names compiled nodes (`read.<source>`, `stage.<id>`, `write.<id>.<n>`, `render.<id>`); patterns such as `stage.*` work, and an `at:` that matches no node fails the compile naming the hook. The same hook can inspect a product at several stages of its evolution, and comparing the snapshots before and after `TriggerSelection` makes changes to the event stream visible without touching the analysis path. A failing `observe` hook warns and the run continues; `on_error: fail` makes it stop the run.
+`at:` names compiled nodes (`read.<source>`, `stage.<id>`, `write.<id>.<n>`, `render.<id>`); patterns such as `stage.*` work, and an `at:` that matches no node fails the compile naming the hook. Inline variations copy a stage as `stage.<id>@<variation>`, so `stage.<id>*` covers the copies too; `stage.<id>` alone observes only the nominal stage. The same hook can inspect a product at several stages of its evolution, and comparing the snapshots before and after `TriggerSelection` makes changes to the event stream visible without touching the analysis path. A failing `observe` hook warns and the run continues; `on_error: fail` makes it stop the run.
 
 The old keys `observers:`, `inspect:` on a source or a stage, and the registry section `observers` were removed. A workflow that still has them fails with a message naming `hooks:`.
 
