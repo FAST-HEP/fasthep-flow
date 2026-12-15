@@ -194,7 +194,6 @@ Typical roles include:
 ```text
 source
 transform
-observer
 sink
 ```
 

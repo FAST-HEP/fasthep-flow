@@ -372,7 +372,7 @@ Transforms form the computational paths through a workflow.
 
 Continue with:
 
-- {doc}`observers` for inspecting workflow products without joining the transformation path
+- {doc}`hooks` for inspecting workflow products without joining the transformation path (`observe` hooks bound with `at:`)
 - {doc}`sinks` for consuming products at output boundaries
 
 For related concepts:

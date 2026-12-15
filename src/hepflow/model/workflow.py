@@ -407,7 +407,6 @@ class NormalizedWorkflow:
     styles: dict[str, dict[str, Any]] = field(default_factory=dict)
     outputs: dict[str, dict[str, Any]] = field(default_factory=dict)
     fields: dict[str, FieldSpec] = field(default_factory=dict)
-    observers: list[dict[str, Any]] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
     analysis: dict[str, Any] = field(default_factory=dict)
     primary_stream: str | None = None
@@ -431,8 +430,6 @@ class NormalizedWorkflow:
             raise ValueError("styles must be a mapping")
         if not isinstance(self.outputs, dict):
             raise ValueError("outputs must be a mapping")
-        if not isinstance(self.observers, list):
-            raise ValueError("observers must be a list")
         if not isinstance(self.reports, list):
             raise ValueError("reports must be a list")
         if not isinstance(self.use, dict):
@@ -456,9 +453,6 @@ class NormalizedWorkflow:
             if not isinstance(v, dict):
                 raise ValueError(f"outputs.{k} must be a mapping")
 
-        for idx, observer in enumerate(self.observers):
-            if not isinstance(observer, dict):
-                raise ValueError(f"observers[{idx}] must be a mapping")
         for idx, report in enumerate(self.reports):
             if not isinstance(report, dict):
                 raise ValueError(f"reports[{idx}] must be a mapping")

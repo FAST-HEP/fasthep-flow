@@ -34,7 +34,7 @@ def write_graph_artifacts(
     dot_path.write_text(_lowered_graph_to_dot(graph), encoding="utf-8")
 
     d2_path = out_path / "graph.d2"
-    d2_path.write_text(lowered_graph_to_d2(graph), encoding="utf-8")
+    d2_path.write_text(lowered_graph_to_d2(graph, hooks), encoding="utf-8")
 
     json_path = out_path / "graph.json"
     write_json(lowered_graph_to_json(graph), json_path)

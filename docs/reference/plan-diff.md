@@ -27,7 +27,7 @@ The public order is fixed: `graph`, `data`, `execution`, `reports`, `provenance`
 
 Classification uses an exact structural-path table and never infers provenance from key names such
 as `path`, `source` or `hash`. The longest matching key-path prefix wins; list indices and identity
-selectors are skipped; anything unregistered is `unknown`. Classifier version: 3
+selectors are skipped; anything unregistered is `unknown`. Classifier version: 4
 (`report.to_dict()["classifier_version"]`).
 
 | Plan content (key path) | Section |
@@ -41,9 +41,9 @@ selectors are skipped; anything unregistered is `unknown`. Classifier version: 3
 | `nodes.id`, `nodes.graph_node_id`, `nodes.role`, `nodes.impl`, `nodes.inputs`, `nodes.params`, `nodes.outputs` | `graph` |
 | `nodes.input_scope`, `nodes.output_scope`, `nodes.partitioning`, `nodes.materialize`, `nodes.meta.execution` | `execution` |
 | `nodes.meta.param_hooks`, `nodes.meta.node_hooks` (the whole mappings) | `provenance` |
-| `nodes.meta.stage_id`, `nodes.meta.workflow_op`, `nodes.meta.workflow_kind`, `nodes.meta.output_layout`, `nodes.meta.applies_to`, `nodes.meta.join_name`, `nodes.meta.source_name`, `nodes.meta.stream_id`, `nodes.meta.inserted_by`, `nodes.meta.observed_node`, `nodes.meta.parent_kind`, `nodes.meta.parent_name`, `nodes.meta.style_ref`, `nodes.meta.input_node`, `nodes.meta.variation`, `nodes.meta.variation_of`, `nodes.meta.export_of`, `nodes.meta.collection_for` | `graph` |
-| `registry.functions`, `registry.constants`, `registry.sources`, `registry.transforms`, `registry.sinks`, `registry.observers`, `registry.render` | `graph` |
-| `registry.backends`, `registry.hooks`, `registry.progress_sinks`, `registry.execution_modifiers`, `registry.product_handlers`, `registry.resource_kinds` | `execution` |
+| `nodes.meta.stage_id`, `nodes.meta.workflow_op`, `nodes.meta.workflow_kind`, `nodes.meta.output_layout`, `nodes.meta.applies_to`, `nodes.meta.join_name`, `nodes.meta.source_name`, `nodes.meta.stream_id`, `nodes.meta.inserted_by`, `nodes.meta.style_ref`, `nodes.meta.input_node`, `nodes.meta.variation`, `nodes.meta.variation_of`, `nodes.meta.export_of`, `nodes.meta.collection_for` | `graph` |
+| `registry.functions`, `registry.constants`, `registry.sources`, `registry.transforms`, `registry.sinks`, `registry.render` | `graph` |
+| `registry.backends`, `registry.hooks`, `registry.progress_sinks`, `registry.product_handlers`, `registry.resource_kinds` | `execution` |
 | `registry.report_templates` | `reports` |
 | any other top-level key, `context.*`, `nodes.*`, node meta key or `registry.*` section | `unknown` |
 

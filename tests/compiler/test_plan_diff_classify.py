@@ -205,8 +205,8 @@ def test_whole_object_section_overrides() -> None:
 def test_classifier_version_guard() -> None:
     digest = hashlib.sha256(repr(classifier_table()).encode()).hexdigest()
     assert (CLASSIFIER_VERSION, digest) == (
-        3,
-        "a68de56f173e309785e95ded0c96e0e0035eaf633d37392b09d10f1e5e823111",
+        4,
+        "7856317e9606db2d5be84bc9f8105771d17fec921ebbe6dc0d4f3d197f7b8a03",
     ), "table changed: bump CLASSIFIER_VERSION and update the pinned hash"
 
 

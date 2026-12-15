@@ -117,7 +117,6 @@ At this point, author-facing concepts become graph nodes with roles such as:
 
 * sources
 * transforms
-* observers
 * sinks
 
 
@@ -282,9 +281,9 @@ That distinction keeps data-format-specific behaviour outside the orchestration 
 
 ### Sources that read metadata only
 
-Some workflows only inspect a dataset: a source feeds nothing but observers such as a schema snapshot, so reading the events would be wasted work. The compiler decides this once, per dataset, and records it in the plan.
+Some workflows only inspect a dataset: a source feeds nothing but hooks such as a schema snapshot, so reading the events would be wasted work. The compiler decides this once, per dataset, and records it in the plan.
 
-A source supports it when its spec has a `metadata_only` parameter. An observer or other node says that it does not need events by declaring `reads_events: false` in the `input` of its spec; a spec without the field is assumed to read events. For each dataset, the compiler looks at every node downstream of the source on the graph that applies to that dataset. If all of them declare `reads_events: false`, the dataset goes into the source node's `meta`:
+A source supports it when its spec has a `metadata_only` parameter. A node says that it does not need the data by declaring `reads_data: false` in the `input` of its spec, and a hook by setting `reads_data = False` on its class; a spec or hook without it is assumed to read the data (`augment` and `modify` hooks always are). For each dataset, the compiler looks at every node downstream of the source on the graph that applies to that dataset, and at the `at:` hooks bound to the source or to those nodes. If all of them declare they read no data, the dataset goes into the source node's `meta`:
 
 ```yaml
 - id: read.events
@@ -376,7 +375,7 @@ selects one dataset:
   and the valid range.
 - `run-plan` accepts `--chunk-size` only if it equals the value the plan was
   compiled with.
-- Run-level work cannot be shared by concurrent jobs: observers and `run_end`
+- Run-level work cannot be shared by concurrent jobs: `run_end`
   sinks are rejected at compile time (aggregation belongs to the merge step), and
   a run does not reset the shared histogram and cutflow manifests.
 
@@ -584,10 +583,8 @@ Registries can describe more than analysis operations. Depending on the installe
 - sources
 - transforms
 - sinks
-- observers
 - backends
-- hooks and compile hooks
-- execution modifiers
+- hooks (compile, run, observing and modifying)
 - product handlers
 - functions and constants
 - rendering and reporting capabilities

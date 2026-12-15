@@ -53,7 +53,7 @@ class ExecutionNode:
 
     id: str
     graph_node_id: str
-    role: Literal["source", "transform", "observer", "sink"]
+    role: Literal["source", "transform", "sink"]
     impl: str
 
     inputs: list[PlanInputRef] = field(default_factory=list)

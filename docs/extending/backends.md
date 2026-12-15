@@ -88,22 +88,22 @@ A backend therefore provides the bridge between Flow's representation of computa
 
 ---
 
-## Backends and execution modifiers
+## Backends and modify hooks
 
-Backends and {doc}`execution modifiers <execution-modifiers>` both participate in runtime execution, but have different responsibilities.
+Backends and {doc}`modify hooks <hooks>` bound to a node both participate in runtime execution, but have different responsibilities.
 
 ```{mermaid}
 flowchart LR
     Runtime["<b>Flow runtime</b>"]:::runtime
     Backend["<b>Backend</b><br/>maps work onto infrastructure"]:::capability
-    Modifier["<b>Execution modifier</b><br/>adapts execution behaviour"]:::capability
+    Modifier["<b>Modify hook</b><br/>adapts execution behaviour"]:::capability
     Infra["<b>Execution<br/>infrastructure</b>"]:::runtime
 
     Runtime --> Backend --> Infra
     Modifier -.-> Runtime
 ```
 
-For example, GPU-specific preparation may be implemented as an execution modifier, while the backend remains responsible for mapping and submitting the resulting work to the execution system.
+For example, GPU-specific preparation may be implemented as a `modify` hook, while the backend remains responsible for mapping and submitting the resulting work to the execution system.
 
 Keeping these concerns separate allows execution capabilities to be composed without introducing infrastructure details into the analysis graph.
 
@@ -143,5 +143,5 @@ For related concepts:
 - {doc}`../execution/plan` — the execution representation consumed by the runtime
 - {doc}`../execution/runtime` — runtime orchestration
 - {doc}`../execution/environments` — mapping execution onto computing resources
-- {doc}`execution-modifiers` — adapting runtime execution behaviour
+- {doc}`hooks` — adapting runtime execution behaviour with `modify` hooks
 - {doc}`registries-and-profiles` — making backend capabilities available

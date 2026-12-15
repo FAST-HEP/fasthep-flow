@@ -77,11 +77,6 @@ def stub_unselected_datasets(
 def validate_per_dataset_plan(plan: ExecutionPlan) -> None:
     """Reject run-level work, which concurrent per-partition jobs cannot share."""
     for node in plan.nodes:
-        if node.role == "observer":
-            raise ValueError(
-                f"per-dataset mode does not support observer node {node.id!r}: "
-                "aggregation belongs to the merge step"
-            )
         if node.role == "sink" and node.sink_when == "run_end":
             raise ValueError(
                 f"per-dataset mode does not support the run_end sink {node.id!r}: "

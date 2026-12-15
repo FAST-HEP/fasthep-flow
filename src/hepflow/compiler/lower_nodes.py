@@ -24,7 +24,6 @@ def make_source_node(
     source_cfg = deepcopy(source_cfg)
 
     kind = source_cfg.pop("kind")
-    source_cfg.pop("inspect", None)
     source_cfg.pop("implicit", None)
     stream_type = source_cfg.get("stream_type", "event_stream")
 
@@ -136,30 +135,6 @@ def make_render_stage_node(
         params=params,
         outputs={"artifact": "artifact"},
         meta=_stage_meta(stage, stage_id=stage_id, head={"workflow_op": op}),
-    )
-
-
-def make_inspect_node(
-    *,
-    node_id: str,
-    parent_kind: str,
-    parent_name: str,
-    inspect_cfg: dict[str, Any],
-) -> GraphNode:
-    inspect_cfg = deepcopy(inspect_cfg)
-
-    kind = inspect_cfg.pop("kind")
-    return GraphNode(
-        id=node_id,
-        role="observer",
-        impl=kind,
-        params=inspect_cfg,
-        outputs={"report": "report"},
-        meta={
-            "parent_kind": parent_kind,
-            "parent_name": parent_name,
-            "workflow_kind": kind,
-        },
     )
 
 

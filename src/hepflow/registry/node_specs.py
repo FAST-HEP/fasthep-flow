@@ -10,7 +10,6 @@ from hepflow.registry.loaders import load_object
 _SPEC_CATEGORY = {
     "source": "sources",
     "transform": "transforms",
-    "observer": "observers",
     "sink": "sinks",
 }
 

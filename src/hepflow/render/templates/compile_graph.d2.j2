@@ -25,12 +25,20 @@ classes: {
       stroke-width: 2
     }
   }
-  observer: {
+  hook: {
     shape: rectangle
     style: {
-      fill: "#f3f0ff"
-      stroke: "#7048e8"
-      stroke-width: 2
+      fill: "#fff9db"
+      stroke: "#f08c00"
+      stroke-dash: 3
+      stroke-width: 1
+      font-size: 12
+    }
+  }
+  sidecar: {
+    style: {
+      stroke: "#f08c00"
+      stroke-dash: 3
     }
   }
   stream: {
@@ -76,9 +84,9 @@ d2-legend: {
   label: Sink
   class: sink
   }
-  observer: {
-  label: Observer
-  class: observer
+  hook: {
+  label: Hook (sidecar)
+  class: hook
   }
   a -> b:{
   label: stream
@@ -115,3 +123,12 @@ Type: {{ node.type }}
   class: {{ edge.kind }}
 }
 {% endfor %}
+{% for sidecar in sidecars %}
+{{ sidecar.id | d2_string }}: {
+  label: {{ (sidecar.title ~ " [" ~ sidecar.mode ~ "]") | d2_string }}
+  class: hook
+}
+{% if sidecar.target %}{{ sidecar.id | d2_string }} -> {{ sidecar.target | d2_string }}: {
+  class: sidecar
+}
+{% endif %}{% endfor %}

@@ -17,7 +17,6 @@ from hepflow.model.plan_applicability import (
     resolve_active_input_ref,
 )
 from hepflow.runtime.handlers import (
-    run_observer,
     run_sink,
     run_source,
     run_transform,
@@ -155,20 +154,6 @@ def role_call(
             return result, {}
 
         return call_transform
-
-    if node.role == "observer":
-
-        def call_observer() -> tuple[Any, dict[str, Any]]:
-            result = run_observer(
-                observer_name=node.impl,
-                target=_default_target(inputs),
-                params=node.params,
-                registry_cfg=registry_cfg,
-                ctx=ctx,
-            )
-            return result, {}
-
-        return call_observer
 
     if node.role == "sink":
 

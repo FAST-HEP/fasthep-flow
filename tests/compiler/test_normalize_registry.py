@@ -46,13 +46,6 @@ CASES = [
         {"transforms": {"n": {}}},
         "registry.transforms['n'].spec must be 'module:object'",
     ),
-    ({"observers": "x"}, "registry.observers must be a mapping"),
-    ({"observers": {"": "a:b"}}, "registry.observers keys must be non-empty strings"),
-    (
-        {"observers": {"n": 3}},
-        "registry.observers['n'] must be a mapping with 'spec' and 'impl'",
-    ),
-    ({"observers": {"n": {}}}, "registry.observers['n'].spec must be 'module:object'"),
     ({"render": "x"}, "registry.render must be a mapping"),
     ({"render": {"": "a:b"}}, "registry.render keys must be non-empty strings"),
     (
@@ -157,19 +150,6 @@ CASES = [
         "registry.transforms['n'].impl must be 'module:object'",
     ),
     (
-        {"observers": {"n": {"spec": "a:b"}}},
-        "registry.observers['n'].impl must be 'module:object'",
-    ),
-    (
-        {"observers": {"n": {"spec": "ab", "impl": "a:b"}}},
-        "registry.observers['n'].spec must be 'module:object'",
-    ),
-    ({"observers": {"n": {"impl": "a:b", "spec": "a:b"}}}, "OK"),
-    (
-        {"observers": {"n": {"spec": "a:b", "impl": "ab"}}},
-        "registry.observers['n'].impl must be 'module:object'",
-    ),
-    (
         {"render": {"n": {"spec": "a:b"}}},
         "registry.render['n'].impl must be 'module:object'",
     ),
@@ -269,7 +249,6 @@ def test_normalize_registry_returns_every_section_as_copies():
         "sinks",
         "sources",
         "transforms",
-        "observers",
         "backends",
         "hooks",
         "render",

@@ -90,7 +90,7 @@ def write_plan_artifacts(
         outdir=paths.root,
         normalized=normalized,
     )
-    graph_artifacts = write_graph_artifacts(graph, paths.graph_dir())
+    graph_artifacts = write_graph_artifacts(graph, paths.graph_dir(), hooks=plan.hooks)
     plan_file = paths.compile_file("plan.yaml")
     write_yaml(plan.to_dict(), str(plan_file))
     records.extend(

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from tests.builders import plan_from, scale_doc, source_workflow, stage_doc
+from tests.builders import plan_from, source_workflow, stage_doc
 
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_plan_from_normalized
@@ -30,7 +30,6 @@ def _two_dataset_workflow(
     *,
     per_dataset: bool | None = True,
     stages: list[dict[str, Any]] | None = None,
-    observers: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     partitioning = {"per_dataset": per_dataset}
     return source_workflow(
@@ -38,7 +37,6 @@ def _two_dataset_workflow(
         DATASETS,
         execution={"partitioning": partitioning} if per_dataset is not None else None,
         analysis={"stages": stages} if stages is not None else None,
-        observers=observers,
     )
 
 
@@ -164,19 +162,6 @@ def test_old_mode_numbering_is_unchanged(toy_registry: dict[str, Any]) -> None:
         ("alpha", "0_0"),
         ("alpha", "0_1"),
     ]
-
-
-def test_global_observer_is_rejected_in_per_dataset_mode(
-    toy_registry: dict[str, Any],
-) -> None:
-    workflow = _two_dataset_workflow(
-        toy_registry,
-        stages=[scale_doc("Scale", factor=2)],
-        observers=[{"kind": "toy.observe", "at": ["read.events"]}],
-    )
-
-    with pytest.raises(ValueError, match=r"per-dataset.*aggregation"):
-        plan_from(workflow, dataset="alpha")
 
 
 def test_run_end_sink_is_rejected_in_per_dataset_mode(

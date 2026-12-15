@@ -168,3 +168,78 @@ class ToyAugmentProbe(ToyOrderProbe):
     name = "toy.probe_augment"
     mode = "augment"
     label = "augment"
+
+
+class ToyObserveHook(Hook):
+    """Observe, bound to nodes with ``at:``: records what each node produced."""
+
+    name = "toy.observe"
+    scopes = ("node",)
+    reads_data = False
+
+    def __init__(self, params: Any = None) -> None:
+        super().__init__(params)
+        self.seen: list[dict[str, Any]] = []
+
+    @on("run.after_node")
+    def after(self, *, node: Any, outputs: Any, **_: Any) -> None:
+        keys = sorted(outputs) if isinstance(outputs, dict) else []
+        self.seen.append(
+            {"node": node.id, "type": type(outputs).__name__, "keys": keys}
+        )
+
+    def results(self) -> dict[str, Any]:
+        return {"seen": list(self.seen)}
+
+
+class ToyModifyParams(HookParams):
+    label: str = "A"
+    field: str = ""
+
+
+class ToyModifyHook(Hook):
+    """Modify, bound to a node with ``at:``: adds a field before, a flag after, wraps around."""
+
+    name = "toy.modify"
+    mode = "modify"
+    scopes = ("node",)
+    Params = ToyModifyParams
+
+    def _record(self, ctx: dict[str, Any], event: str) -> None:
+        ctx.setdefault("_modifier_events", []).append(f"{self.params.label}.{event}")
+
+    @on("run.before_node")
+    def before(self, *, inputs: dict[str, Any], ctx: dict[str, Any], **_: Any) -> None:
+        self._record(ctx, "before")
+        stream = dict(inputs["stream"])
+        if self.params.field:
+            stream[self.params.field] = [value + 1 for value in stream["pt"]]
+        inputs["stream"] = stream
+
+    @on("run.around_node")
+    @contextmanager
+    def around(self, *, ctx: dict[str, Any], **_: Any) -> Iterator[None]:
+        self._record(ctx, "around.enter")
+        try:
+            yield
+        finally:
+            self._record(ctx, "around.exit")
+
+    @on("run.after_node")
+    def after(self, *, outputs: dict[str, Any], ctx: dict[str, Any], **_: Any) -> None:
+        self._record(ctx, "after")
+        stream = dict(outputs.get("stream") or {})
+        stream[f"{self.params.label}_after"] = True
+        outputs["stream"] = stream
+
+
+class ToyFailingModify(Hook):
+    """Modify: raises at ``before_node``."""
+
+    name = "toy.fail_before"
+    mode = "modify"
+    scopes = ("node",)
+
+    @on("run.before_node")
+    def before(self, **_: Any) -> None:
+        raise ValueError("before boom")

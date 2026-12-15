@@ -13,6 +13,7 @@ from hepflow.compiler.execution import (
 from hepflow.compiler.normalize_registry import normalize_registry
 from hepflow.compiler.normalize_systematics import normalize_systematics
 from hepflow.compiler.profiles import normalize_profile_names
+from hepflow.compiler.removed_keys import reject_removed_keys
 from hepflow.model.applicability import normalize_node_applicability
 from hepflow.model.defaults import (
     DEFAULT_DATASET_EVENTTYPE,
@@ -41,6 +42,7 @@ def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
             "Top-level 'sinks' is not supported. Attach a writer to an "
             "analysis stage with 'analysis.stages[].write' instead."
         )
+    reject_removed_keys(doc)
     version = str(doc.get("version", "1.0"))
     data = _normalize_data(doc.get("data") or {}, doc.get("datasets"))
 
@@ -58,7 +60,6 @@ def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
     fields = _normalize_fields(doc.get("fields"))
     styles = _normalize_styles(doc.get("styles"))
     outputs = _normalize_outputs(doc.get("outputs"))
-    observers = _normalize_top_level_observers(doc.get("observers"))
     reports = _normalize_reports(doc.get("reports"))
 
     analysis = doc.get("analysis") or {}
@@ -92,7 +93,6 @@ def normalize_workflow(doc: dict[str, Any]) -> dict[str, Any]:
         fields=fields,
         styles=styles,
         outputs=outputs,
-        observers=observers,
         reports=reports,
         analysis=analysis,
         primary_stream=primary_stream,
@@ -326,44 +326,6 @@ def _normalize_outputs(outputs: Any) -> dict[str, dict[str, Any]]:
             "keep": normalized_keep,
         }
     return normalized
-
-
-def _normalize_top_level_observers(observers_raw: Any) -> list[dict[str, Any]]:
-    if observers_raw is None:
-        return []
-    if not isinstance(observers_raw, list):
-        raise ValueError("observers must be a list")
-
-    out: list[dict[str, Any]] = []
-    for idx, observer_raw in enumerate(observers_raw):
-        observer = ensure_mapping(observer_raw, f"observers[{idx}]")
-        kind = observer.get("kind")
-        if not isinstance(kind, str) or not kind.strip():
-            raise ValueError(f"observers[{idx}].kind must be a non-empty string")
-
-        at_raw = observer.get("at")
-        if isinstance(at_raw, str):
-            at = [at_raw]
-        elif isinstance(at_raw, list):
-            at = []
-            for at_idx, item in enumerate(at_raw):
-                if not isinstance(item, str) or not item.strip():
-                    raise ValueError(
-                        f"observers[{idx}].at[{at_idx}] must be a non-empty string"
-                    )
-                at.append(item)
-        else:
-            raise ValueError(f"observers[{idx}].at must be a string or list of strings")
-
-        out.append(
-            {
-                **dict(observer),
-                "kind": kind.strip(),
-                "at": at,
-            }
-        )
-
-    return out
 
 
 def _normalize_analysis_execution(analysis: dict[str, Any]) -> dict[str, Any]:

@@ -48,8 +48,8 @@ Remote roots (`root://`, `https://`) are a backend's job and are refused here.
 `reuse: true` is restart, not a cache. Before running a partition, Flow takes its
 boundary products from the published sets when every boundary product is persisted, the
 manifest's `plan_hash` equals the current plan's, the set validates (payload sizes and
-`sha256`) and the plan has no sink or observer whose side effects a skipped partition
-would lose, and the plan has no execution hooks (a skipped partition skips them). The
+`sha256`) and the plan has no sink whose side effects a skipped partition
+would lose, and the plan has no run hooks (a skipped partition skips them). The
 restored products, their evidence and a consumption record reach the run only when every
 product of the partition can be reused (`summary["persistence"]["consumed"]` lists them).
 Anything else, including a corrupt set, runs the producers.
@@ -62,15 +62,15 @@ The reasons:
 |---|---|
 | `reuse_off` | `reuse` is not enabled |
 | `no_boundary_products` | the partition has no boundary products |
-| `hooks` | the plan has execution hooks (detail: their names) |
-| `sink_or_observer` | the plan has sinks or observers (detail: their node ids) |
+| `hooks` | the plan has run hooks, including observers and modifiers (detail: their names) |
+| `sink` | the plan has sinks (detail: their node ids) |
 | `products_not_all_persisted` | a boundary product is not persisted |
 | `not_published` | no manifest was published for a product |
 | `plan_hash_differs` | the manifest was written for another plan |
 | `identity_differs` | the manifest names another node, output, dataset or kind |
 | `validation_failed` | the set is corrupt or unreadable (detail: the error) |
 
-Hooks, sinks and observers block reuse today because a skipped partition would skip their
+Hooks and sinks block reuse today because a skipped partition would skip their
 effects, and every workflow that loads a required hook (for example a package's dataset-context
 hook) reuses nothing. Treating those effects as products, so reuse and caching share one
 contract, is a separate design, not decided here. Until the semantic plan hash of
@@ -361,7 +361,7 @@ Code that sets or reads the artifact `format` changes in the same stack:
   `reports/schema_validation.py` (`graph/d2.py` has its own render `format` parameter and
   is unaffected);
 - fasthep-carpenter: `sinks/root_tree.py`;
-- fasthep-curator: the observers `branches.py` and `schema_snapshot.py`.
+- fasthep-curator: the hooks `branches.py` and `schema_snapshot.py`.
 
 fasthep-toolbench does not use it (its `format` is a DAS client argument).
 

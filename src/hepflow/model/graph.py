@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 import networkx as nx
 
-Role = Literal["source", "transform", "observer", "sink"]
+Role = Literal["source", "transform", "sink"]
 ExecutionScope = Literal["partition", "global"]
 
 

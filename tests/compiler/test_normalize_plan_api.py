@@ -359,30 +359,32 @@ def test_param_template_default_materializes_in_normalized_and_plan(
     }
 
 
-def test_compile_graph_d2_uses_readable_observer_labels(
+def test_compile_graph_d2_draws_at_hooks_as_sidecars(
     toy_workflow: dict[str, Any],
 ) -> None:
-    workflow = dict(toy_workflow)
-    workflow["observers"] = [
+    graph = lower_workflow_to_graph(normalize_workflow(dict(toy_workflow)))
+    hooks = [
         {
             "kind": "hep.schema_snapshot",
+            "mode": "observe",
+            "scope": "node",
             "at": ["stage.Scale", "write.Scale.0"],
-        }
+        },
+        {"kind": "flow.software", "mode": "observe", "scope": "run", "at": []},
     ]
-    graph = lower_workflow_to_graph(normalize_workflow(workflow))
 
-    graph_d2 = lowered_graph_to_d2(graph)
+    graph_d2 = lowered_graph_to_d2(graph, hooks)
 
-    assert "#### Schema snapshot" in graph_d2
-    assert "Type: hep.schema_snapshot" in graph_d2
-    assert "Target: Scale" in graph_d2
-    assert "observe.hep_schema_snapshot.0.stage_Scale" in graph_d2
-    assert "#### observe.hep_schema_snapshot" not in graph_d2
     assert (
-        '"stage.Scale" -> "observe.hep_schema_snapshot.0.stage_Scale": "observes stream"'
-        in graph_d2
+        '"hook.0.stage.Scale": "hep.schema_snapshot [observe]"'
+        in graph_d2.replace(": {\n  label: ", ": ")
+        or "hep.schema_snapshot [observe]" in graph_d2
     )
-    assert "class: report" in graph_d2
+    assert '"hook.0.stage.Scale" -> "stage.Scale"' in graph_d2
+    assert "flow.software (run) [observe]" in graph_d2
+    assert "observe.hep_schema_snapshot" not in graph_d2
+    assert "class: sidecar" in graph_d2
+    assert lowered_graph_to_d2(graph) == lowered_graph_to_d2(graph, [])
 
 
 def test_public_api_compile_and_run_roundtrip(

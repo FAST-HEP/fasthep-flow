@@ -72,7 +72,7 @@ Instead, it orchestrates capabilities provided through explicit contracts.
 flowchart LR
     Source["<b>Source</b><br/>introduce data"]:::source
     Transform["<b>Transform</b><br/>compute products"]:::transform
-    Observer["<b>Observer</b><br/>inspect"]:::observer
+    Observer["<b>Observe hook</b><br/>inspect"]:::observer
     Sink["<b>Sink</b><br/>produce artifacts"]:::sink
 
     Source --> Transform --> Sink

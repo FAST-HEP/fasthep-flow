@@ -447,9 +447,6 @@ def _default_execution_policy(
             )
         raise ValueError(f"Transform {impl!r} has no execution scope")
 
-    if role == "observer":
-        return ("global", "global", PartitionSpec(mode="none"), "always")
-
     if role == "sink":
         return ("global", "global", PartitionSpec(mode="none"), "always")
 

@@ -377,7 +377,7 @@ Other execution environments may differ in:
 - where workers run
 - how resources are allocated
 - how products are transported or combined
-- which execution modifiers are active
+- which `modify` hooks are active
 
 This separation is what allows workflow semantics and execution infrastructure to evolve independently.
 

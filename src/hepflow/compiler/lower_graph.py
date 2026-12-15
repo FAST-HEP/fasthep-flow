@@ -8,7 +8,6 @@ from typing import Any
 import networkx as nx
 
 from hepflow.compiler.lower_nodes import (
-    make_inspect_node,
     make_render_node,
     make_render_stage_node,
     make_sink_stage_node,
@@ -27,8 +26,7 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
     """Lower a workflow document into an explicit directed graph.
 
     Nodes: sources become reader nodes, joins become join nodes, analysis stages become transform
-    nodes, and a stage's ``inspect``, ``write`` and ``render`` entries become observer and sink
-    nodes attached to it. Top-level observers attach to the nodes they name.
+    nodes, and a stage's ``write`` and ``render`` entries become sink nodes attached to it.
 
     Edges: a stage consumes the stream named in its ``input`` or, without one, the previous
     stage's stream (the first stage takes the first declared source); ``needs`` adds ordering edges.
@@ -74,10 +72,6 @@ def lower_workflow_to_graph(workflow: dict[str, Any]) -> nx.DiGraph:
         pending_edges=lowering.pending_needs_edges,
         stage_nodes=lowering.stage_nodes,
     )
-    _attach_top_level_observers(
-        graph=graph,
-        observer_cfgs=list(workflow.get("observers") or []),
-    )
     if not nx.is_directed_acyclic_graph(graph):
         raise ValueError("Lowered graph contains a cycle")
     return graph
@@ -121,22 +115,6 @@ class _Lowering:
             )
             add_graph_node(graph, source_node)
             self.stream_effective_nodes[source_name] = source_node.id
-
-            for idx, inspect_cfg in enumerate(_as_list(source_cfg.get("inspect"))):
-                inspect_node = make_inspect_node(
-                    node_id=f"inspect.{source_name}.{idx}",
-                    parent_kind="source",
-                    parent_name=source_name,
-                    inspect_cfg=inspect_cfg,
-                )
-                add_graph_node(graph, inspect_node)
-                add_graph_edge(
-                    graph,
-                    source_node.id,
-                    inspect_node.id,
-                    output="stream",
-                    input_name="target",
-                )
         self._insert_projections(sources.keys())
 
     def add_joins(self, joins: dict[str, Any]) -> None:
@@ -355,26 +333,9 @@ class _Lowering:
         )
 
     def _attach_blocks(self, stage: dict[str, Any], stage_node: GraphNode) -> None:
-        """Add the stage's ``inspect``, ``write`` and ``render`` blocks as nodes on it."""
+        """Add the stage's ``write`` and ``render`` blocks as nodes on it."""
         graph = self.graph
         stage_id = stage["id"]
-        for idx, inspect_cfg in enumerate(_as_list(stage.get("inspect"))):
-            inspect_node = make_inspect_node(
-                node_id=f"inspect.{stage_id}.{idx}",
-                parent_kind="stage",
-                parent_name=stage_id,
-                inspect_cfg=inspect_cfg,
-            )
-            _inherit_applicability(inspect_node, stage_node)
-            add_graph_node(graph, inspect_node)
-            add_graph_edge(
-                graph,
-                stage_node.id,
-                inspect_node.id,
-                output=_default_attachment_output(stage_node.outputs),
-                input_name="target",
-            )
-
         for idx, write_cfg in enumerate(_as_list(stage.get("write"))):
             write_stage = write_sidecar_as_sink_stage(
                 node_id=f"write.{stage_id}.{idx}",
@@ -655,59 +616,6 @@ def _resolve_stage_input_reference(
     if reference in stream_effective_nodes:
         return stream_effective_nodes[reference]
     raise ValueError(f"Unknown stage input reference '{reference}'")
-
-
-def _attach_top_level_observers(
-    *,
-    graph: nx.DiGraph,
-    observer_cfgs: list[dict[str, Any]],
-) -> None:
-    for observer_index, observer in enumerate(observer_cfgs):
-        kind = str(observer["kind"])
-        at_list = list(observer.get("at") or [])
-
-        for target_node_id in at_list:
-            if target_node_id not in graph.nodes:
-                raise ValueError(
-                    f"Top-level observer {kind!r} references unknown node '{target_node_id}'"
-                )
-
-            target_payload = graph.nodes[target_node_id]["payload"]
-            output_name = _default_attachment_output(target_payload.outputs)
-            safe_kind = _safe_graph_observer_name(kind)
-            safe_target = _safe_graph_observer_name(target_node_id)
-            observer_node_id = f"observe.{safe_kind}.{observer_index}.{safe_target}"
-
-            params = {
-                key: value
-                for key, value in dict(observer).items()
-                if key not in {"kind", "at"}
-            }
-            params["node_id"] = str(target_node_id)
-
-            observer_node = GraphNode(
-                id=observer_node_id,
-                role="observer",
-                impl=kind,
-                params=params,
-                outputs={"report": "report"},
-                meta={
-                    "observed_node": str(target_node_id),
-                    "inserted_by": "lower_graph",
-                },
-            )
-            add_graph_node(graph, observer_node)
-            add_graph_edge(
-                graph,
-                str(target_node_id),
-                observer_node_id,
-                output=output_name,
-                input_name="target",
-            )
-
-
-def _safe_graph_observer_name(value: str) -> str:
-    return str(value).replace(".", "_").replace("/", "_")
 
 
 def _resolve_attachment_source(

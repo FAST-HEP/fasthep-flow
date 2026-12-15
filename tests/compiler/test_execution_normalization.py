@@ -157,7 +157,7 @@ def test_invalid_global_execution_errors(
         normalize_workflow(workflow)
 
 
-def test_stage_execution_prefer_fallback_modifiers_preserved(
+def test_stage_execution_prefer_fallback_preserved(
     toy_workflow: dict[str, Any],
 ) -> None:
     workflow = with_stage_execution(
@@ -166,7 +166,6 @@ def test_stage_execution_prefer_fallback_modifiers_preserved(
             "prefer": "gpu",
             "fallback": "default",
             "timeout": "10m",
-            "modifiers": ["gpu.preload", "cuda.jit"],
         },
     )
 
@@ -177,35 +176,18 @@ def test_stage_execution_prefer_fallback_modifiers_preserved(
         "prefer": "gpu",
         "fallback": "default",
         "timeout": "10m",
-        "modifiers": [
-            {"name": "gpu.preload", "params": {}},
-            {"name": "cuda.jit", "params": {}},
-        ],
     }
 
 
-def test_stage_execution_expanded_modifiers_preserve_params_and_order(
+def test_stage_execution_modifiers_were_replaced_by_hooks(
     toy_workflow: dict[str, Any],
 ) -> None:
-    workflow = with_stage_execution(
-        toy_workflow,
-        {
-            "modifiers": [
-                {
-                    "name": "gpu.preload",
-                    "params": {"fields": ["Jet_Pt", "Jet_Eta"]},
-                },
-                {"name": "cuda.jit", "params": {"mode": "eager"}},
-            ]
-        },
-    )
+    workflow = with_stage_execution(toy_workflow, {"modifiers": ["gpu.preload"]})
 
-    normalized = normalize_workflow(workflow)
-
-    assert normalized["analysis"]["stages"][0]["execution"]["modifiers"] == [
-        {"name": "gpu.preload", "params": {"fields": ["Jet_Pt", "Jet_Eta"]}},
-        {"name": "cuda.jit", "params": {"mode": "eager"}},
-    ]
+    with pytest.raises(
+        ValueError, match=r"'execution\.modifiers' was replaced by 'hooks'"
+    ):
+        normalize_workflow(workflow)
 
 
 def test_stage_execution_require_preserved(toy_workflow: dict[str, Any]) -> None:
@@ -218,7 +200,6 @@ def test_stage_execution_require_preserved(toy_workflow: dict[str, Any]) -> None
         "prefer": None,
         "fallback": None,
         "timeout": None,
-        "modifiers": [],
     }
 
 
@@ -268,27 +249,6 @@ def test_implicit_default_pool_from_config_workers(
             {"require": "gpu", "prefer": "default"},
             "stage execution cannot define both require and prefer",
         ),
-        ({"modifiers": "gpu.preload"}, "stage execution.modifiers must be a list"),
-        (
-            {"modifiers": [1]},
-            r"stage execution\.modifiers\[0\] must be a string or mapping",
-        ),
-        (
-            {"modifiers": [{"params": {}}]},
-            r"stage execution\.modifiers\[0\] mapping must define name",
-        ),
-        (
-            {"modifiers": [{"name": 1}]},
-            r"stage execution\.modifiers\[0\]\.name must be a non-empty string",
-        ),
-        (
-            {"modifiers": [{"name": "gpu.preload", "params": []}]},
-            r"stage execution\.modifiers\[0\]\.params must be a mapping",
-        ),
-        (
-            {"modifiers": ["gpu.preload", {"name": "gpu.preload"}]},
-            "stage execution.modifiers contains duplicate modifier 'gpu.preload'",
-        ),
         ({"timeout": []}, "stage execution.timeout must be a string or integer"),
     ],
 )
@@ -328,7 +288,7 @@ def test_execution_metadata_propagates_to_plan(
                 "config": {"workers": 100, "walltime": "02:00:00"},
             },
         },
-        {"prefer": "gpu", "fallback": "default", "modifiers": ["gpu.preload"]},
+        {"prefer": "gpu", "fallback": "default"},
     )
     workflow_path = tmp_path / "workflow.yaml"
     write_yaml(workflow, workflow_path)
@@ -350,5 +310,4 @@ def test_execution_metadata_propagates_to_plan(
         "prefer": "gpu",
         "fallback": "default",
         "timeout": None,
-        "modifiers": [{"name": "gpu.preload", "params": {}}],
     }

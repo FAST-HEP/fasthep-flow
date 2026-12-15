@@ -1,4 +1,4 @@
-"""One bound hook (or execution modifier): its handlers, order, mode and error policy."""
+"""One bound hook: its handlers, order, mode and error policy."""
 
 from __future__ import annotations
 
@@ -18,9 +18,7 @@ log = logging.getLogger(__name__)
 #: At one event ``modify`` runs before ``augment`` before ``observe``.
 MODE_RANK = {"modify": 0, "augment": 1, "observe": 2}
 
-#: Hooks run before execution modifiers.
 HOOK_ORDER = 100
-MODIFIER_ORDER = 300
 
 
 class HookDispatchError(RuntimeError):
@@ -46,7 +44,7 @@ class HookDispatchError(RuntimeError):
 
 @dataclass(slots=True)
 class HookBinding:
-    """One hook (or execution modifier) with the events it answers to."""
+    """One hook with the events it answers to."""
 
     hook: Any
     events: set[str]
@@ -134,7 +132,6 @@ def handlers_for(hook: Any, events: set[str]) -> dict[str, list[Callable[..., An
 __all__ = [
     "HOOK_ORDER",
     "MODE_RANK",
-    "MODIFIER_ORDER",
     "HookBinding",
     "HookDispatchError",
     "handlers_for",

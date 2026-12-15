@@ -26,7 +26,7 @@ flowchart LR
 
 Unlike a transform, a sink normally terminates a path rather than producing another product for downstream analysis operations.
 
-Sinks use the same {doc}`specification and implementation model <operations-and-specs>` as sources, transforms, and observers.
+Sinks use the same {doc}`specification and implementation model <operations-and-specs>` as sources and transforms.
 This page focuses on what is distinctive about their role in a workflow.
 
 ```{note}
@@ -273,7 +273,7 @@ continue through the analysis graph.
 
 ## Extending Flow with sinks
 
-Sinks are registered extensions just like sources, transforms, and observers.
+Sinks are registered extensions just like sources and transforms.
 
 Once provided by an active profile, a workflow can use the registered sink through `write`:
 
@@ -295,12 +295,11 @@ Sinks define output boundaries in the runtime data-flow graph.
 
 The remaining extension mechanisms act at different points in the workflow lifecycle:
 
-- {doc}`hooks` extend the compilation process
-- {doc}`execution-modifiers` adapt runtime preparation or execution behaviour
+- {doc}`hooks` extend compilation, inspect products at workflow points and adapt runtime preparation or execution behaviour
 
 For related concepts:
 
 - {doc}`operations-and-specs` — the common data-flow operation contract
 - {doc}`transforms` — product-to-product computation
-- {doc}`observers` — inspecting workflow products
+- {doc}`hooks` — inspecting workflow products with `observe` hooks
 - {doc}`../execution/plan` — how sinks appear in the compiled plan

@@ -528,11 +528,11 @@ The set of hooks is resolved during compilation and recorded in the plan.
 
 ---
 
-## Execution modifiers
+## Modify hooks
 
 Some execution environments require behaviour that affects how operations are executed without changing the operation itself.
 
-Flow supports registered execution modifiers for this purpose.
+Flow supports `modify` hooks bound to a node (`scope: node`, `at:`) for this purpose; see {doc}`../extending/hooks`.
 
 Examples may include:
 
@@ -545,12 +545,9 @@ Examples may include:
 For example, an extension might provide capabilities such as:
 
 ```yaml
-execution_modifiers:
-  gpu.preload:
-    impl: ...
-
-  cuda.jit:
-    impl: ...
+hooks:
+  - {kind: gpu.preload, scope: node, at: [stage.Selection]}
+  - {kind: cuda.jit, scope: node, at: [stage.Selection]}
 ```
 
 The important distinction is that these modify **execution behaviour**, not workflow semantics.

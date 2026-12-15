@@ -6,8 +6,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import yaml
 
 from hepflow.compiler.hook_bindings import resolve_hook_bindings
+from hepflow.model.hooks import Hook, HookParams
+from hepflow.runtime.hooks.loaders import validate_hook_params
 from hepflow.runtime.hooks.manager import HookDispatchError, HookManager
 
 _T = "tests.toy_components.hooks"
@@ -128,3 +131,18 @@ def test_usage_summary_reports_mode_scope_and_errors() -> None:
     )
     assert "errors" in broken
     assert (probe["mode"], "errors" in probe) == ("modify", False)
+
+
+class _Tupled(HookParams):
+    fields: tuple[str, ...] = ()
+
+
+class _TupledHook(Hook):
+    Params = _Tupled
+
+
+def test_resolved_params_are_plain_data_a_plan_can_write() -> None:
+    params = validate_hook_params(_TupledHook, "toy.tupled", {"fields": ["a", "b"]})
+
+    assert params == {"fields": ["a", "b"]}
+    assert yaml.safe_dump(params)

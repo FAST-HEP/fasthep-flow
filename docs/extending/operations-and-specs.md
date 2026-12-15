@@ -2,7 +2,7 @@
 
 Operations are the executable building blocks of a Flow workflow.
 
-Sources, transforms, observers, and sinks have different roles in the workflow graph, but share a common principle:
+Sources, transforms, and sinks have different roles in the workflow graph, but share a common principle:
 
 ```{mermaid}
 flowchart LR
@@ -584,7 +584,6 @@ The common operation model is specialised by the role an operation plays in the 
 |---|---|
 | {doc}`sources` | external data → product |
 | {doc}`transforms` | product → product |
-| {doc}`observers` | inspect products or execution without becoming part of the main transformation path |
 | {doc}`sinks` | product → external output or artifact |
 
 The role-specific pages focus on what is distinctive about each operation rather than repeating the common spec/implementation model described here.
@@ -615,12 +614,12 @@ implementation
 
 Other extension points are still evolving.
 
-Execution modifiers are currently registered by implementation:
+Hooks are registered by implementation (the class declares its events, mode and parameters):
 
 ```yaml
-execution_modifiers:
+hooks:
   gpu.preload:
-    impl: fasthep_carpenter.runtime.modifiers.gpu_preload:GPUPreloadModifier
+    impl: fasthep_carpenter.hooks.gpu_preload:GPUPreload
 ```
 
 and backends similarly expose their implementations:
@@ -646,7 +645,7 @@ Flow's other extension points use the same registry/profile architecture, but th
 The goal is the same: make behaviour that Flow must reason about explicit rather than hiding it inside implementation code.
 ```
 
-See {doc}`hooks`, {doc}`execution-modifiers`, and {doc}`backends` for their respective lifecycle roles.
+See {doc}`hooks` and {doc}`backends` for their respective lifecycle roles.
 
 ---
 
@@ -696,13 +695,11 @@ For role-specific contracts:
 
 - {doc}`sources`
 - {doc}`transforms`
-- {doc}`observers`
 - {doc}`sinks`
 
 Other extension points are described in:
 
 - {doc}`hooks`
-- {doc}`execution-modifiers`
 - {doc}`backends`
 
 For step-by-step examples of implementing custom capabilities, see the FAST-HEP workshop.
