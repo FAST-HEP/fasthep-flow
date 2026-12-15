@@ -14,6 +14,7 @@ from hepflow.compiler.hooks.model import (
     ParamCompileHookContext,
 )
 from hepflow.model.component_spec import RuntimeComponentSpec
+from hepflow.model.graph import GraphNode
 from hepflow.model.plan import ExecutionNode, ExecutionPlan
 from hepflow.runtime.hooks.bindings import MODE_RANK, handlers_for
 from hepflow.runtime.hooks.loaders import (
@@ -257,7 +258,7 @@ def run_single_parameter_hook(
 
 def run_node_compile_hooks(
     *,
-    node: ExecutionNode,
+    node: ExecutionNode | GraphNode,
     spec: RuntimeComponentSpec,
     registry: dict[str, Any],
     context: ParamCompileHookContext,

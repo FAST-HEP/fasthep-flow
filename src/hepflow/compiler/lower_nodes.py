@@ -4,10 +4,6 @@ from copy import deepcopy
 from typing import Any
 
 from hepflow.compiler.execution import normalize_stage_execution
-from hepflow.compiler.hist_params import (
-    canonicalize_hist_params,
-    infer_render_axes_from_hist,
-)
 from hepflow.compiler.spec_resolver import SpecResolver
 from hepflow.compiler.styles import (
     deep_merge,
@@ -68,8 +64,6 @@ def make_stage_node(stage: dict[str, Any], *, specs: SpecResolver) -> GraphNode:
     stage_id = stage["id"]
     op = stage["op"]
     params = deepcopy(stage.get("params", {}))
-    if op == "hep.hist":
-        params = canonicalize_hist_params(params)
 
     return GraphNode(
         id=f"stage.{stage_id}",
@@ -221,8 +215,6 @@ def make_render_node(
     stage_id: str,
     render_cfg: dict[str, Any],
     style_defs: dict[str, dict[str, Any]],
-    attached_stage_impl: str | None = None,
-    attached_stage_params: dict[str, Any] | None = None,
 ) -> GraphNode:
     render_cfg = deepcopy(render_cfg)
 
@@ -237,11 +229,6 @@ def make_render_node(
 
     resolved_style = resolve_style_ref(style_ref, style_defs)
     resolved_style = resolve_style_tree(resolved_style, style_defs)
-    if attached_stage_impl == "hep.hist":
-        resolved_style = infer_render_axes_from_hist(
-            resolved_style,
-            dict(attached_stage_params or {}),
-        )
 
     render_op = resolved_style.get("op")
     if not isinstance(render_op, str) or not render_op.strip():

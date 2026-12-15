@@ -5,7 +5,11 @@ from typing import Any, cast
 import networkx as nx
 
 from hepflow.build_layout import validate_build_relative_path
-from hepflow.compiler.compile_hooks import counting_hook_names, run_param_compile_hooks
+from hepflow.compiler.compile_hooks import (
+    counting_hook_names,
+    run_graph_node_hooks,
+    run_param_compile_hooks,
+)
 from hepflow.compiler.component_defaults import apply_component_param_defaults
 from hepflow.compiler.context import CompileContext
 from hepflow.compiler.execution import (
@@ -229,6 +233,11 @@ def build_plan_from_normalized(
         execution["pools"],
     )
     graph = lower_workflow_to_graph(normalized)
+    run_graph_node_hooks(
+        graph,
+        registry_cfg=dict(view.registry or {}),
+        compile_context=CompileContext.from_normalized(normalized),
+    )
     apply_inline_variation_branches_to_graph(graph, normalized)
     plan = build_execution_plan(
         graph,

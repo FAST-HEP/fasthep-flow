@@ -202,7 +202,28 @@ class Canonicalise(Hook):
         return {"tag": self.params.tag}
 
 
+class ReadProducerParams(HookParams):
+    stage: str
+
+
+class ReadProducer(Hook):
+    """A ``compile.node`` hook that copies a parameter of its producer, which has already run."""
+
+    name = "toy.read_producer"
+    mode = "modify"
+    scopes = ("node",)
+    Params = ReadProducerParams
+
+    @on("compile.node")
+    def read(self, *, node: Any, spec: Any, context: Any) -> dict[str, Any]:
+        del spec
+        producer = context.graph_nodes[f"stage.{self.params.stage}"]
+        node.params["plain"] = list(producer.params["plain"])
+        return {"from": producer.id}
+
+
 TOY_KINDS = {
+    "toy.read_producer": "ReadProducer",
     "toy.canonicalise": "Canonicalise",
     "toy.dataset_metadata": "DatasetMetadata",
     "toy.silent": "Silent",

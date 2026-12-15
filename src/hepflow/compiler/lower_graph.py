@@ -408,8 +408,6 @@ class _Lowering:
                 stage_id=stage_id,
                 render_cfg=render_cfg,
                 style_defs=self.style_defs,
-                attached_stage_impl=stage_node.impl,
-                attached_stage_params=stage_node.params,
             )
             _inherit_applicability(render_node, stage_node)
             add_graph_node(graph, render_node)

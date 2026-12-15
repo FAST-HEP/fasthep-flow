@@ -160,6 +160,12 @@ TOY_NODE_HOOK_SPEC = {
     "hooks": [{"name": "toy.canonicalise", "tag": "t"}],
 }
 
+TOY_READS_PRODUCER_SPEC = {
+    **TOY_FIELD_GLOB_SPEC,
+    "name": "toy.reads_producer",
+    "hooks": [{"name": "toy.read_producer", "stage": "First"}],
+}
+
 TOY_BAD_OPTION_NODE_HOOK_SPEC = {
     **TOY_FIELD_GLOB_SPEC,
     "name": "toy.node_hooked",

@@ -10,4 +10,5 @@ This section will document Flow's internal architecture for developers working o
 :maxdepth: 1
 
 sibling-contract
+splitting-domain-logic
 ```

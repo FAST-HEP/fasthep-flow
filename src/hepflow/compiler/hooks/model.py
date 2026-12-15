@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -22,6 +23,9 @@ class ParamCompileHookContext:
     input_stream_fields: tuple[str, ...] = ()
     workflow_dir: str | None = None
     project_root: str | None = None
+    #: Every node of the lowered graph by id, for a node hook that reads its producer; hooks
+    #: change only the node they are called for.
+    graph_nodes: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)

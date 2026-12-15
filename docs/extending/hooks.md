@@ -148,7 +148,7 @@ Compile hooks are the same `Hook` classes as run hooks, with these events:
 | `compile.after_datasets` | once the datasets are known, before the compile report | `ctx` (a `CompileHookContext`) | `hooks:` |
 | `compile.after_compile` | after the plan and the graph artifacts are written | `ctx` | `hooks:` |
 | `compile.param` | for a component parameter that lists the hook | `value`, `context`, `param_name`, `spec_name` | the component spec |
-| `compile.node` | for each node of a component whose spec lists the hook, after its parameter hooks | `node`, `spec`, `context` | the component spec |
+| `compile.node` | for each node of a component whose spec lists the hook, once the workflow is lowered to a graph, before its parameter hooks | `node`, `spec`, `context` | the component spec |
 
 A phase hook (`after_datasets`, `after_compile`) returns a mapping of artifact names to data (or `None`); Flow writes each artifact as `compile/<name>.json` and lists it, with its hash, in the compile records. `ctx.artifacts` holds the artifacts of earlier hooks and of Flow. A hook that produces `dataset_metadata` declares it with `provides_artifacts = ("dataset_metadata",)`, so a per-dataset compile knows that a hook may supply event counts the dataset record lacks (see "Compile hooks and event counts in a unit" in the compilation guide).
 
@@ -214,7 +214,7 @@ params:
 
 A parameter hook (event `compile.param`, mode `modify`) returns a `CompileHookResult(value, provenance)`; Flow records the provenance under `nodes[].meta.param_hooks.<parameter>`. The built-in ones are `flow.expand_field_glob`, `flow.load_mapping` and `flow.expand_mapping_matrix`. Parameter hooks should be pure: they transform the value they are given and read only the provided context.
 
-A node hook (event `compile.node`) acts on a whole node. A component spec lists them under a top-level `hooks:`; each runs after the parameter hooks, may change `node.params`, and its returned mapping (or `None`) is recorded under `nodes[].meta.node_hooks`. This is the entry point for node-level canonicalisation, defaults and workflow-language rewrites.
+A node hook (event `compile.node`) acts on a whole node. A component spec lists them under a top-level `hooks:`; each runs once, when the workflow has been lowered to a graph and before the parameter hooks, so later steps see the params it sets. Nodes are visited producers first, and `context.graph_nodes` maps every node id to its node, so a hook can read (never change) its producers, whose own node hooks have finished. A hook may change `node.params` of its own node; its returned mapping (or `None`) is recorded under `nodes[].meta.node_hooks`. This is the entry point for node-level canonicalisation, defaults and workflow-language rewrites; see {doc}`../developer/splitting-domain-logic`.
 
 Parameter compile hooks receive a `ParamCompileHookContext` with `workflow_dir` (the directory of the entry workflow) and `project_root` (the root that relative input paths resolve against, see {doc}`../authoring/paths`). A hook that reads a file named in a parameter resolves it with `hepflow.compiler.input_paths.resolve_input_path`, as `flow.load_mapping` does: it applies the root rules, hashes the file, and returns the declared text, resolved path, sha256 and size to record in the provenance.
 
