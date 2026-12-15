@@ -1,6 +1,6 @@
 # Hooks
 
-A hook is a sidecar that reacts to lifecycle events: timing, memory, warnings and errors of a run, or dataset metadata and diagnostics while the workflow is compiled. It is not part of the workflow graph. Hooks are the one extension point for lifecycle behaviour; they are being extended to replace observers and execution modifiers (see {doc}`observers` and {doc}`execution-modifiers`, which still work as described there).
+A hook is a sidecar that reacts to lifecycle events: timing, memory, warnings and errors of a run, or dataset metadata and diagnostics while the workflow is compiled. It is not part of the workflow graph. Hooks are the one extension point for lifecycle behaviour: they also do the work that observers and execution modifiers did, bound to workflow nodes with `at:` (see "Hooks on nodes" below).
 
 ```{note}
 Hooks have two phases today: `compile.<event>` (while Flow builds the plan) and `run.<event>` (while it runs). The name `post.*` (after the run, on persisted products) is reserved and is rejected with a "not implemented yet" message.
@@ -73,6 +73,10 @@ def tick(*, partition, ctx):
 ### Parameters
 
 `Params` is an optional subclass of `HookParams` (a `msgspec.Struct`) that declares the parameters, their types and their defaults. A field without a default is a required parameter; a field with a default is optional. Unknown keys are an error. A hook that accepts free-form input says so with an explicit field, for example `extra: dict[str, Any] = {}`; a hook with a required parameter cannot be built without `params:`. Flow validates a binding's `params:` at compile time and writes the resolved values (defaults filled in) to the plan. An unknown or mistyped parameter is an error that names the hook and the parameter. A hook without `Params` takes no parameters. The hook receives the validated object as `self.params`.
+
+### Reading no data
+
+A hook sets `reads_data = False` (or `@hook(reads_data=False)`) when it looks at the structure or metadata of the node it is bound to and never at its data, as a schema snapshot does. The default is `True`. When every consumer of a source, and every hook bound to it or to a node downstream of it, declares that it reads no data, the compiler lets the source read the dataset's metadata only (see "Sources that read metadata only" in {doc}`../execution/compilation`). Only an `observe` hook can skip the data; a `modify` or `augment` hook is always assumed to read it.
 
 ### Context symbols
 
@@ -222,7 +226,68 @@ Parameter compile hooks receive a `ParamCompileHookContext` with `workflow_dir` 
 The old `compile_hooks:` registry section is gone. A registry or profile that still has it fails with a message pointing at `registry.hooks` and `hooks:`.
 ```
 
-Compile hooks can inspect external state, so they affect the information a plan is built from. Make planner-relevant results explicit in the artifacts and the plan rather than leaving decisions inside side effects. A compile hook fits behaviour that works on the workflow *while it is being compiled*; if it inspects products during execution, use an {doc}`observer <observers>`; if it consumes a runtime product to produce an output, use a {doc}`sink <sinks>`; if it changes how the compiled workflow executes, use an {doc}`execution modifier <execution-modifiers>`.
+Compile hooks can inspect external state, so they affect the information a plan is built from. Make planner-relevant results explicit in the artifacts and the plan rather than leaving decisions inside side effects. A compile hook fits behaviour that works on the workflow *while it is being compiled*; if it inspects products during execution, bind an `observe` hook to the node (below); if it consumes a runtime product to produce an output, use a {doc}`sink <sinks>`; if it changes how the compiled workflow executes, bind a `modify` hook to the node.
+
+---
+
+## Hooks on nodes
+
+Observers and execution modifiers are hooks bound to nodes with `scope: node` and `at:`. The graph holds only the data flow: sources, transforms and sinks. A hook is never a node.
+
+```{mermaid}
+flowchart LR
+    Source["<b>read.events</b>"]:::source
+    Selection["<b>stage.TriggerSelection</b>"]:::transform
+    Next["<b>Downstream operations</b>"]:::transform
+
+    Before["<b>Schema snapshot</b><br/>observe"]:::observer
+    After["<b>Schema snapshot</b><br/>observe"]:::observer
+
+    Source --> Selection --> Next
+
+    Source -.-> Before
+    Selection -.-> After
+```
+
+### Observing
+
+An `observe` hook inspects a product at one or more workflow points without becoming part of the main transformation path: diagnostics, schema inspection, validation, monitoring, metadata. It receives the node's `outputs` in `run.after_node` and may write artifacts (a schema snapshot writes a report file); what it writes does not become a product downstream transforms can consume. If downstream operations need the result, a transform is the right abstraction.
+
+```yaml
+hooks:
+  - kind: hep.schema_snapshot
+    scope: node
+    at: [read.events, stage.TriggerSelection]
+    params: {out: schema}
+```
+
+`at:` names compiled nodes (`read.<source>`, `stage.<id>`, `write.<id>.<n>`, `render.<id>`); patterns such as `stage.*` work, and an `at:` that matches no node fails the compile naming the hook. The same hook can inspect a product at several stages of its evolution, and comparing the snapshots before and after `TriggerSelection` makes changes to the event stream visible without touching the analysis path. A failing `observe` hook warns and the run continues; `on_error: fail` makes it stop the run.
+
+The old keys `observers:`, `inspect:` on a source or a stage, and the registry section `observers` were removed. A workflow that still has them fails with a message naming `hooks:`.
+
+### Modifying
+
+A `modify` hook acts on how the compiled workflow is executed, not on the computation: preparing data for an accelerator, compiling code for a device, initialising runtime state, adapting products for an environment. It changes `inputs` (before the node), `outputs` (after it) or wraps the node (`run.around_node`). Bind it to the stage it adapts:
+
+```yaml
+registry:
+  hooks:
+    gpu.preload:
+      impl: fasthep_carpenter.hooks.gpu_preload:GPUPreload
+hooks:
+  - kind: gpu.preload
+    scope: node
+    at: [stage.Selection]
+    params: {fields: [Jet_Pt, Jet_Eta]}
+```
+
+`fasthep-carpenter` provides `gpu.preload` (prepare or preload data for GPU execution) and `cuda.jit` (just-in-time compilation for CUDA). Neither is a scientific transformation, so neither is a graph node: the workflow stays `source → transform → sink` and the hooks sit beside it.
+
+The old key `execution.modifiers` on a stage and the registry section `execution_modifiers` were removed.
+
+### Hooks in the graph view
+
+`compile/graph/graph.d2` draws every `at:` hook as a dashed sidecar next to its node, labelled with the hook name and its mode, and run-wide hooks as unconnected sidecars. The sidecars come from `plan.hooks`; they are not graph nodes, are not in `graph.json`, and do not change the plan hash.
 
 ---
 
@@ -248,7 +313,5 @@ There are three channels:
 
 ## Where next?
 
-- {doc}`observers`: inspecting products at workflow points (to be folded into hooks)
-- {doc}`execution-modifiers`: changing how a plan is executed
 - {doc}`../execution/compilation`: the compilation pipeline and the plan it produces
 - {doc}`registries-and-profiles`: making hooks available to workflows

@@ -25,8 +25,8 @@ can be checked against its consumers.
 Names reached through strings are part of the contract too and are not seen by the import check:
 
 - the registry sections Flow reads, `hepflow.registry.defaults.REGISTRY_SECTIONS`:
-  `functions`, `constants`, `sinks`, `sources`, `observers`, `transforms`, `backends`, `hooks`,
-  `render`, `progress_sinks`, `report_templates`, `execution_modifiers`, `product_handlers`, `resource_kinds`;
+  `functions`, `constants`, `sinks`, `sources`, `transforms`, `backends`, `hooks`,
+  `render`, `progress_sinks`, `report_templates`, `product_handlers`, `resource_kinds`;
 - the `module:attr` entries of those sections in profiles and registries (`spec` and `impl`), see
   [](../extending/registries-and-profiles.md);
 - the keys of a component spec (`RuntimeComponentSpec`), see [](../extending/operations-and-specs.md).

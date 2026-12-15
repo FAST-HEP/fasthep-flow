@@ -25,11 +25,11 @@ flowchart LR
     Infra["<b>Computing resources</b>"]:::capability
 
     Hook["<b>Compile hook</b>"]:::capability
-    Modifier["<b>Execution modifier</b>"]:::capability
+    Modifier["<b>Modify hook</b>"]:::capability
 
     Source["<b>Source</b>"]:::source
     Transform["<b>Transform</b>"]:::transform
-    Observer["<b>Observer</b>"]:::observer
+    Observer["<b>Observe hook</b>"]:::observer
     Sink["<b>Sink</b>"]:::sink
 
     Workflow --> Compile --> Plan --> Runtime --> Backend --> Infra
@@ -47,13 +47,11 @@ The main extension points are:
 |---|---|
 | {doc}`sources` | introduce data into the workflow |
 | {doc}`transforms` | consume and produce workflow products |
-| {doc}`observers` | inspect products without becoming part of the main transformation path |
 | {doc}`sinks` | consume products and produce artifacts or external outputs |
-| {doc}`execution-modifiers` | adapt runtime execution behaviour |
-| {doc}`hooks` | sidecars on compile and run events: metadata, timing, memory, warnings, errors, context |
+| {doc}`hooks` | sidecars on compile and run events, or bound to nodes: metadata, timing, memory, inspection (observe), execution adaptation (modify), context |
 | {doc}`backends` | map executable work onto computing infrastructure |
 
-The first four participate directly in the executable workflow graph. Compile hooks, execution modifiers, and backends extend the surrounding compilation and execution machinery.
+The first three participate directly in the executable workflow graph. Hooks (including observers and execution adaptation) and backends extend the surrounding compilation and execution machinery.
 
 ```{note}
 Not every extension point has exactly the same contract.
@@ -215,17 +213,17 @@ Does it introduce data?
 Does it compute or transform a workflow product?
     → transform
 
-Does it inspect workflow products or execution?
-    → observer
-
 Does it consume products to produce an artifact or external output?
     → sink
 
 Does it inspect or augment compilation?
     → compile hook
 
+Does it inspect a product at a workflow point?
+    → observe hook bound to the node
+
 Does it modify runtime preparation or execution behaviour?
-    → execution modifier
+    → modify hook bound to the node
 
 Does it map executable work onto an execution system?
     → backend
@@ -264,9 +262,7 @@ The individual extension points are documented in:
 
 - {doc}`sources`
 - {doc}`transforms`
-- {doc}`observers`
 - {doc}`sinks`
-- {doc}`execution-modifiers`
 - {doc}`hooks`
 - {doc}`backends`
 
@@ -278,9 +274,7 @@ operations-and-specs
 registries-and-profiles
 sources
 transforms
-observers
 sinks
-execution-modifiers
 hooks
 backends
 ```

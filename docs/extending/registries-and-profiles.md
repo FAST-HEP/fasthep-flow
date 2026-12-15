@@ -55,11 +55,9 @@ registry:
     ...
   transforms:
     ...
-  observers:
-    ...
   sinks:
     ...
-  execution_modifiers:
+  hooks:
     ...
   backends:
     ...
@@ -428,10 +426,8 @@ Continue with:
 
 - {doc}`sources` for introducing data into a workflow
 - {doc}`transforms` for product-to-product computation
-- {doc}`observers` for inspection and diagnostics
 - {doc}`sinks` for producing outputs and artifacts
-- {doc}`hooks` for extending compilation
-- {doc}`execution-modifiers` for adapting runtime execution
+- {doc}`hooks` for extending compilation, inspecting products and adapting runtime execution
 - {doc}`backends` for mapping execution onto computing infrastructure
 
-For the common operation contract behind sources, transforms, observers, and sinks, see {doc}`operations-and-specs`.
+For the common operation contract behind sources, transforms, and sinks, see {doc}`operations-and-specs`.

@@ -213,7 +213,7 @@ This same mechanism allows another package to provide a different source without
 ### Workflows without sources
 
 A workflow that never reads events needs no source: one that only runs transforms with no stream input
-(for example curator's schema operations), observers, writers and renderers of their products.
+(for example curator's schema operations), hooks, writers and renderers of their products.
 Write `sources: {}`, or leave `sources` out.
 
 ```yaml
@@ -506,7 +506,7 @@ work.
 
 ## A common extension model
 
-Sources, transforms, observers, and sinks all follow the same underlying idea: the workflow refers to capabilities through contracts rather than embedding their implementations.
+Sources, transforms, sinks and hooks all follow the same underlying idea: the workflow refers to capabilities through contracts rather than embedding their implementations.
 
 A useful way to think about a workflow is:
 

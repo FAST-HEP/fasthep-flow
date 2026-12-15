@@ -399,17 +399,14 @@ For example, accelerator execution may require:
 
 These concerns do not necessarily require a different scientific operation.
 
-Execution modifiers provide an extension point for changing runtime preparation while preserving the operation's workflow semantics.
+`modify` hooks bound to a node provide an extension point for changing runtime preparation while preserving the operation's workflow semantics.
 
 For example, a registry may provide capabilities such as:
 
 ```yaml
-execution_modifiers:
-  gpu.preload:
-    impl: ...
-
-  cuda.jit:
-    impl: ...
+hooks:
+  - {kind: gpu.preload, scope: node, at: [stage.Selection]}
+  - {kind: cuda.jit, scope: node, at: [stage.Selection]}
 ```
 
 This is particularly useful for experimenting with new computing technologies.
