@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
+from hepflow.model.hook_events import run_bindings
 from hepflow.model.io import is_uri
 from hepflow.model.persistence import (
     PersistenceCapability,
@@ -70,7 +71,7 @@ def provisional_plan_hash(plan: ExecutionPlan) -> str:
             "execution": {
                 key: plan.execution.get(key) for key in ("partitioning", "file_access")
             },
-            "hooks": plan.hooks,
+            "hooks": run_bindings(plan.hooks),
         },
         sort_keys=True,
         default=str,

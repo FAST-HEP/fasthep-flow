@@ -180,7 +180,7 @@ def test_file_backed_mapping_param_materializes_in_normalized_and_plan(
     )
     assert normalized["analysis"]["stages"][0]["params"]["config"] == "config.yaml"
     assert plan.get_node("stage.Config").params["config"] == payload
-    hook = plan.get_node("stage.Config").meta["compile_hooks"]["config"][0]
+    hook = plan.get_node("stage.Config").meta["param_hooks"]["config"][0]
     assert hook["hook"] == "flow.load_mapping"
     assert hook["input"] == "config.yaml"
     assert hook["output_kind"] == "mapping"

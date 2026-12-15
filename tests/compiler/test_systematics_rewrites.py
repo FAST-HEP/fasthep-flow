@@ -13,7 +13,6 @@ from typing import Any
 import pytest
 
 from hepflow.compiler.hooks.expand_mapping_matrix import expand_mapping_matrix
-from hepflow.compiler.hooks.model import ParamCompileHookContext
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.systematics import expand_systematics
 
@@ -204,8 +203,6 @@ def test_hook_list_templates_are_validated(entry: dict[str, Any], message: str) 
     with pytest.raises(ValueError, match=message):
         expand_mapping_matrix(
             value=[{"name": "plain"}, entry],
-            options={},
-            context=ParamCompileHookContext(),
         )
 
 
@@ -218,8 +215,6 @@ def test_hook_list_templates_reach_nested_values_and_keys() -> None:
                 "matrix": {"i": ["a", "b"]},
             }
         ],
-        options={},
-        context=ParamCompileHookContext(),
     )
 
     assert result.value == [

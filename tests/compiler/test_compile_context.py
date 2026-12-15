@@ -14,6 +14,7 @@ from hepflow.compiler.hooks.runner import run_parameter_hook_chains_for_node
 from hepflow.compiler.normalize import normalize_workflow
 from hepflow.compiler.plan import build_plan_context, build_plan_from_normalized
 from hepflow.model.component_spec import RuntimeComponentSpec
+from hepflow.model.hooks import Hook, on
 from hepflow.model.plan import ExecutionPlan
 from hepflow.utils import write_yaml
 
@@ -94,27 +95,31 @@ def test_the_context_is_frozen(tmp_path: Path) -> None:
 # --- the context travels through the plan and the parameter hooks ---
 
 
-def record_context_hook(
-    *, value: Any, options: dict[str, Any], context: ParamCompileHookContext
-) -> CompileHookResult:
-    del options
-    return CompileHookResult(
-        value=value,
-        provenance={
-            "hook": "toy.record_context",
-            "workflow_dir": context.workflow_dir,
-            "project_root": context.project_root,
-            "fields": list(context.input_stream_fields),
-        },
-    )
+class RecordContext(Hook):
+    name = "toy.record_context"
+    mode = "modify"
+    scopes = ("node",)
+
+    @on("compile.param")
+    def apply(
+        self, *, value: Any, context: ParamCompileHookContext, **_: Any
+    ) -> CompileHookResult:
+        return CompileHookResult(
+            value=value,
+            provenance={
+                "hook": "toy.record_context",
+                "workflow_dir": context.workflow_dir,
+                "project_root": context.project_root,
+                "fields": list(context.input_stream_fields),
+            },
+        )
 
 
 def _run_hook(compile_context: CompileContext | None) -> dict[str, Any]:
     registry = {
-        "compile_hooks": {
+        "hooks": {
             "toy.record_context": {
-                "kind": "parameter",
-                "impl": "tests.compiler.test_compile_context:record_context_hook",
+                "impl": "tests.compiler.test_compile_context:RecordContext"
             }
         }
     }

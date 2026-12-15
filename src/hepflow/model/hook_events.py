@@ -6,6 +6,8 @@ gets a clear message instead of an unknown-event error.
 
 from __future__ import annotations
 
+from typing import Any
+
 NODE_RUN_EVENTS: frozenset[str] = frozenset(
     {"run.before_node", "run.around_node", "run.after_node", "run.on_node_error"}
 )
@@ -35,7 +37,7 @@ EVENT_SCOPES: dict[str, frozenset[str]] = {
     "run.end": frozenset({"run"}),
     **{event: frozenset({"run", "partition", "node"}) for event in NODE_RUN_EVENTS},
     "compile.after_datasets": frozenset({"run", "dataset"}),
-    "compile.after_compile": frozenset({"run"}),
+    "compile.after_compile": frozenset({"run", "dataset"}),
     "compile.param": frozenset({"node"}),
     "compile.node": frozenset({"node"}),
 }
@@ -43,6 +45,15 @@ EVENT_SCOPES: dict[str, frozenset[str]] = {
 SCOPES: frozenset[str] = frozenset({"run", "dataset", "partition", "node"})
 
 _RESERVED_PREFIXES = ("post.",)
+
+
+def run_bindings(bindings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The entries of ``plan.hooks`` that answer a ``run.*`` event (the compile ones do not run)."""
+    return [
+        binding
+        for binding in bindings
+        if any(str(event).startswith("run.") for event in binding["events"])
+    ]
 
 
 def validate_event(event: str) -> str:
@@ -62,5 +73,6 @@ __all__ = [
     "NODE_RUN_EVENTS",
     "RUN_EVENTS",
     "SCOPES",
+    "run_bindings",
     "validate_event",
 ]

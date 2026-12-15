@@ -7,6 +7,10 @@ from fnmatch import fnmatchcase
 from typing import Any
 
 from hepflow.model.hook_events import EVENT_SCOPES, SCOPES, validate_event
+from hepflow.registry.defaults import (
+    default_runtime_registry_config,
+    merge_registry_config,
+)
 from hepflow.runtime.hooks.loaders import load_hook, validate_hook_params
 
 _ALLOWED_KEYS = {
@@ -20,6 +24,11 @@ _ALLOWED_KEYS = {
     "source",
 }
 _ON_ERROR = ("warn", "fail")
+
+
+def hook_registry(registry: dict[str, Any] | None) -> dict[str, Any]:
+    """The builtin registry with ``registry`` merged over it: what hook kinds resolve against."""
+    return merge_registry_config(default_runtime_registry_config(), registry or {})
 
 
 def resolve_hook_bindings(
@@ -58,7 +67,7 @@ def _resolve_one(
         impl, desc = load_hook(registry_cfg, kind)
     except KeyError as exc:
         raise ValueError(f"Hook {kind!r} is not registered") from exc
-    scope = str(entry.get("scope") or "run")
+    scope = str(entry.get("scope") or desc.scopes[0])
     if scope not in SCOPES or scope not in desc.scopes:
         raise ValueError(
             f"Hook {kind!r} does not support scope {scope!r}; it supports {list(desc.scopes)}"
@@ -119,4 +128,4 @@ def _resolve_events(
     return sorted(dict.fromkeys(events))
 
 
-__all__ = ["resolve_hook_bindings"]
+__all__ = ["hook_registry", "resolve_hook_bindings"]

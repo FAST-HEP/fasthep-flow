@@ -57,6 +57,7 @@ class RuntimeComponentSpec:
     dependency_parser: Any = None
     lifecycle: dict[str, Any] = field(default_factory=dict)
     normalize_params: dict[str, Any] = field(default_factory=dict)
+    hooks: list[dict[str, Any]] = field(default_factory=list)
 
     @classmethod
     def from_obj(cls, obj: Any) -> RuntimeComponentSpec:
@@ -91,4 +92,5 @@ class RuntimeComponentSpec:
             dependency_parser=obj.get("dependency_parser"),
             lifecycle=dict(obj.get("lifecycle") or {}),
             normalize_params=dict(obj.get("normalize_params") or {}),
+            hooks=[dict(item) for item in obj.get("hooks") or []],
         )

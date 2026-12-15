@@ -139,7 +139,7 @@ def test_load_mapping_reads_relative_to_project_root(tmp_path: Path) -> None:
 
     result = load_mapping(
         value="schemas.yaml",
-        options={"formats": ["yaml"]},
+        formats=["yaml"],
         context=ParamCompileHookContext(
             workflow_dir=str(entry_dir), project_root=str(root)
         ),
@@ -163,7 +163,7 @@ def test_load_mapping_falls_back_to_entry_dir_with_deprecation_warning(
     with pytest.warns(FutureWarning, match="entry"):
         result = load_mapping(
             value="schemas.yaml",
-            options={"formats": ["yaml"]},
+            formats=["yaml"],
             context=ParamCompileHookContext(
                 workflow_dir=str(entry_dir), project_root=str(root)
             ),
@@ -180,7 +180,7 @@ def test_load_mapping_without_project_root_resolves_against_workflow_dir(
 
     result = load_mapping(
         value="schemas.yaml",
-        options={"formats": ["yaml"]},
+        formats=["yaml"],
         context=ParamCompileHookContext(workflow_dir=str(tmp_path)),
     )
 
@@ -193,7 +193,7 @@ def test_load_mapping_missing_absolute_file_raises_without_warning(
     with pytest.raises(FileNotFoundError, match=r"flow\.load_mapping file not found"):
         load_mapping(
             value=str(tmp_path / "nope.yaml"),
-            options={"formats": ["yaml"]},
+            formats=["yaml"],
             context=ParamCompileHookContext(project_root=str(tmp_path)),
         )
 
@@ -202,6 +202,6 @@ def test_load_mapping_missing_relative_file_names_the_file(tmp_path: Path) -> No
     with pytest.raises(FileNotFoundError, match=r"nope\.yaml"):
         load_mapping(
             value="nope.yaml",
-            options={"formats": ["yaml"]},
+            formats=["yaml"],
             context=ParamCompileHookContext(project_root=str(tmp_path)),
         )

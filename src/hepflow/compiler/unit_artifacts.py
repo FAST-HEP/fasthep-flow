@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 import json
 import secrets
 import shutil
@@ -48,11 +47,12 @@ from hepflow.compiler.graph_artifacts import (
     lowered_graph_to_json,
     write_graph_artifacts,
 )
-from hepflow.compiler.hooks.registry import resolve_compile_hook
+from hepflow.compiler.hook_bindings import hook_registry
 from hepflow.compiler.partitioning import resolve_chunk_size
 from hepflow.compiler.per_dataset import stub_unselected_datasets
 from hepflow.model.plan import ExecutionPlan
 from hepflow.registry.backends import backend_build_directories
+from hepflow.runtime.hooks.loaders import load_hook
 from hepflow.utils import write_yaml
 
 # How long a compile waits for another compile that holds a unit before it treats it as stale.
@@ -317,14 +317,14 @@ def _build_unit(
     final_record, count_origin = with_hook_counts(
         record, _read_dataset_metadata(directory)
     )
-    counting = counting_hook_names(plan.registry)
+    counting = counting_hook_names(plan)
     partitions = derive_unit_partitions(
         plan,
         final_record,
         chunk_size=effective_chunk,
         # The plan build deferred its check to here when a hook may have provided counts.
         require_counts=bool(counting),
-        count_hint=_count_hint(plan.registry, counting),
+        count_hint=_count_hint(plan, counting),
     )
     write_compile_report(
         directory, plan=plan, partitions=len(partitions), datasets=[dataset]
@@ -370,18 +370,18 @@ def _read_dataset_metadata(directory: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _count_hint(registry: dict[str, Any], hooks: list[str]) -> str:
+def _count_hint(plan: Any, hooks: list[str]) -> str:
     """What to tell the user when files have no count and a hook could have provided them.
 
     The ``add_per_file`` option is named only for a hook whose implementation takes it.
     """
     for name in hooks:
-        try:
-            impl = resolve_compile_hook(registry, name, kind="phase").impl
-            options = set(inspect.signature(impl).parameters)
-        except (KeyError, TypeError, ValueError):
-            options = set()
-        if "add_per_file" in options:
+        params = getattr(
+            load_hook(hook_registry(plan.registry), name)[0], "Params", None
+        )
+        if params is not None and "add_per_file" in getattr(
+            params, "__struct_fields__", ()
+        ):
             return (
                 f" Compile hook {name!r} can count the events of each file: "
                 "set its per-file option (add_per_file: true)."

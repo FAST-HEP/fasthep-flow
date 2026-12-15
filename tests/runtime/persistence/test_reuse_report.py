@@ -112,8 +112,8 @@ def test_execution_hooks_are_named(tmp_path: Path) -> None:
     plan = histogram_plan("A", "B")
     partition, selection, settings = publish_two(tmp_path, plan)
     plan.hooks = [
-        {"kind": "hep.dataset_context", "events": ["partition_start"]},
-        {"kind": "hep.error_report", "events": ["on_node_error"]},
+        {"kind": "hep.dataset_context", "events": ["run.partition_start"]},
+        {"kind": "hep.error_report", "events": ["run.on_node_error"]},
     ]
 
     _, report = _reuse(plan, partition, selection, settings, tmp_path)

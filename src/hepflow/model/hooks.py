@@ -58,6 +58,7 @@ class Hook:
     scopes: tuple[str, ...] = ("run",)
     Params: type[HookParams] | None = None
     provides_context: tuple[str, ...] = ()
+    provides_artifacts: tuple[str, ...] = ()
 
     def __init__(self, params: Any = None) -> None:
         if params is None and self.Params is not None:

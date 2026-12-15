@@ -5,15 +5,25 @@ from typing import Any
 
 from hepflow.compiler.hooks.model import CompileHookResult, ParamCompileHookContext
 from hepflow.compiler.matrix import matrix_combinations, substitute_templates
+from hepflow.model.hooks import Hook, on
 
 
-def expand_mapping_matrix(
-    *,
-    value: Any,
-    options: dict[str, Any],
-    context: ParamCompileHookContext,
-) -> CompileHookResult:
-    del options, context
+class ExpandMappingMatrix(Hook):
+    """Expand a ``matrix:`` mapping (or a list of them) into explicit mappings."""
+
+    name = "flow.expand_mapping_matrix"
+    mode = "modify"
+    scopes = ("node",)
+
+    @on("compile.param")
+    def apply(
+        self, *, value: Any, context: ParamCompileHookContext, **_: Any
+    ) -> CompileHookResult:
+        del context
+        return expand_mapping_matrix(value=value)
+
+
+def expand_mapping_matrix(*, value: Any) -> CompileHookResult:
     if isinstance(value, list):
         return _expand_list_matrix(value)
     if not isinstance(value, dict):

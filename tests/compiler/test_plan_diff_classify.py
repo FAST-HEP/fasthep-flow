@@ -151,7 +151,8 @@ def test_every_leaf_of_compiled_plans_is_classified_known(
         (("nodes", "partitioning", "mode"), E),
         (("nodes", "materialize"), E),
         (("nodes", "meta", "execution", "x"), E),
-        (("nodes", "meta", "compile_hooks", "p", "hook"), P),
+        (("nodes", "meta", "param_hooks", "p", "hook"), P),
+        (("nodes", "meta", "node_hooks", "0"), P),
         (("nodes", "meta", "stage_id"), G),
         (("nodes", "meta", "variation", "name"), G),
         (("nodes", "meta", "collection_for"), G),
@@ -160,7 +161,6 @@ def test_every_leaf_of_compiled_plans_is_classified_known(
         (("registry", "backends", "b"), E),
         (("registry", "resource_kinds", "k"), E),
         (("registry", "report_templates", "t"), R),
-        (("registry", "compile_hooks", "h"), P),
     ],
 )
 def test_table_rows_classify_to_documented_sections(
@@ -205,8 +205,8 @@ def test_whole_object_section_overrides() -> None:
 def test_classifier_version_guard() -> None:
     digest = hashlib.sha256(repr(classifier_table()).encode()).hexdigest()
     assert (CLASSIFIER_VERSION, digest) == (
-        2,
-        "e6dffe2b2e3e12bd0c3242152a2a751f122a3138bee8c3b3ac82b8ea38f898e2",
+        3,
+        "a68de56f173e309785e95ded0c96e0e0035eaf633d37392b09d10f1e5e823111",
     ), "table changed: bump CLASSIFIER_VERSION and update the pinned hash"
 
 

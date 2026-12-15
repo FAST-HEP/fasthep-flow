@@ -297,15 +297,15 @@ def test_changed_anonymous_item_is_a_leaf_change_at_its_index() -> None:
     assert entry.rendered_location == "hooks[1].events[0]"
 
 
-def test_compile_hooks_record_changes_are_provenance_only() -> None:
+def test_param_hooks_record_changes_are_provenance_only() -> None:
     old = _mutated(
         lambda p: p["nodes"][0]["meta"].update(
-            compile_hooks={"param": [{"hook": "flow.load_mapping", "sha256": "a"}]}
+            param_hooks={"param": [{"hook": "flow.load_mapping", "sha256": "a"}]}
         )
     )
     new = _mutated(
         lambda p: p["nodes"][0]["meta"].update(
-            compile_hooks={"param": [{"hook": "flow.load_mapping", "sha256": "b"}]}
+            param_hooks={"param": [{"hook": "flow.load_mapping", "sha256": "b"}]}
         )
     )
     report = _diff(old, new)

@@ -7,40 +7,45 @@ import yaml
 
 from hepflow.compiler.hooks.expand_mapping_matrix import expand_mapping_matrix
 from hepflow.compiler.hooks.load_mapping import load_mapping
-from hepflow.compiler.hooks.model import ParamCompileHookContext
-from hepflow.compiler.hooks.registry import resolve_compile_hook
+from hepflow.compiler.hooks.model import CompileHookResult, ParamCompileHookContext
 from hepflow.compiler.hooks.runner import run_single_parameter_hook
+from hepflow.model.hooks import Hook, on
+from hepflow.registry.defaults import default_runtime_registry_config
+from hepflow.runtime.hooks.loaders import load_hook
 
 
 @pytest.mark.parametrize(
-    "name", ["flow.expand_field_glob", "flow.expand_mapping_matrix"]
+    "name",
+    ["flow.expand_field_glob", "flow.expand_mapping_matrix", "flow.load_mapping"],
 )
-def test_compile_hook_registry_resolves_parameter_hook(name: str) -> None:
-    hook = resolve_compile_hook(_hook_registry(), name, kind="parameter")
+def test_flow_parameter_hooks_are_registered_as_modify_hooks_on_compile_param(
+    name: str,
+) -> None:
+    _, description = load_hook(default_runtime_registry_config(), name)
 
-    assert hook.name == name
-    assert hook.kind == "parameter"
-    assert callable(hook.impl)
-
-
-def test_compile_hook_registry_rejects_wrong_kind() -> None:
-    with pytest.raises(TypeError, match="expected 'phase'"):
-        resolve_compile_hook(_hook_registry(), "flow.expand_field_glob", kind="phase")
+    assert description.name == name
+    assert description.mode == "modify"
+    assert description.events == ("compile.param",)
 
 
-def test_parameter_hook_runner_accepts_mapping_result() -> None:
+def test_a_parameter_hook_option_that_the_hook_does_not_declare_is_an_error() -> None:
+    with pytest.raises(ValueError, match=r"toy\.spec parameter 'fields'.*'bogus'"):
+        run_single_parameter_hook(
+            value=["a"],
+            hook_options={"name": "flow.expand_field_glob", "bogus": 1},
+            context=ParamCompileHookContext(),
+            registry=default_runtime_registry_config(),
+            param_name="fields",
+            spec_name="toy.spec",
+        )
+
+
+def test_parameter_hook_runner_accepts_a_hook_result() -> None:
     result = run_single_parameter_hook(
         value=["a"],
         hook_options={"name": "toy.mapping_result"},
         context=ParamCompileHookContext(),
-        registry={
-            "compile_hooks": {
-                "toy.mapping_result": {
-                    "kind": "parameter",
-                    "impl": "tests.compiler.test_compile_hook_registry:mapping_hook",
-                }
-            }
-        },
+        registry=_hook_registry(),
         param_name="fields",
         spec_name="toy.spec",
     )
@@ -52,7 +57,7 @@ def test_parameter_hook_runner_accepts_mapping_result() -> None:
 def test_load_mapping_inline_mapping_records_noop_provenance() -> None:
     result = load_mapping(
         value={"fields": {"pt": {}}},
-        options={"formats": ["yaml"]},
+        formats=["yaml"],
         context=ParamCompileHookContext(),
     )
 
@@ -71,7 +76,7 @@ def test_load_mapping_rejects_extension_not_declared(tmp_path) -> None:
     with pytest.raises(ValueError, match="unsupported file format"):
         load_mapping(
             value="config.yml",
-            options={"formats": ["yaml"]},
+            formats=["yaml"],
             context=ParamCompileHookContext(workflow_dir=str(tmp_path)),
         )
 
@@ -80,15 +85,9 @@ def test_load_mapping_can_feed_later_hook(tmp_path) -> None:
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump({"fields": {}}), encoding="utf-8")
     registry = {
-        "compile_hooks": {
-            "flow.load_mapping": {
-                "kind": "parameter",
-                "impl": "hepflow.compiler.hooks.load_mapping:load_mapping",
-            },
-            "toy.mapping_result": {
-                "kind": "parameter",
-                "impl": "tests.compiler.test_compile_hook_registry:mapping_hook",
-            },
+        "hooks": {
+            **default_runtime_registry_config()["hooks"],
+            **_hook_registry()["hooks"],
         }
     }
 
@@ -128,8 +127,6 @@ def test_expand_mapping_matrix_expands_in_author_order() -> None:
                 ],
             }
         },
-        options={},
-        context=ParamCompileHookContext(),
     )
 
     assert result.value == {
@@ -156,8 +153,6 @@ def test_expand_mapping_matrix_preserves_explicit_entries() -> None:
                 ],
             },
         },
-        options={},
-        context=ParamCompileHookContext(),
     )
 
     assert result.value == {
@@ -177,8 +172,6 @@ def test_expand_mapping_matrix_expands_list_entries_with_ranges() -> None:
                 "matrix": {"index": {"range": {"start": 0, "stop": 3}}},
             },
         ],
-        options={},
-        context=ParamCompileHookContext(),
     )
 
     assert result.value == [
@@ -210,8 +203,6 @@ def test_expand_mapping_matrix_expands_list_entries_in_author_order() -> None:
                 },
             }
         ],
-        options={},
-        context=ParamCompileHookContext(),
     )
 
     assert [item["name"] for item in result.value] == [
@@ -240,47 +231,38 @@ def test_expand_mapping_matrix_rejects_duplicate_targets() -> None:
                     ],
                 }
             },
-            options={},
-            context=ParamCompileHookContext(),
         )
 
 
 def test_expand_mapping_matrix_leaves_plain_mapping_unchanged() -> None:
     result = expand_mapping_matrix(
         value={"alias": "source"},
-        options={},
-        context=ParamCompileHookContext(),
     )
 
     assert result.value == {"alias": "source"}
     assert result.provenance["generated"] == 0
 
 
-def mapping_hook(
-    *,
-    value: Any,
-    options: dict[str, Any],
-    context: ParamCompileHookContext,
-) -> dict[str, Any]:
-    del options, context
-    return {
-        "value": [*list(value), "mapped"],
-        "provenance": {"hook": "toy.mapping_result"},
-    }
+class MappingResult(Hook):
+    name = "toy.mapping_result"
+    mode = "modify"
+    scopes = ("node",)
+
+    @on("compile.param")
+    def apply(
+        self, *, value: Any, context: ParamCompileHookContext, **_: Any
+    ) -> CompileHookResult:
+        del context
+        return CompileHookResult(
+            value=[*list(value), "mapped"], provenance={"hook": "toy.mapping_result"}
+        )
 
 
 def _hook_registry() -> dict[str, Any]:
     return {
-        "compile_hooks": {
-            "flow.expand_field_glob": {
-                "kind": "parameter",
-                "impl": "hepflow.compiler.hooks.expand_field_glob:expand_field_glob",
-            },
-            "flow.expand_mapping_matrix": {
-                "kind": "parameter",
-                "impl": (
-                    "hepflow.compiler.hooks.expand_mapping_matrix:expand_mapping_matrix"
-                ),
-            },
+        "hooks": {
+            "toy.mapping_result": {
+                "impl": "tests.compiler.test_compile_hook_registry:MappingResult"
+            }
         }
     }

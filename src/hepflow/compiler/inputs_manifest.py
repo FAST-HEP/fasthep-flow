@@ -123,7 +123,7 @@ def mapping_file_inputs(plan: ExecutionPlan) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for node in plan.nodes:
         stage = node.id.removeprefix("stage.")
-        hook_records = dict(node.meta.get("compile_hooks") or {})
+        hook_records = dict(node.meta.get("param_hooks") or {})
         for param_name, records in sorted(hook_records.items()):
             for record in records if isinstance(records, list) else []:
                 if record.get("hook") != "flow.load_mapping":

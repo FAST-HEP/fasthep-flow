@@ -73,7 +73,7 @@ def test_path_display_to_dict() -> None:
         ("provenance", "registry_layers", "path"),
         ("provenance", "execution_layers", "path"),
         ("provenance", "hook_layers", "path"),
-        ("nodes", "meta", "compile_hooks", "anything", "resolved_path"),
+        ("nodes", "meta", "param_hooks", "anything", "resolved_path"),
     ],
 )
 def test_path_fields_are_exact_structural_paths(path: tuple[str, ...]) -> None:
@@ -87,7 +87,7 @@ def test_path_fields_are_exact_structural_paths(path: tuple[str, ...]) -> None:
         ("context", "datasets"),
         ("nodes", "params", "path"),
         ("foo", "path"),
-        ("nodes", "meta", "compile_hooks", "p", "q", "resolved_path"),
+        ("nodes", "meta", "param_hooks", "p", "q", "resolved_path"),
     ],
 )
 def test_other_paths_are_not_path_fields(path: tuple[str, ...]) -> None:

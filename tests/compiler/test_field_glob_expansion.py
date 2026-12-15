@@ -109,7 +109,7 @@ def test_field_glob_preserves_missing_exact_field(
     plan = stage_plan(toy_registry, [_glob_stage(["Missing_field"])], fields=["Foo_a"])
 
     assert _glob_params(plan) == ["Missing_field"]
-    assert _glob_node(plan).meta["compile_hooks"]["fields"][0]["unmatched"] == []
+    assert _glob_node(plan).meta["param_hooks"]["fields"][0]["unmatched"] == []
 
 
 def test_field_glob_uses_dataset_specific_inferred_source_fields(
@@ -166,7 +166,7 @@ def test_field_glob_final_source_requirements_are_applied_once(
 
     assert source.params["branches"] == ["Inferred_pt"]
     assert source.params["branches"].count("Inferred_pt") == 1
-    assert len(_glob_node(plan).meta["compile_hooks"]["fields"]) == 1
+    assert len(_glob_node(plan).meta["param_hooks"]["fields"]) == 1
 
 
 def test_field_glob_does_not_match_unrelated_branch_fields(
@@ -211,7 +211,7 @@ def test_field_glob_unmatched_pattern_warns_and_expands_to_nothing(
         plan = stage_plan(toy_registry, [_glob_stage(["Missing_*"])], fields=["pt"])
 
     assert _glob_params(plan) == []
-    assert _glob_node(plan).meta["compile_hooks"]["fields"][0]["unmatched"] == [
+    assert _glob_node(plan).meta["param_hooks"]["fields"][0]["unmatched"] == [
         "Missing_*",
     ]
 
@@ -332,7 +332,7 @@ def test_compiled_representation_exposes_explicit_matches(
 ) -> None:
     plan = stage_plan(toy_registry, [_glob_stage(["Foo_*"])], fields=["Foo_a", "Foo_b"])
 
-    assert _glob_node(plan).meta["compile_hooks"]["fields"] == [
+    assert _glob_node(plan).meta["param_hooks"]["fields"] == [
         {
             "hook": "flow.expand_field_glob",
             "against": "input.stream",
@@ -348,7 +348,7 @@ def test_field_glob_hook_execution_occurs_once(
 ) -> None:
     plan = stage_plan(toy_registry, [_glob_stage(["Foo_*"])], fields=["Foo_a"])
 
-    assert len(_glob_node(plan).meta["compile_hooks"]["fields"]) == 1
+    assert len(_glob_node(plan).meta["param_hooks"]["fields"]) == 1
 
 
 def test_field_glob_provenance_is_not_compiler_input(
@@ -356,7 +356,7 @@ def test_field_glob_provenance_is_not_compiler_input(
 ) -> None:
     plan = stage_plan(toy_registry, [_glob_stage(["Foo_*"])], fields=["Foo_a"])
 
-    _glob_node(plan).meta["compile_hooks"]["fields"][0]["input"] = ["Bar_*"]
+    _glob_node(plan).meta["param_hooks"]["fields"][0]["input"] = ["Bar_*"]
     assert _glob_node(plan).params["fields"] == ["Foo_a"]
 
 
@@ -408,7 +408,7 @@ def test_multiple_param_compile_hooks_run_left_to_right(
 
     assert _glob_node(plan).params["fields"] == ["Foo_a"]
     assert [
-        record["input"] for record in _glob_node(plan).meta["compile_hooks"]["fields"]
+        record["input"] for record in _glob_node(plan).meta["param_hooks"]["fields"]
     ] == [["Foo_*"], ["Foo_a"]]
 
 
@@ -447,7 +447,7 @@ def test_compile_hook_provenance_survives_plan_serialization(
     loaded = yaml.safe_load(yaml.safe_dump(plan.to_dict(), sort_keys=False))
 
     node = next(item for item in loaded["nodes"] if item["id"] == "stage.Glob")
-    assert node["meta"]["compile_hooks"]["fields"][0]["input"] == ["Foo_*"]
+    assert node["meta"]["param_hooks"]["fields"][0]["input"] == ["Foo_*"]
 
 
 def test_expand_field_glob_public_contract_does_not_mutate_context() -> None:
@@ -455,7 +455,7 @@ def test_expand_field_glob_public_contract_does_not_mutate_context() -> None:
 
     result = expand_field_glob(
         value=["Foo_*"],
-        options={"against": "input.stream"},
+        against="input.stream",
         context=context,
     )
 

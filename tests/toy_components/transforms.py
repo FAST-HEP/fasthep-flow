@@ -154,6 +154,25 @@ TOY_FIELD_GLOB_SPEC = {
 }
 
 
+TOY_NODE_HOOK_SPEC = {
+    **TOY_FIELD_GLOB_SPEC,
+    "name": "toy.node_hooked",
+    "hooks": [{"name": "toy.canonicalise", "tag": "t"}],
+}
+
+TOY_BAD_OPTION_NODE_HOOK_SPEC = {
+    **TOY_FIELD_GLOB_SPEC,
+    "name": "toy.node_hooked",
+    "hooks": [{"name": "toy.canonicalise", "bogus": 1}],
+}
+
+TOY_BAD_NODE_HOOK_SPEC = {
+    **TOY_FIELD_GLOB_SPEC,
+    "name": "toy.bad_node_hook",
+    "hooks": [{"name": "flow.expand_field_glob"}],
+}
+
+
 def _toy_field_glob_spec(name: str, hooks: Any) -> dict[str, Any]:
     return {
         "name": name,

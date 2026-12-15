@@ -13,6 +13,7 @@ from tests.systematics_helpers import (
     workflow_with_weight_expr,
 )
 from tests.toy_components import compile_hooks
+from tests.toy_components.compile_hooks import toy_hook_registry
 
 import hepflow
 from hepflow.api import (
@@ -349,12 +350,10 @@ def test_graph_artifacts_and_hooks_are_scoped_per_plan(
     if include_nominal is None:
         del workflow["systematics"]
         expected = {"": "EventWeight"}
-    workflow["registry"]["compile_hooks"] = {
-        "toy.graph_render": {
-            "spec": "tests.toy_components.compile_hooks:GRAPH_RENDER_HOOK_SPEC",
-            "impl": "tests.toy_components.compile_hooks:graph_render_hook",
-        }
+    workflow["registry"]["hooks"] = {
+        "toy.graph_render": toy_hook_registry()["hooks"]["toy.graph_render"]
     }
+    workflow["hooks"] = [{"kind": "toy.graph_render", "on_error": "fail"}]
     calls: list[str] = []
     outdir = tmp_path / "build"
 
@@ -406,12 +405,10 @@ def test_source_graphs_survive_render_hook_failure(
     write_workflow: Any,
 ) -> None:
     workflow = workflow_with_systematics(toy_workflow)
-    workflow["registry"]["compile_hooks"] = {
-        "toy.graph_render": {
-            "spec": "tests.toy_components.compile_hooks:GRAPH_RENDER_HOOK_SPEC",
-            "impl": "tests.toy_components.compile_hooks:graph_render_hook",
-        }
+    workflow["registry"]["hooks"] = {
+        "toy.graph_render": toy_hook_registry()["hooks"]["toy.graph_render"]
     }
+    workflow["hooks"] = [{"kind": "toy.graph_render", "on_error": "fail"}]
 
     def fail(ctx: Any, **params: Any) -> dict[str, Any]:
         raise RuntimeError("D2 rendering failed")

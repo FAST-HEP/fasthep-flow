@@ -9,7 +9,8 @@ from typing import Any
 import networkx as nx
 import pytest
 import yaml
-from tests.bundle_helpers import read_manifest
+from tests.bundle_helpers import read_manifest, software_bindings
+from tests.toy_components.compile_hooks import toy_hook_registry
 
 from hepflow.api import compile_workflow_file
 from hepflow.compiler import bundle as bundle_module
@@ -22,11 +23,6 @@ from hepflow.registry.defaults import default_runtime_registry_config
 from hepflow.utils import write_yaml
 
 REAL_SOFTWARE_CAPTURE = True
-SOFTWARE_HOOK = {
-    "impl": "hepflow.compiler.hooks.software:software",
-    "spec": "hepflow.compiler.hooks.software:SOFTWARE_HOOK_SPEC",
-    "params": {"git": False},
-}
 V2_KEYS = [
     "version",
     "root",
@@ -39,13 +35,10 @@ V2_KEYS = [
 ]
 
 
-_TOY = "tests.toy_components.compile_hooks"
-
-
 def _hooked_project(
     tmp_path: Path,
     toy_workflow: dict[str, Any],
-    extra_hooks: dict[str, Any] | None = None,
+    extra_hooks: list[dict[str, Any]] | None = None,
 ) -> Path:
     project = tmp_path / "proj"
     (project / "parts").mkdir(parents=True)
@@ -54,12 +47,16 @@ def _hooked_project(
         yaml.safe_dump(included), encoding="utf-8"
     )
     registry = dict(toy_workflow["registry"])
-    registry["compile_hooks"] = {
-        **dict(registry.get("compile_hooks") or {}),
-        "flow.software": SOFTWARE_HOOK,
-        **(extra_hooks or {}),
+    registry["hooks"] = {
+        **dict(registry.get("hooks") or {}),
+        **toy_hook_registry()["hooks"],
     }
-    workflow = {"include": "parts/sources.yaml", **toy_workflow, "registry": registry}
+    workflow = {
+        "include": "parts/sources.yaml",
+        **toy_workflow,
+        "registry": registry,
+        "hooks": [*software_bindings(), *(extra_hooks or [])],
+    }
     entry = project / "workflow.yaml"
     write_yaml(workflow, entry)
     return entry
@@ -193,13 +190,9 @@ def test_systematics_each_variation_has_a_manifest(
 
 
 def _plan_without_software_hook() -> ExecutionPlan:
-    registry = default_runtime_registry_config()
-    registry["compile_hooks"] = {
-        name: entry
-        for name, entry in registry["compile_hooks"].items()
-        if name != "flow.software"
-    }
-    return ExecutionPlan(context={"datasets": {}}, registry=registry)
+    return ExecutionPlan(
+        context={"datasets": {}}, registry=default_runtime_registry_config()
+    )
 
 
 def test_no_software_hook_gives_null(tmp_path: Path) -> None:
@@ -270,11 +263,7 @@ def test_hook_params_are_copied_and_made_yaml_safe(tmp_path: Path) -> None:
 def test_bundle_id_ignores_outdir_dependent_hook_artifacts(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
-    hook = {
-        "spec": f"{_TOY}:OUTDIR_ARTIFACT_HOOK_SPEC",
-        "impl": f"{_TOY}:outdir_artifact_hook",
-    }
-    entry = _hooked_project(tmp_path, toy_workflow, {"toy.outdir_artifact": hook})
+    entry = _hooked_project(tmp_path, toy_workflow, [{"kind": "toy.outdir_artifact"}])
 
     compile_workflow_file(entry, outdir=tmp_path / "a", root=entry.parent)
     compile_workflow_file(entry, outdir=tmp_path / "b", root=entry.parent)
@@ -324,11 +313,9 @@ def test_failed_recompile_removes_the_old_manifest(
     tmp_path: Path, toy_workflow: dict[str, Any]
 ) -> None:
     good = _hooked_project(tmp_path / "good", deepcopy(toy_workflow))
-    failing = {
-        "spec": f"{_TOY}:FAILING_AFTER_COMPILE_HOOK_SPEC",
-        "impl": f"{_TOY}:failing_compile_hook",
-    }
-    bad = _hooked_project(tmp_path / "bad", toy_workflow, {"toy.fail": failing})
+    bad = _hooked_project(
+        tmp_path / "bad", toy_workflow, [{"kind": "toy.fail_after_compile"}]
+    )
     out = tmp_path / "build"
 
     compile_workflow_file(good, outdir=out, root=good.parent)

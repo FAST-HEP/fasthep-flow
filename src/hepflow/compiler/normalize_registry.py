@@ -26,7 +26,6 @@ _REGISTRY_CHECK_ORDER = (
     "observers",
     "render",
     "progress_sinks",
-    "compile_hooks",
     "resource_kinds",
     "report_templates",
     "backends",
@@ -43,7 +42,6 @@ _REGISTRY_SECTIONS = (
     "observers",
     "backends",
     "hooks",
-    "compile_hooks",
     "render",
     "progress_sinks",
     "report_templates",
@@ -53,6 +51,11 @@ _REGISTRY_SECTIONS = (
 
 def normalize_registry(raw: dict[str, Any] | None) -> dict[str, Any]:
     raw = ensure_mapping(raw or {}, "registry")
+    if "compile_hooks" in raw:
+        raise ValueError(
+            "registry.compile_hooks was merged into registry.hooks: register the hook "
+            "there with 'impl' and bind it under 'hooks:' with compile.* events"
+        )
     sections = {
         name: ensure_mapping(raw.get(name) or {}, f"registry.{name}")
         for name in _REGISTRY_SECTIONS
@@ -97,19 +100,8 @@ def normalize_registry(raw: dict[str, Any] | None) -> dict[str, Any]:
 def _check_special_registry_entry(section: str, where: str, entry: Any) -> None:
     """The three sections whose entries are not plain reference mappings."""
     if not isinstance(entry, dict):
-        what = " with 'impl'" if section == "compile_hooks" else ""
-        raise ValueError(f"{where} must be a mapping{what}")
-    if section == "compile_hooks":
-        if entry.get("enabled") is False:
-            # A switched-off hook needs no spec or impl: a workflow can disable a profile's hook.
-            return
-        if not is_object_ref(entry.get("impl")):
-            raise ValueError(f"{where}.impl must be 'module:object'")
-        if entry.get("kind") == "parameter":
-            return
-        if not is_object_ref(entry.get("spec")):
-            raise ValueError(f"{where}.spec must be 'module:object'")
-    elif section == "resource_kinds":
+        raise ValueError(f"{where} must be a mapping")
+    if section == "resource_kinds":
         path_fields = entry.get("path_fields")
         if not isinstance(path_fields, list) or not all(
             isinstance(item, str) and item.strip() for item in path_fields

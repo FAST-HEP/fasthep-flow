@@ -21,7 +21,7 @@ PATH_FIELDS: tuple[tuple[str, ...], ...] = (
     ("provenance", "registry_layers", "path"),
     ("provenance", "execution_layers", "path"),
     ("provenance", "hook_layers", "path"),
-    ("nodes", "meta", "compile_hooks", "*", "resolved_path"),
+    ("nodes", "meta", "param_hooks", "*", "resolved_path"),
 )
 
 #: Fields that record the root itself: shown as written, not relative to themselves.

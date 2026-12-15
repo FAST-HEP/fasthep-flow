@@ -10,17 +10,17 @@ from typing import Any
 import yaml
 
 from hepflow.utils import write_yaml
+from tests.toy_components.compile_hooks import toy_hook_registry
 
-SOFTWARE_HOOK = {
-    "impl": "hepflow.compiler.hooks.software:software",
-    "spec": "hepflow.compiler.hooks.software:SOFTWARE_HOOK_SPEC",
-    "params": {"git": False},
-}
-TOY_HOOKS = "tests.toy_components.compile_hooks"
-OUTDIR_ARTIFACT_HOOK = {
-    "spec": f"{TOY_HOOKS}:OUTDIR_ARTIFACT_HOOK_SPEC",
-    "impl": f"{TOY_HOOKS}:outdir_artifact_hook",
-}
+
+def software_bindings(*, git: bool = False) -> list[dict[str, Any]]:
+    """``hooks:`` entries that replace the builtin ``flow.software`` binding with ``git`` set."""
+    return [
+        {"kind": "flow.software", "enabled": False},
+        {"kind": "flow.software", "params": {"git": git}},
+    ]
+
+
 SYSTEMATICS = {
     "include_nominal": True,
     "variations": [
@@ -42,7 +42,7 @@ def make_project(
     *,
     files: Mapping[str, bytes] | None = None,
     resources: Mapping[str, str] | None = None,
-    extra_hooks: Mapping[str, Any] | None = None,
+    extra_hooks: list[dict[str, Any]] | None = None,
     systematics: bool = False,
     git: bool = False,
 ) -> Path:
@@ -63,16 +63,16 @@ def make_project(
         yaml.safe_dump({"sources": workflow.pop("sources")}), encoding="utf-8"
     )
     registry = dict(workflow["registry"])
-    registry["compile_hooks"] = {
-        **dict(registry.get("compile_hooks") or {}),
-        "flow.software": {**SOFTWARE_HOOK, "params": {"git": git}},
-        **dict(extra_hooks or {}),
+    registry["hooks"] = {
+        **dict(registry.get("hooks") or {}),
+        **toy_hook_registry()["hooks"],
     }
     declared = resources if resources is not None else {"kfactor": "data/x.json"}
     entry_doc: dict[str, Any] = {
         "include": "parts/sources.yaml",
         **workflow,
         "registry": registry,
+        "hooks": [*software_bindings(git=git), *(extra_hooks or [])],
         "execution": {
             "resources": {
                 name: {"kind": "file", "path": path} for name, path in declared.items()

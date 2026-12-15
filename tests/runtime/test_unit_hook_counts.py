@@ -7,14 +7,13 @@ from typing import Any
 
 import pytest
 from tests.builders import modified, modified_stage
+from tests.toy_components.compile_hooks import toy_hook_registry, toy_plan
 
 from hepflow.api import compile_workflow_file, list_workflow_partitions, load_plan_file
 from hepflow.compiler.compile_hooks import counting_hook_names
 from hepflow.compiler.dataset_units import PublishConflict
-from hepflow.compiler.hooks.registry import hook_scope, phase_compile_hook_entries
 from hepflow.utils import read_yaml, write_yaml
 
-_TOY = "tests.toy_components.compile_hooks"
 _COUNTS = {"toy://a0": 5, "toy://a1": 4}
 
 
@@ -25,15 +24,11 @@ def _hooked_workflow(
     hook: dict[str, Any] | None = None,
     alpha: dict[str, Any] | None = None,
     counting: str = "file_counts",
-    extra_hooks: dict[str, Any] | None = None,
+    extra_hooks: list[dict[str, Any]] | None = None,
 ) -> Path:
-    compile_hooks = dict(extra_hooks or {})
+    bindings = list(extra_hooks or [])
     if hook is not None:
-        compile_hooks[f"toy.{counting}"] = {
-            "spec": f"{_TOY}:{counting.upper()}_HOOK_SPEC",
-            "impl": f"{_TOY}:{counting}_hook",
-            "params": hook,
-        }
+        bindings.append({"kind": f"toy.{counting}", "params": hook})
     alpha_dataset = {
         "name": "alpha",
         "files": ["toy://a0", "toy://a1"],
@@ -43,7 +38,8 @@ def _hooked_workflow(
     }
     workflow = modified(
         modified_stage(toy_workflow, write=None),
-        registry={"compile_hooks": compile_hooks},
+        registry={"hooks": toy_hook_registry()["hooks"]},
+        hooks=bindings,
         execution={"partitioning": {"per_dataset": True}},
         data={
             "datasets": [
@@ -219,30 +215,26 @@ def test_listing_agrees_with_the_compiled_partitions(
     )
 
 
-def test_hook_scope_is_plan_for_parameter_hooks_and_dataset_otherwise() -> None:
-    assert hook_scope({"kind": "parameter"}) == "plan"
-    assert hook_scope({"kind": "phase"}) == "dataset"
-    assert hook_scope({}) == "dataset"
+def test_a_phase_hook_binds_with_scope_dataset_by_default() -> None:
+    plan = toy_plan({"kind": "toy.file_counts"}, {"kind": "toy.silent", "scope": "run"})
+
+    assert [(b["kind"], b["scope"]) for b in plan.hooks] == [
+        ("toy.file_counts", "dataset"),
+        ("toy.silent", "run"),
+    ]
 
 
-def test_phase_hooks_can_be_selected_by_scope() -> None:
-    registry = {
-        "compile_hooks": {
-            "toy.file_counts": {
-                "spec": f"{_TOY}:FILE_COUNTS_HOOK_SPEC",
-                "impl": f"{_TOY}:file_counts_hook",
-            }
-        }
-    }
-
-    assert [
-        n for n, _, _ in phase_compile_hook_entries(registry, when="after_datasets")
-    ] == ["toy.file_counts"]
-    assert (
-        phase_compile_hook_entries(registry, when="after_datasets", scope="plan") == []
+def test_counting_hooks_are_the_dataset_scope_bindings_that_produce_dataset_metadata() -> (
+    None
+):
+    plan = toy_plan(
+        {"kind": "toy.file_counts"},
+        {"kind": "toy.plain_counts", "scope": "run"},
+        {"kind": "toy.silent"},
     )
-    assert counting_hook_names(registry) == ["toy.file_counts"]
-    assert counting_hook_names({}) == []
+
+    assert counting_hook_names(plan) == ["toy.file_counts"]
+    assert counting_hook_names(toy_plan()) == []
 
 
 def test_partial_hook_counts_leave_the_other_files_whole(
@@ -307,12 +299,7 @@ def test_after_compile_hooks_see_only_the_selected_dataset(
         tmp_path,
         toy_workflow,
         alpha={"file_nevents": [5, 4], "nevents": 9},
-        extra_hooks={
-            "toy.seen_datasets": {
-                "spec": f"{_TOY}:SEEN_DATASETS_HOOK_SPEC",
-                "impl": f"{_TOY}:seen_datasets_hook",
-            }
-        },
+        extra_hooks=[{"kind": "toy.seen_datasets"}],
     )
     out = tmp_path / "out"
 
@@ -336,3 +323,16 @@ def test_the_hint_names_add_per_file_only_for_a_hook_that_has_it(
         )
 
     assert "add_per_file" not in str(error.value)
+
+
+def test_a_run_scope_compile_hook_is_rejected_with_per_dataset(
+    tmp_path: Path, toy_workflow: dict[str, Any]
+) -> None:
+    workflow = _hooked_workflow(
+        tmp_path,
+        toy_workflow,
+        extra_hooks=[{"kind": "toy.silent", "scope": "run"}],
+    )
+
+    with pytest.raises(ValueError, match=r"toy\.silent.*scope 'run' is not supported"):
+        compile_workflow_file(workflow, outdir=tmp_path / "out", dataset="alpha")

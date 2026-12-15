@@ -15,7 +15,6 @@ REGISTRY_SECTIONS: tuple[str, ...] = (
     "transforms",
     "backends",
     "hooks",
-    "compile_hooks",
     "render",
     "progress_sinks",
     "report_templates",
@@ -82,25 +81,18 @@ def default_runtime_registry_config() -> dict[str, Any]:
                 "impl": "hepflow.backends:Local",
             },
         },
-        "hooks": {},
-        "compile_hooks": {
+        "hooks": {
             "flow.expand_field_glob": {
-                "kind": "parameter",
-                "impl": "hepflow.compiler.hooks.expand_field_glob:expand_field_glob",
+                "impl": "hepflow.compiler.hooks.expand_field_glob:ExpandFieldGlob",
             },
             "flow.load_mapping": {
-                "kind": "parameter",
-                "impl": "hepflow.compiler.hooks.load_mapping:load_mapping",
+                "impl": "hepflow.compiler.hooks.load_mapping:LoadMapping",
             },
             "flow.expand_mapping_matrix": {
-                "kind": "parameter",
-                "impl": (
-                    "hepflow.compiler.hooks.expand_mapping_matrix:expand_mapping_matrix"
-                ),
+                "impl": "hepflow.compiler.hooks.expand_mapping_matrix:ExpandMappingMatrix",
             },
             "flow.software": {
-                "impl": "hepflow.compiler.hooks.software:software",
-                "spec": "hepflow.compiler.hooks.software:SOFTWARE_HOOK_SPEC",
+                "impl": "hepflow.compiler.hooks.software:SoftwareHook",
             },
         },
         "render": {},

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.bundle_helpers import OUTDIR_ARTIFACT_HOOK, make_project, read_manifest
+from tests.bundle_helpers import make_project, read_manifest
 
 from hepflow.api import compile_from_bundle, compile_workflow_file
 from hepflow.compiler.recompile import BundleReport, BundleVerificationError
@@ -142,7 +142,7 @@ def test_drifted_hook_artifact_is_reported(
     entry = make_project(
         tmp_path,
         toy_workflow,
-        extra_hooks={"toy.outdir_artifact": OUTDIR_ARTIFACT_HOOK},
+        extra_hooks=[{"kind": "toy.outdir_artifact"}],
     )
     _snapshot_compile(entry, tmp_path / "build")
 

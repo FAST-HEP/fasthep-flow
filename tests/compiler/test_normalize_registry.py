@@ -71,19 +71,6 @@ CASES = [
     ({"backends": {"": "a:b"}}, "registry.backends keys must be non-empty strings"),
     ({"backends": {"n": 3}}, "registry.backends['n'] must be a mapping with 'impl'"),
     ({"backends": {"n": {}}}, "registry.backends['n'].impl must be 'module:object'"),
-    ({"compile_hooks": "x"}, "registry.compile_hooks must be a mapping"),
-    (
-        {"compile_hooks": {"": "a:b"}},
-        "registry.compile_hooks keys must be non-empty strings",
-    ),
-    (
-        {"compile_hooks": {"n": 3}},
-        "registry.compile_hooks['n'] must be a mapping with 'impl'",
-    ),
-    (
-        {"compile_hooks": {"n": {}}},
-        "registry.compile_hooks['n'].impl must be 'module:object'",
-    ),
     ({"progress_sinks": "x"}, "registry.progress_sinks must be a mapping"),
     (
         {"progress_sinks": {"": "a:b"}},
@@ -217,19 +204,9 @@ CASES = [
         "registry.progress_sinks['n'].impl must be 'module:object'",
     ),
     ({"progress_sinks": {"n": {"impl": "a:b"}}}, "OK"),
-    ({"compile_hooks": {"n": {"enabled": False}}}, "OK"),
-    (
-        {"compile_hooks": {"n": {}}},
-        "registry.compile_hooks['n'].impl must be 'module:object'",
-    ),
     (
         {"compile_hooks": {"n": {"impl": "a:b"}}},
-        "registry.compile_hooks['n'].spec must be 'module:object'",
-    ),
-    ({"compile_hooks": {"n": {"impl": "a:b", "kind": "parameter"}}}, "OK"),
-    (
-        {"compile_hooks": {"n": {"impl": "a:b", "spec": "x"}}},
-        "registry.compile_hooks['n'].spec must be 'module:object'",
+        "registry.compile_hooks was merged into registry.hooks: register the hook there with 'impl' and bind it under 'hooks:' with compile.* events",
     ),
     (
         {"resource_kinds": {"n": {}}},
@@ -295,7 +272,6 @@ def test_normalize_registry_returns_every_section_as_copies():
         "observers",
         "backends",
         "hooks",
-        "compile_hooks",
         "render",
         "progress_sinks",
         "report_templates",

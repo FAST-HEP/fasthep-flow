@@ -4,16 +4,37 @@ import json
 from pathlib import Path
 from typing import Any
 
+import msgspec
 import yaml
 
 from hepflow.compiler.hooks.model import CompileHookResult, ParamCompileHookContext
 from hepflow.compiler.input_paths import resolve_input_path
+from hepflow.model.hooks import Hook, HookParams, on
+
+
+class LoadMappingParams(HookParams):
+    formats: list[str] = msgspec.field(default_factory=list)
+
+
+class LoadMapping(Hook):
+    """Load a mapping from a YAML or JSON file the parameter names."""
+
+    name = "flow.load_mapping"
+    mode = "modify"
+    scopes = ("node",)
+    Params = LoadMappingParams
+
+    @on("compile.param")
+    def apply(
+        self, *, value: Any, context: ParamCompileHookContext, **_: Any
+    ) -> CompileHookResult:
+        return load_mapping(value=value, formats=self.params.formats, context=context)
 
 
 def load_mapping(
     *,
     value: Any,
-    options: dict[str, Any],
+    formats: list[str],
     context: ParamCompileHookContext,
 ) -> CompileHookResult:
     if isinstance(value, dict):
@@ -76,11 +97,11 @@ def load_mapping(
         )
 
     suffix = path.suffix.lower().lstrip(".")
-    formats = _declared_formats(options)
-    if suffix not in formats:
+    declared = _declared_formats(formats)
+    if suffix not in declared:
         raise ValueError(
             f"flow.load_mapping unsupported file format for {source!r}; "
-            f"expected one of {sorted(formats)}"
+            f"expected one of {sorted(declared)}"
         )
 
     text = path.read_text(encoding="utf-8")
@@ -109,9 +130,8 @@ def load_mapping(
     )
 
 
-def _declared_formats(options: dict[str, Any]) -> set[str]:
-    raw = options.get("formats")
-    if not isinstance(raw, list) or not raw:
+def _declared_formats(raw: list[str]) -> set[str]:
+    if not raw:
         raise ValueError("flow.load_mapping requires non-empty formats list")
     formats = {str(item).lower().lstrip(".") for item in raw if str(item).strip()}
     if not formats:

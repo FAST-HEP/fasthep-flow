@@ -12,7 +12,7 @@ def test_compile_events_are_valid(event: str) -> None:
 
 def test_compile_events_have_their_scopes() -> None:
     assert EVENT_SCOPES["compile.after_datasets"] == {"run", "dataset"}
-    assert EVENT_SCOPES["compile.after_compile"] == {"run"}
+    assert EVENT_SCOPES["compile.after_compile"] == {"run", "dataset"}
     assert EVENT_SCOPES["compile.param"] == {"node"}
     assert EVENT_SCOPES["compile.node"] == {"node"}
 

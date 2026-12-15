@@ -4,23 +4,55 @@ import fnmatch
 from typing import Any
 
 from hepflow.compiler.hooks.model import CompileHookResult, ParamCompileHookContext
+from hepflow.model.hooks import Hook, HookParams, on
+
+
+class ExpandFieldGlobParams(HookParams):
+    against: str = ""
+
+
+class ExpandFieldGlob(Hook):
+    """Expand field glob patterns against the fields of the input stream."""
+
+    name = "flow.expand_field_glob"
+    mode = "modify"
+    scopes = ("node",)
+    Params = ExpandFieldGlobParams
+
+    @on("compile.param")
+    def apply(
+        self,
+        *,
+        value: Any,
+        context: ParamCompileHookContext,
+        param_name: str,
+        spec_name: str,
+    ) -> CompileHookResult:
+        return expand_field_glob(
+            value=value,
+            against=self.params.against,
+            context=context,
+            param_name=param_name,
+            spec_name=spec_name,
+        )
 
 
 def expand_field_glob(
     *,
     value: Any,
-    options: dict[str, Any],
+    against: str,
     context: ParamCompileHookContext,
+    param_name: str = "value",
+    spec_name: str = "component",
 ) -> CompileHookResult:
-    against = str(options.get("against") or "")
     if against != "input.stream":
         raise ValueError(
             "flow.expand_field_glob currently supports against='input.stream'"
         )
     patterns = _string_list_param(
         value,
-        param_name=str(options.get("_param_name") or "value"),
-        spec_name=str(options.get("_spec_name") or "component"),
+        param_name=param_name,
+        spec_name=spec_name,
     )
     expanded, unmatched = _expand_field_glob_patterns(
         patterns,

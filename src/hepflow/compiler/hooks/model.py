@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from hepflow.build_layout import BuildPaths
+
+#: Where a compile hook binding runs: once for the plan, or for each dataset unit.
+HookScope = Literal["run", "dataset"]
 
 
 @dataclass(slots=True)
