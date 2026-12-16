@@ -3,7 +3,7 @@
 A hook is a sidecar that reacts to lifecycle events: timing, memory, warnings and errors of a run, or dataset metadata and diagnostics while the workflow is compiled. It is not part of the workflow graph. Hooks are the one extension point for lifecycle behaviour: they also do the work that observers and execution modifiers did, bound to workflow nodes with `at:` (see "Hooks on nodes" below).
 
 ```{note}
-Hooks have two phases today: `compile.<event>` (while Flow builds the plan) and `run.<event>` (while it runs). The name `post.*` (after the run, on persisted products) is reserved and is rejected with a "not implemented yet" message.
+Hooks have two phases today: `compile.<event>` (while Flow builds the plan) and `run.<event>` (while it runs). The name `post.*` (after the run, on persisted products) is reserved and is rejected with a "not implemented yet" message (see "Post hooks (reserved)" below).
 ```
 
 ---
@@ -288,6 +288,19 @@ The old key `execution.modifiers` on a stage and the registry section `execution
 ### Hooks in the graph view
 
 `compile/graph/graph.d2` draws every `at:` hook as a dashed sidecar next to its node, labelled with the hook name and its mode, and run-wide hooks as unconnected sidecars. The sidecars come from `plan.hooks`; they are not graph nodes, are not in `graph.json`, and do not change the plan hash.
+
+---
+
+## Post hooks (reserved)
+
+The name `post.<event>` is reserved for hooks that run after the run, on the published manifests and
+products of persistence (`docs/execution/persistence.md`), not on live data. A post hook will have no live
+`ctx`: it reads what was persisted, so it can run in its own process or as its own job, for example a
+Snakemake rule that is scheduled once the products it needs are published.
+
+No `post.*` hook runs yet. The event names are not defined either: a hook that declares one (a decorator, a
+component spec or a `hooks:` binding) is rejected when it is declared, with a "not implemented yet"
+message that points here. Use `run.end` for work that needs the live run today.
 
 ---
 

@@ -17,9 +17,13 @@ def test_compile_events_have_their_scopes() -> None:
     assert EVENT_SCOPES["compile.node"] == {"node"}
 
 
-def test_post_events_are_still_rejected() -> None:
-    with pytest.raises(ValueError, match="not implemented yet"):
+def test_post_events_are_reserved_and_the_message_names_their_meaning() -> None:
+    with pytest.raises(ValueError, match="not implemented yet") as caught:
         validate_event("post.end")
+
+    message = str(caught.value)
+    assert "after the run" in message
+    assert "extending/hooks" in message
 
 
 def test_unknown_event_lists_the_known_ones() -> None:
