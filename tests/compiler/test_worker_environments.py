@@ -11,7 +11,7 @@ from hepflow.compiler.normalize import normalize_workflow
 from hepflow.utils import write_yaml
 
 
-def test_packed_pixi_worker_environment_spec_written_at_compile(
+def test_packed_env_worker_environment_spec_written_at_compile(
     toy_workflow: dict[str, Any],
     tmp_path: Path,
 ) -> None:
@@ -24,7 +24,7 @@ def test_packed_pixi_worker_environment_spec_written_at_compile(
             "backend": "dask",
             "strategy": "htcondor",
             "environment": {
-                "type": "packed-pixi",
+                "type": "packed-env",
                 "mode": "prefix",
             },
         },
@@ -40,20 +40,20 @@ def test_packed_pixi_worker_environment_spec_written_at_compile(
         )
     )
     assert worker_env == {
-        "type": "packed-pixi",
+        "type": "packed-env",
         "mode": "prefix",
         "source": "current",
     }
 
 
-def test_packed_pixi_prefix_source_current_normalizes_explicitly(
+def test_packed_env_prefix_source_current_normalizes_explicitly(
     toy_workflow: dict[str, Any],
 ) -> None:
     workflow = {
         **toy_workflow,
         "execution": {
             "environment": {
-                "type": "packed-pixi",
+                "type": "packed-env",
                 "mode": "prefix",
                 "source": "current",
             }
@@ -63,7 +63,7 @@ def test_packed_pixi_prefix_source_current_normalizes_explicitly(
     normalized = normalize_workflow(workflow)
 
     assert normalized["execution"]["environment"] == {
-        "type": "packed-pixi",
+        "type": "packed-env",
         "mode": "prefix",
         "source": "current",
     }
@@ -110,4 +110,14 @@ def test_shared_prefix_worker_environment_rejects_bad_input(
     workflow = {**toy_workflow, "execution": {"environment": raw}}
 
     with pytest.raises(ValueError, match=message):
+        normalize_workflow(workflow)
+
+
+def test_old_packed_pixi_type_names_packed_env(toy_workflow: dict[str, Any]) -> None:
+    workflow = {
+        **toy_workflow,
+        "execution": {"environment": {"type": "packed-pixi"}},
+    }
+
+    with pytest.raises(ValueError, match="packed-env"):
         normalize_workflow(workflow)
