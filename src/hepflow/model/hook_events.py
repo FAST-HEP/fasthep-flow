@@ -60,7 +60,11 @@ def validate_event(event: str) -> str:
     """Return ``event`` if it is a known hook event, else raise ``ValueError``."""
     name = str(event).strip()
     if name.startswith(_RESERVED_PREFIXES):
-        raise ValueError(f"Hook event {name!r} is not implemented yet")
+        raise ValueError(
+            f"Hook event {name!r} is not implemented yet: post.* is reserved for hooks that "
+            "run after the run on published products (docs/extending/hooks.md, "
+            "'Post hooks (reserved)')"
+        )
     if name not in RUN_EVENTS and name not in COMPILE_EVENTS:
         known = sorted(RUN_EVENTS | COMPILE_EVENTS)
         raise ValueError(f"Unknown hook event {name!r}. Expected one of {known}")
