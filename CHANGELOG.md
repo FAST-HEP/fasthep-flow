@@ -12,6 +12,32 @@ stays empty.
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-16
+
+### Added
+
+- **Breaking**: **compiler**: Bind hooks under hooks: with validated params and namespaced events (2026-12-14)
+- **Breaking**: **compiler**: Run compile hooks as hooks bound under hooks: (2026-12-15)
+- **hooks**: Add HookParams as the base of a hook's Params (2026-12-14)
+- **hooks**: Add default_node_output for hooks bound to a node (2026-12-15)
+- **model**: Add the Hook base class and the on decorator (2026-12-14)
+- **model**: A Hook builds its default Params when none are given (2026-12-14)
+- **model**: Add the compile.* hook events (2026-12-15)
+- **Breaking**: **persistence**: Store hook results with the partition evidence and let observe hooks reuse (2026-12-15)
+- **runtime**: Describe a hook from its class, with Params validation (2026-12-14)
+- **Breaking**: **runtime**: Run hooks from the plan with modes, ordering and an error policy (2026-12-14)
+
+### Changed
+
+- **Breaking**: **compiler**: Run compile.node hooks at lowering and drop the hep.hist special cases (2026-12-15)
+- **Breaking**: **hooks**: Replace observers and execution modifiers with hooks bound by at (2026-12-15)
+- **runtime**: Remove the ProvenanceRecorder serialise and validate forwarders (2026-12-14)
+
+### Fixed
+
+- **api**: Reject a plan with non-empty execution_hooks, test the message (2026-12-14)
+- **hooks**: Resolve hook params to plain data so a plan with them can be written (2026-12-15)
+
 ## [2026.12.1] - 2026-12-11
 
 ### Added
