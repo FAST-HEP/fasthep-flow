@@ -12,6 +12,12 @@ stays empty.
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-16
+
+### Changed
+
+- **Breaking**: **compiler**: Rename the packed-pixi environment type to packed-env (2026-12-16)
+
 ## [2026.12.2] - 2026-12-16
 
 ### Added
