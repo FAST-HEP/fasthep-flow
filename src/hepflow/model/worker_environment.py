@@ -31,8 +31,15 @@ def worker_environment_plan_from_execution(
         raise ValueError("execution.environment.type must be defined")
     if env_type == "shared-prefix":
         return _shared_prefix_plan(raw)
-    if env_type != "packed-pixi":
-        raise ValueError(f"Unsupported execution.environment.type {env_type!r}")
+    if env_type == "packed-pixi":
+        raise ValueError(
+            "execution.environment.type 'packed-pixi' was renamed 'packed-env'"
+        )
+    if env_type != "packed-env":
+        raise ValueError(
+            f"Unsupported execution.environment.type {env_type!r}; "
+            "use 'packed-env' or 'shared-prefix'"
+        )
     mode = raw.get("mode", "self-extracting")
     if mode not in {"prefix", "self-extracting"}:
         raise ValueError(
@@ -41,7 +48,7 @@ def worker_environment_plan_from_execution(
     if mode == "prefix":
         if "environment" in raw:
             raise ValueError(
-                "execution.environment.environment is ambiguous for packed-pixi "
+                "execution.environment.environment is ambiguous for packed-env "
                 "prefix mode; use execution.environment.source: current"
             )
         source = raw.get("source", "current")
@@ -49,11 +56,11 @@ def worker_environment_plan_from_execution(
             raise ValueError("execution.environment.source must be a string")
         if source.strip() != "current":
             raise ValueError(
-                "execution.environment.source for packed-pixi prefix mode must be "
+                "execution.environment.source for packed-env prefix mode must be "
                 "'current'"
             )
         return WorkerEnvironmentPlan(
-            type="packed-pixi",
+            type="packed-env",
             mode="prefix",
             source="current",
         )
@@ -67,7 +74,7 @@ def worker_environment_plan_from_execution(
     if not isinstance(worker_env_dir, str) or not worker_env_dir.strip():
         raise ValueError("execution.environment.worker_env_dir must be a string")
     return WorkerEnvironmentPlan(
-        type="packed-pixi",
+        type="packed-env",
         mode="self-extracting",
         environment=environment.strip(),
         archive_path=archive_path.strip(),

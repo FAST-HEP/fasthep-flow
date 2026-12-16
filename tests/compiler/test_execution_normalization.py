@@ -137,7 +137,7 @@ def test_global_execution_normalization_preserves_metadata(
         (
             {
                 "environment": {
-                    "type": "packed-pixi",
+                    "type": "packed-env",
                     "mode": "prefix",
                     "environment": "default",
                 }
