@@ -38,7 +38,12 @@ class RuntimeComponentSpec:
         The information needed before the component can run.
 
     ``provides``
-        The information available after the component has run.
+        The information available after the component has run. A writer lists the names it
+        generates itself, besides the fields it is given, as ``generated_fields``: rules
+        ``{template: "n{field}"}`` (``{field}``: any written field, ``{collection}``: a field name
+        up to its last ``_``) with an optional ``when: {params.<name>: <value>}``. Compile records them
+        in the plan (``data_flow["writers"]``) so that tools can tell a generated name from a
+        missing one.
 
     These contracts are intentionally independent. For example, a component may
     consume an entire event stream while requiring only the fields

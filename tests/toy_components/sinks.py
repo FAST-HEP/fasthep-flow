@@ -41,6 +41,26 @@ def run_toy_write(
     return {"path": str(output_path)}
 
 
+TOY_WRITE_COUNTED_SPEC = {
+    "name": "toy.write_counted",
+    "kind": "sink",
+    "input": {"name": "target", "required": True},
+    "params": {
+        "path": {"required": True},
+        "keep": {"required": False, "default": None},
+        "tree": {"required": False, "default": "events"},
+        "shared_counters": {"required": False, "default": False},
+    },
+    "result": {"artifact": "artifact"},
+    "provides": {
+        "generated_fields": [
+            {"template": "n{field}"},
+            {"template": "n{collection}", "when": {"params.shared_counters": True}},
+        ]
+    },
+}
+
+
 TOY_WRITE_PATH_SPEC = {
     "name": "toy.write_path",
     "kind": "sink",

@@ -967,12 +967,12 @@ def _align_schema_output_fields(
     return _merge_ordered_fields([fields, extras])
 
 
-def _is_glob_pattern(value: str) -> bool:
+def is_glob_pattern(value: str) -> bool:
     return any(char in value for char in "*?[")
 
 
 def _literal_fields(fields: list[str]) -> list[str]:
-    return [field for field in fields if not _is_glob_pattern(field)]
+    return [field for field in fields if not is_glob_pattern(field)]
 
 
 def _string_list(value: Any) -> list[str]:

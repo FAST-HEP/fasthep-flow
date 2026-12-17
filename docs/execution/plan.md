@@ -717,6 +717,21 @@ consumers:
 
 This information explains why particular fields are required and which nodes consume them.
 
+`data_flow.writers` records what each writer sink writes, so that tools can compare a workflow with the
+ones that read its output without redoing the inference:
+
+```yaml
+data_flow:
+  writers:
+    write.Skim.0:
+      claim: artifacts/files/skims/x/{dataset}/{part}.root   # the files the run writes
+      table: Events                                           # the table name, if the writer has one
+      fields: [pt, pt2]                                       # literal field names
+      patterns: ["Muon_*"]                                    # names the plan cannot list
+      generated: ["n{field}"]                                 # from the component spec
+      fields_by_dataset: {data: [pt]}                         # only datasets that differ
+```
+
 For example:
 
 ```{mermaid}
