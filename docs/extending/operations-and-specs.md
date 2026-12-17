@@ -375,6 +375,11 @@ Useful output rules include:
 | `count` | A collection prefix provides the deterministic count field `n<prefix>`. |
 | `template` | A deterministic output name is composed from parameters. |
 
+A `field_list` output rule can carry `when_input_has: params.<name>`: its names are provided only when
+the field named by that parameter is in the input stream. A cleaning operation uses it to provide a
+collection's bare name (`cleaned_Muon`) only when its input already holds one (`selected_Muon`), and
+flat `<name>_<field>` columns otherwise, so the plan does not list a bare name no file contains.
+
 A writer can also generate names that are not among the fields it is given, for example the
 counters of a jagged branch. It declares them under `provides.generated_fields`, so that tools
 reading the plan can tell a generated name from a missing field:

@@ -625,6 +625,7 @@ def _transform_stream_state(
             node=node,
             input_states=input_states,
         )
+    deps.apply_input_fields(input_fields)
     output_fields = _transform_output_fields(
         node=node,
         spec=spec,

@@ -24,6 +24,32 @@ TOY_SCALE_SPEC = {
     },
 }
 
+TOY_COLLECT_SPEC = {
+    "name": "toy.collect",
+    "kind": "transform",
+    "input": {"name": "stream", "required": True},
+    "params": {
+        "source": {"required": True},
+        "output": {"required": True},
+    },
+    "result": {"stream": "event_stream"},
+    "requires": {
+        "symbols": [
+            {"from": "params.source", "kind": "field_prefix", "suffixes": ["pt"]},
+        ],
+    },
+    "provides": {
+        "symbols": [
+            {
+                "from": "params.output",
+                "kind": "field_list",
+                "when_input_has": "params.source",
+            },
+            {"from": "params.output", "kind": "field_prefix", "suffixes": ["pt"]},
+        ],
+    },
+}
+
 TOY_NEW_LINEAGE_SPEC = {
     **TOY_SCALE_SPEC,
     "name": "toy.new_lineage",

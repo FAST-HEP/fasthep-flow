@@ -38,7 +38,9 @@ class RuntimeComponentSpec:
         The information needed before the component can run.
 
     ``provides``
-        The information available after the component has run. A writer lists the names it
+        The information available after the component has run. A ``field_list`` symbol rule with
+        ``when_input_has: params.<name>`` provides its names only when the input stream holds the
+        field that parameter names. A writer lists the names it
         generates itself, besides the fields it is given, as ``generated_fields``: rules
         ``{template: "n{field}"}`` (``{field}``: any written field, ``{collection}``: a field name
         up to its last ``_``) with an optional ``when: {params.<name>: <value>}``. Compile records them
