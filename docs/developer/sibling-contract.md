@@ -42,6 +42,7 @@ brackets; `tests` means only the consumer's tests import it).
 | `hepflow.backends.local` | `store_outputs_summary` (distributed) |
 | `hepflow.backends.model` | `BackendResult` (distributed) |
 | `hepflow.model.backend` | `BackendSpec` (distributed) |
+| `hepflow.workflow_fields` | `FieldSetReport` (carpenter, cli), `Finding` (carpenter), `StageFields` (carpenter, cli), `UnmatchedHandoffError` (cli), `compare_workflow_fields` (carpenter), `describe_workflow_fields` (carpenter) |
 | `hepflow.build_layout` | `BuildPaths` (carpenter, curator, distributed, render), `compile_dir` (cli), `graph_dir` (cli), `normalized_path` (cli), `partition_output_roots` (distributed), `plan_path` (cli) |
 | `hepflow.compiler.hooks.model` | `CompileHookContext` (curator (tests)) |
 | `hepflow.compiler.context` | `CompileContext` (distributed) |
