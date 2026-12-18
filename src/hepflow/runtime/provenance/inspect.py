@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from contextlib import suppress
 from pathlib import Path
@@ -292,9 +291,8 @@ def _graph_node_entry(
     partitions: list[dict[str, Any]],
     records: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    payload = str(graph_node.get("payload") or "")
-    role = _graph_payload_field(payload, "role")
-    impl = _graph_payload_field(payload, "impl")
+    role = str(graph_node.get("role") or "")
+    impl = str(graph_node.get("impl") or "")
     entry: dict[str, Any] = {
         "id": node_id,
         "role": role,
@@ -302,7 +300,7 @@ def _graph_node_entry(
         "producer": node_id == producer_node,
     }
     if role == "source":
-        source_inputs = _source_inputs(node_id, payload, partitions)
+        source_inputs = _source_inputs(node_id, graph_node, partitions)
         if source_inputs:
             entry["source_inputs"] = source_inputs
     if records:
@@ -317,20 +315,15 @@ def _graph_node_entry(
     return entry
 
 
-def _graph_payload_field(payload: str, field: str) -> str:
-    match = re.search(rf"{re.escape(field)}='([^']*)'", payload)
-    return match.group(1) if match else ""
-
-
 def _source_inputs(
     node_id: str,
-    payload: str,
+    graph_node: dict[str, Any],
     partitions: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    source_name = node_id.removeprefix("read.")
-    meta_match = re.search(r"'source_name': '([^']*)'", payload)
-    if meta_match:
-        source_name = meta_match.group(1)
+    source_name = str(
+        dict(graph_node.get("meta") or {}).get("source_name")
+        or node_id.removeprefix("read.")
+    )
     return [
         {
             key: partition.get(key)

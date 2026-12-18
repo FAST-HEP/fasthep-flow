@@ -47,12 +47,22 @@ def write_graph_artifacts(
     }
 
 
+GRAPH_JSON_SCHEMA_VERSION = 1
+
+
 def lowered_graph_to_json(graph: nx.DiGraph) -> dict[str, Any]:
+    """The graph as ``graph.json``: one object per node with ``GraphNode.to_dict`` fields.
+
+    ``payload`` (the ``repr`` of the node) is still written for readers that parse it;
+    it is removed in the release after the one that introduced ``schema_version``.
+    """
     return {
+        "schema_version": GRAPH_JSON_SCHEMA_VERSION,
         "nodes": [
             {
                 "id": node_id,
-                **{key: _json_safe_graph_value(value) for key, value in attrs.items()},
+                **_json_safe_graph_value(attrs["payload"].to_dict()),
+                "payload": repr(attrs["payload"]),
             }
             for node_id, attrs in graph.nodes(data=True)
         ],

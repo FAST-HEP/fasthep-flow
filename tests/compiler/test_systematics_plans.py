@@ -381,10 +381,10 @@ def test_graph_artifacts_and_hooks_are_scoped_per_plan(
     for name, weight in expected.items():
         graph_dir = outdir / "graph" / name
         graph = json.loads((graph_dir / "graph.json").read_text())
-        payload = next(
-            node["payload"] for node in graph["nodes"] if node["id"] == "stage.Scale"
+        params = next(
+            node["params"] for node in graph["nodes"] if node["id"] == "stage.Scale"
         )
-        assert f"'weight_expr': '{weight}'" in payload
+        assert params["weight_expr"] == weight
         assert (graph_dir / "graph.svg").read_text() == f"<svg>{name}</svg>"
         assert (outdir / "reports" / name / "graph.txt").read_text() == name
         report = json.loads(
