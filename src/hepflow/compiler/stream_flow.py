@@ -625,6 +625,7 @@ def _transform_stream_state(
             node=node,
             input_states=input_states,
         )
+    deps.apply_input_fields(input_fields)
     output_fields = _transform_output_fields(
         node=node,
         spec=spec,
@@ -967,12 +968,12 @@ def _align_schema_output_fields(
     return _merge_ordered_fields([fields, extras])
 
 
-def _is_glob_pattern(value: str) -> bool:
+def is_glob_pattern(value: str) -> bool:
     return any(char in value for char in "*?[")
 
 
 def _literal_fields(fields: list[str]) -> list[str]:
-    return [field for field in fields if not _is_glob_pattern(field)]
+    return [field for field in fields if not is_glob_pattern(field)]
 
 
 def _string_list(value: Any) -> list[str]:

@@ -77,6 +77,22 @@ def partition_writer_roots(plan: ExecutionPlan) -> list[str]:
     return roots
 
 
+def writer_claim(node: ExecutionNode) -> str | None:
+    """
+    The file path pattern a writer sink claims, with ``{dataset}`` and ``{part}`` left in.
+
+    The same path the run writes (``BuildPaths.writer_output_path``), for example
+    ``artifacts/files/skims/x/{dataset}/{part}.root`` for ``skims/x.root`` at
+    ``partition_end``. ``None`` when the node is not a writer or its path has tokens the
+    compiler cannot claim.
+    """
+    raw_path = dict(node.params or {}).get("path")
+    if node.role != "sink" or not isinstance(raw_path, str) or not raw_path.strip():
+        return None
+    claim = _writer_claim_path(raw_path, when=node.sink_when, node=node)
+    return None if claim is None else claim.as_posix()
+
+
 def _node_output_claims(node: ExecutionNode) -> list[OutputClaim]:
     if node.role != "sink":
         return []

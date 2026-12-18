@@ -7,6 +7,9 @@ registry:
     toy.scale:
       spec: tests.toy_components.transforms:TOY_SCALE_SPEC
       impl: tests.toy_components.transforms:run_toy_scale
+    toy.collect:
+      spec: tests.toy_components.transforms:TOY_COLLECT_SPEC
+      impl: tests.toy_components.transforms:run_toy_scale
     toy.path_param:
       spec: tests.toy_components.transforms:TOY_PATH_PARAM_SPEC
       impl: tests.toy_components.transforms:run_toy_path_param
@@ -25,6 +28,9 @@ registry:
   sinks:
     toy.write:
       spec: tests.toy_components.sinks:TOY_WRITE_SPEC
+      impl: tests.toy_components.sinks:run_toy_write
+    toy.write_counted:
+      spec: tests.toy_components.sinks:TOY_WRITE_COUNTED_SPEC
       impl: tests.toy_components.sinks:run_toy_write
     toy.write_path:
       spec: tests.toy_components.sinks:TOY_WRITE_PATH_SPEC

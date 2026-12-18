@@ -39,6 +39,7 @@ from hepflow.compiler.stream_flow import (
     apply_data_flow_to_sources,
     infer_data_flow,
 )
+from hepflow.compiler.writer_records import writer_records
 from hepflow.model.graph import get_graph_node
 from hepflow.model.plan import (
     ExecutionNode,
@@ -146,7 +147,7 @@ def build_execution_plan(
     plan.data_flow = infer_data_flow(plan, registry_cfg=plan.registry)
     run_param_compile_hooks(plan, registry_cfg=plan.registry, warn=True)
     plan.data_flow = infer_data_flow(plan, registry_cfg=plan.registry)
-    _drop_compile_only_data_flow(plan.data_flow)
+    _finish_data_flow(plan)
     _decide_source_reads(plan)
     validate_output_claims(plan)
     _validate_backend_policy(plan)
@@ -257,9 +258,11 @@ def build_plan_from_normalized(
     return graph, plan
 
 
-def _drop_compile_only_data_flow(data_flow: dict[str, Any]) -> None:
-    data_flow.pop("input_fields_by_node", None)
-    data_flow.pop("input_fields_by_dataset", None)
+def _finish_data_flow(plan: ExecutionPlan) -> None:
+    """Record what the writers write, then drop the inputs only the compiler needs."""
+    plan.data_flow["writers"] = writer_records(plan)
+    plan.data_flow.pop("input_fields_by_node", None)
+    plan.data_flow.pop("input_fields_by_dataset", None)
 
 
 def _validate_connected_scopes(plan: ExecutionPlan) -> None:

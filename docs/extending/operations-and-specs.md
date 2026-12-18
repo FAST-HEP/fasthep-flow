@@ -375,6 +375,29 @@ Useful output rules include:
 | `count` | A collection prefix provides the deterministic count field `n<prefix>`. |
 | `template` | A deterministic output name is composed from parameters. |
 
+A `field_list` output rule can carry `when_input_has: params.<name>`: its names are provided only when
+the field named by that parameter is in the input stream. A cleaning operation uses it to provide a
+collection's bare name (`cleaned_Muon`) only when its input already holds one (`selected_Muon`), and
+flat `<name>_<field>` columns otherwise, so the plan does not list a bare name no file contains.
+
+A writer can also generate names that are not among the fields it is given, for example the
+counters of a jagged branch. It declares them under `provides.generated_fields`, so that tools
+reading the plan can tell a generated name from a missing field:
+
+```python
+"provides": {
+    "generated_fields": [
+        {"template": "n{field}"},
+        {"template": "n{collection}", "when": {"params.shared_counters": True}},
+    ]
+}
+```
+
+`{field}` stands for any written field and `{collection}` for a field name up to its last `_`
+(`Muon` for `Muon_pt`). A rule with `when: {params.<name>: <value>}` applies only when every listed parameter has
+that value. Compile records the applicable templates in `data_flow["writers"]` (see
+{doc}`../execution/plan`).
+
 For example, an object-selection operation can expose compact workflow params:
 
 ```yaml
