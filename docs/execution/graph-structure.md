@@ -550,6 +550,23 @@ compiled graph and plan
 
 This is particularly useful when a small declaration expands into several execution paths.
 
+### The `graph.json` file
+
+`graph/graph.json` holds the lowered graph for tools to read. It has a top-level `schema_version` (currently `1`), a
+list of `edges` (`source`, `target`, `output`, `input_name`) and a list of `nodes`. Each node carries the fields of
+`GraphNode.to_dict`:
+
+```json
+{"id": "stage.Select", "role": "transform", "impl": "hep.selection",
+ "params": {}, "outputs": {"stream": "events"}, "execution_scope": "partition", "meta": {}}
+```
+
+`hepflow.model.graph.GraphNode.from_dict` rebuilds a node from these fields and raises for an unknown `role` or
+`execution_scope`.
+
+Each node also still has `payload`, the `repr` of the node as a string. It is deprecated, is not a stable format, and
+is removed in the release after the one that introduced `schema_version`; read the fields instead.
+
 ---
 
 ## Graph expansion happens during compilation
