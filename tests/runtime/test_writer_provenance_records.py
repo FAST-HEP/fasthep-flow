@@ -199,9 +199,10 @@ def test_provenance_summary_and_artifact_text(
 
 
 def _write_selected_events_graph(tmp_path: Path) -> None:
-    def node(node_id: str, role: str, impl: str, extra: str = "") -> dict[str, str]:
-        payload = f"GraphNode(id='{node_id}', role='{role}', impl='{impl}'{extra})"
-        return {"id": node_id, "payload": payload}
+    def node(
+        node_id: str, role: str, impl: str, meta: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        return {"id": node_id, "role": role, "impl": impl, "meta": meta or {}}
 
     graph = {
         "nodes": [
@@ -209,7 +210,7 @@ def _write_selected_events_graph(tmp_path: Path) -> None:
                 "read.events",
                 "source",
                 "root_tree",
-                ", meta={'source_name': 'events'}",
+                {"source_name": "events"},
             ),
             node("stage.SelectedEvents", "transform", "hep.selection"),
             node("write.SelectedEvents.0", "sink", "root_tree"),

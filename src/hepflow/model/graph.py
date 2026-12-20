@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 import networkx as nx
 
@@ -22,6 +22,39 @@ class GraphNode:
     outputs: dict[str, str] = field(default_factory=dict)
     execution_scope: ExecutionScope | None = None
     meta: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        """The node as plain data: the fields of ``graph.json``, without ``payload``."""
+        return {
+            "id": self.id,
+            "role": self.role,
+            "impl": self.impl,
+            "params": self.params,
+            "outputs": self.outputs,
+            "execution_scope": self.execution_scope,
+            "meta": self.meta,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> GraphNode:
+        """Rebuild a node from ``to_dict`` output; an unknown role or scope raises."""
+        role = data["role"]
+        if role not in get_args(Role):
+            raise ValueError(f"Unknown graph node role {role!r} for {data['id']!r}")
+        scope = data.get("execution_scope")
+        if scope is not None and scope not in get_args(ExecutionScope):
+            raise ValueError(
+                f"Unknown execution scope {scope!r} for graph node {data['id']!r}"
+            )
+        return cls(
+            id=str(data["id"]),
+            role=role,
+            impl=str(data["impl"]),
+            params=dict(data.get("params") or {}),
+            outputs=dict(data.get("outputs") or {}),
+            execution_scope=scope,
+            meta=dict(data.get("meta") or {}),
+        )
 
 
 def new_graph() -> nx.DiGraph:
