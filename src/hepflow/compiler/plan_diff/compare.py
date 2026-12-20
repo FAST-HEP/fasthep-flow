@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from collections.abc import Mapping
@@ -78,7 +79,23 @@ def _key_path(loc: Location) -> tuple[str, ...]:
 
 
 def _canon(item: Any) -> str:
-    return json.dumps(item, sort_keys=True, separators=(",", ":"))
+    text = json.dumps(item, sort_keys=True, separators=(",", ":"))
+    if "-0.0" in text:
+        # the comparison treats -0.0 and 0.0 as equal, so the key must too
+        text = json.dumps(
+            _without_negative_zero(item), sort_keys=True, separators=(",", ":")
+        )
+    return text
+
+
+def _without_negative_zero(item: Any) -> Any:
+    if isinstance(item, float) and item == 0.0:
+        return 0.0
+    if isinstance(item, dict):
+        return {k: _without_negative_zero(v) for k, v in item.items()}
+    if isinstance(item, list):
+        return [_without_negative_zero(v) for v in item]
+    return item
 
 
 def _collapse(items: list[Any]) -> list[Any]:
@@ -167,12 +184,12 @@ class _Comparer:
         )
         self.entries.append(
             PlanDiffEntry(
-                section=classify(loc, whole_object_section=whole),
+                section=classify(loc, whole_object_section=whole, subtree=value),
                 kind=DiffKind.ADDED,
                 location=loc,
                 old_present=False,
                 new_present=True,
-                new=value,
+                new=copy.deepcopy(value),
                 identity=identity,
                 fallback=fallback,
                 new_display=new_display,
@@ -193,12 +210,12 @@ class _Comparer:
         )
         self.entries.append(
             PlanDiffEntry(
-                section=classify(loc, whole_object_section=whole),
+                section=classify(loc, whole_object_section=whole, subtree=value),
                 kind=DiffKind.REMOVED,
                 location=loc,
                 old_present=True,
                 new_present=False,
-                old=value,
+                old=copy.deepcopy(value),
                 identity=identity,
                 fallback=fallback,
                 old_display=old_display,
@@ -232,8 +249,8 @@ class _Comparer:
                     location=loc,
                     old_present=True,
                     new_present=True,
-                    old=old,
-                    new=new,
+                    old=copy.deepcopy(old),
+                    new=copy.deepcopy(new),
                     fallback=fallback,
                     old_display=old_display,
                     new_display=new_display,
@@ -310,6 +327,7 @@ class _Comparer:
             return
         removed: list[tuple[tuple[tuple[str, Any], ...], Any]] = []
         added: list[tuple[tuple[tuple[str, Any], ...], Any]] = []
+        matched_rows: list[Any] = []
         for key in sorted(old_index.keys() | new_index.keys(), key=repr):
             in_old, in_new = old_index.get(key), new_index.get(key)
             if in_old is None:
@@ -318,6 +336,7 @@ class _Comparer:
             elif in_new is None:
                 removed.append((in_old[0], in_old[1][0]))
             else:
+                matched_rows += [in_old[1][0], in_new[1][0]]
                 identity = in_old[0]
                 self.compare(
                     in_old[1][0],
@@ -326,7 +345,9 @@ class _Comparer:
                     fallback=fallback,
                 )
         if spec.move is not None:
-            removed, added = self._pair_moves(spec.move, loc, removed, added, fallback)
+            removed, added = self._pair_moves(
+                spec.move, loc, removed, added, matched_rows, fallback
+            )
         for identity, row in removed:
             self._removed(
                 (*loc, Selector(identity)),
@@ -350,33 +371,45 @@ class _Comparer:
         loc: Location,
         removed: list[tuple[tuple[tuple[str, Any], ...], Any]],
         added: list[tuple[tuple[tuple[str, Any], ...], Any]],
+        matched_rows: list[Any],
         fallback: bool,
     ) -> tuple[
         list[tuple[tuple[tuple[str, Any], ...], Any]],
         list[tuple[tuple[tuple[str, Any], ...], Any]],
     ]:
-        """Pair unmatched rows into moves; anything not uniquely and fully evidenced stays."""
+        """Pair unmatched rows into moves; anything not uniquely and fully evidenced stays.
+
+        A pair key that a row matched by identity also carries is ambiguous: the digest
+        is then not unique to the unmatched pair, so no move is reported for it.
+        """
+
+        def pair_key(row: Any) -> tuple[Any, ...] | None:
+            digest = row.get(move.hash_field)
+            if not isinstance(digest, str) or not _SHA256.match(digest):
+                return None
+            return tuple(
+                (name, type(row.get(name)).__name__, row.get(name))
+                for name in move.pair_key
+            )
 
         def group(
             rows: list[tuple[tuple[tuple[str, Any], ...], Any]],
         ) -> dict[Any, list[int]]:
             groups: dict[Any, list[int]] = {}
             for position, (_, row) in enumerate(rows):
-                digest = row.get(move.hash_field)
-                if not isinstance(digest, str) or not _SHA256.match(digest):
-                    continue
-                key = tuple(
-                    (name, type(row.get(name)).__name__, row.get(name))
-                    for name in move.pair_key
-                )
-                groups.setdefault(key, []).append(position)
+                key = pair_key(row)
+                if key is not None:
+                    groups.setdefault(key, []).append(position)
             return groups
 
+        matched_keys = {key for row in matched_rows if (key := pair_key(row))}
         old_groups, new_groups = group(removed), group(added)
         paired_old: set[int] = set()
         paired_new: set[int] = set()
         for key in sorted(old_groups.keys() & new_groups.keys(), key=repr):
             if len(old_groups[key]) != 1 or len(new_groups[key]) != 1:
+                continue
+            if key in matched_keys:
                 continue
             i, j = old_groups[key][0], new_groups[key][0]
             old_row, new_row = removed[i][1], added[j][1]

@@ -56,6 +56,9 @@ def display_path(value: str, root: str | None) -> PathDisplay:
     if not root:
         return PathDisplay(value, "no_root")
     if not posixpath.isabs(value):
+        normal = posixpath.normpath(value) if value else value
+        if normal == ".." or normal.startswith("../"):
+            return PathDisplay(normal, "external")
         return PathDisplay(value, "relative")
     base = posixpath.normpath(root)
     path = posixpath.normpath(value)

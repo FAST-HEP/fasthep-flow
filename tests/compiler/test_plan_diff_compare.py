@@ -467,3 +467,46 @@ def test_unreadable_plan_file_is_invalid_plan(tmp_path: Path) -> None:
     binary.write_bytes(b"\xff\xfe\x00not utf-8")
     with pytest.raises(InvalidPlan):
         diff_plan_files(good, binary)
+
+
+def test_a_plan_that_only_gains_compile_hook_meta_is_provenance() -> None:
+    old = _plan_doc()
+    del old["nodes"][0]["meta"]
+    new = copy.deepcopy(old)
+    new["nodes"][0]["meta"] = {"node_hooks": {"h": {"ok": True}}}
+    report = _diff(old, new)
+    (entry,) = report.entries
+    assert (entry.kind, entry.section) == (DiffKind.ADDED, P)
+    assert report.semantically_equal
+
+    new["nodes"][0]["meta"]["mystery"] = 1
+    (entry,) = _diff(old, new).entries
+    assert entry.section is U
+
+
+def test_signed_zeros_collapse_and_compare_equal() -> None:
+    old, new = _plan_doc(), _plan_doc()
+    old["nodes"][0]["params"] = {"values": [0.0, 1.0]}
+    new["nodes"][0]["params"] = {"values": [-0.0, 1.0]}
+    assert _diff(old, new).equal
+
+    row = {"role": "w", "declared": "x", "sha256": None}
+    old, new = _plan_doc(), _plan_doc()
+    old["provenance"]["inputs"] = [{**row, "size": 0.0}]
+    new["provenance"]["inputs"] = [{**row, "size": 0.0}, {**row, "size": -0.0}]
+    assert _diff(old, new).equal
+
+
+def test_entries_do_not_alias_the_loaded_plans() -> None:
+    old = _plan_doc()
+    new = copy.deepcopy(old)
+    new["nodes"].append(_node_doc("extra", x=[1, 2]))
+    new["nodes"][0]["params"] = {"x": {"deep": [1]}}
+    report = _diff(old, new)
+    before = report.to_dict()
+
+    new["nodes"][-1]["params"]["x"].append(3)
+    new["nodes"][0]["params"]["x"]["deep"].append(2)
+    old["nodes"][0]["params"]["x"] = 99
+
+    assert report.to_dict() == before

@@ -100,3 +100,22 @@ def test_docs_list_every_path_field() -> None:
     ).read_text(encoding="utf-8")
     missing = [".".join(p) for p in PATH_FIELDS if f"`{'.'.join(p)}`" not in page]
     assert missing == []
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [("../x", "../x"), ("a/../../x", "../x"), ("..", "..")],
+)
+def test_relative_value_leaving_the_project_is_external(value: str, shown: str) -> None:
+    result = display_path(value, "/a/proj")
+    assert (result.value, result.label) == (shown, "external")
+
+
+def test_empty_string_is_shown_as_is_and_relative() -> None:
+    result = display_path("", "/a/proj")
+    assert (result.value, result.label) == ("", "relative")
+
+
+def test_external_absolute_path_is_shown_normalised() -> None:
+    result = display_path("/a/proj/../x", "/a/proj")
+    assert (result.value, result.label) == ("/a/x", "external")

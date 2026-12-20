@@ -202,10 +202,34 @@ def test_whole_object_section_overrides() -> None:
     assert classify(_loc("nodes")) is U
 
 
+@pytest.mark.parametrize(
+    ("location", "value", "expected"),
+    [
+        (_loc("nodes", "meta"), {"node_hooks": {"a": 1}, "param_hooks": []}, P),
+        (_loc("nodes", "meta"), {"node_hooks": {"a": 1}, "stage_id": "s"}, G),
+        (_loc("nodes", "meta"), {"node_hooks": {"a": 1}, "execution": {"x": 1}}, E),
+        (_loc("nodes", "meta"), {"node_hooks": {"a": 1}, "mystery": 1}, U),
+        (_loc("nodes", "meta"), {}, U),
+        (_loc("nodes", "meta"), {"node_hooks": {"a": 1}, "inner": {"mystery": []}}, U),
+        (_loc("nodes", "meta"), [{"node_hooks": 1}, {"param_hooks": 2}], P),
+        (_loc("registry"), {"report_templates": {"t": 1}}, R),
+        (_loc("nodes", "params"), {"anything": 1}, G),
+    ],
+)
+def test_whole_subtree_takes_its_section_from_its_leaves(
+    location: tuple[Key, ...], value: Any, expected: DiffSection
+) -> None:
+    assert classify(location, subtree=value) is expected
+
+
+def test_subtree_without_a_value_stays_unknown() -> None:
+    assert classify(_loc("nodes", "meta")) is U
+
+
 def test_classifier_version_guard() -> None:
     digest = hashlib.sha256(repr(classifier_table()).encode()).hexdigest()
     assert (CLASSIFIER_VERSION, digest) == (
-        4,
+        5,
         "7856317e9606db2d5be84bc9f8105771d17fec921ebbe6dc0d4f3d197f7b8a03",
     ), "table changed: bump CLASSIFIER_VERSION and update the pinned hash"
 

@@ -86,6 +86,8 @@ def _declared(manifest: Path, build_root: Path) -> list[tuple[str, Path]]:
         raise InvalidPlan(f"{manifest} is not valid YAML: {error}") from error
     except OSError as error:
         raise InvalidPlan(f"{manifest} cannot be read: {error}") from error
+    if isinstance(data, dict) and "variations" not in data:
+        raise InvalidPlan(f"{manifest}: the variations key is missing", "variations")
     variations = data.get("variations") if isinstance(data, dict) else None
     if variations is None and isinstance(data, dict):
         variations = []
