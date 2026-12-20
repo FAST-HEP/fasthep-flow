@@ -216,10 +216,14 @@ class PlanDiffReport:
         include: Iterable[DiffSection] | None = None,
         ignore: Iterable[DiffSection] = (),
     ) -> PlanDiffReport:
+        current = self._scope
         included = (
             set(DiffSection) if include is None else {DiffSection(s) for s in include}
         )
         ignored = {DiffSection(s) for s in ignore}
+        if current is not None:
+            included &= set(current.include)
+            ignored |= set(current.ignore)
         selected = included - ignored
         if not selected:
             raise EmptyScopeError("the selected sections are empty")

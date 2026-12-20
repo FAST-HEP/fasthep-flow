@@ -140,6 +140,36 @@ def test_scoped_applies_include_then_ignore_and_recomputes_equality() -> None:
     assert report.scope is None
 
 
+def test_scoping_a_scoped_report_composes_the_scope() -> None:
+    graph = _diff_entry(DiffSection.GRAPH, (Key("nodes"),))
+    prov = _diff_entry(DiffSection.PROVENANCE, (Key("provenance"),))
+    data = _diff_entry(DiffSection.DATA, (Key("partitions"),))
+    report = _report(graph, prov, data)
+
+    again = report.scoped(include=[DiffSection.GRAPH, DiffSection.PROVENANCE]).scoped()
+    assert again.entries == (graph, prov)
+    assert again.to_dict()["scope"]["include"] == ["graph", "provenance"]
+
+    narrowed = report.scoped(
+        include=[DiffSection.GRAPH, DiffSection.PROVENANCE]
+    ).scoped(
+        include=[DiffSection.PROVENANCE, DiffSection.DATA], ignore=[DiffSection.DATA]
+    )
+    assert narrowed.entries == (prov,)
+    assert narrowed.to_dict()["scope"] == {
+        "include": ["provenance"],
+        "ignore": ["data"],
+    }
+    ignoring = report.scoped(ignore=[DiffSection.DATA]).scoped(
+        ignore=[DiffSection.GRAPH]
+    )
+    assert ignoring.entries == (prov,)
+    assert ignoring.to_dict()["scope"]["ignore"] == ["graph", "data"]
+
+    with pytest.raises(EmptyScopeError):
+        report.scoped(include=[DiffSection.GRAPH]).scoped(include=[DiffSection.DATA])
+
+
 def test_scoped_keeps_warnings() -> None:
     warning = PlanDiffWarning(code="w", message="m")
     report = PlanDiffReport([], classifier_version=1, warnings=[warning]).scoped(

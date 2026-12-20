@@ -7,10 +7,12 @@ placed by the longest registered key-path prefix, and anything unregistered is `
 
 from __future__ import annotations
 
+from typing import Any
+
 from hepflow.compiler.plan_diff.model import DiffSection, Key, Location
 
 #: Bump by hand with every table edit; ``test_classifier_version_guard`` enforces it.
-CLASSIFIER_VERSION = 4
+CLASSIFIER_VERSION = 5
 
 _G, _D, _E, _R, _P = (
     DiffSection.GRAPH,
@@ -85,19 +87,63 @@ def classifier_table() -> tuple[tuple[tuple[str, ...], DiffSection], ...]:
     return _TABLE
 
 
+_NO_VALUE: Any = object()
+
+
 def classify(
-    location: Location, *, whole_object_section: DiffSection | None = None
+    location: Location,
+    *,
+    whole_object_section: DiffSection | None = None,
+    subtree: Any = _NO_VALUE,
 ) -> DiffSection:
     """Return the section of a difference at ``location``.
 
     Only mapping keys take part; list indices and identity selectors are skipped.
     ``whole_object_section`` is used for an added or removed identified object.
+    ``subtree`` is the value of a whole subtree added or removed at ``location``: when
+    ``location`` itself is not registered, the section comes from the leaves of the value.
     """
     if whole_object_section is not None:
         return whole_object_section
     keys = tuple(s.name for s in location if isinstance(s, Key))
+    section = _registered(keys)
+    if section is not None:
+        return section
+    if subtree is not _NO_VALUE:
+        return _subtree_section(keys, subtree)
+    return DiffSection.UNKNOWN
+
+
+def _registered(keys: tuple[str, ...]) -> DiffSection | None:
     for size in range(len(keys), 0, -1):
         section = _BY_PREFIX.get(keys[:size])
         if section is not None:
             return section
-    return DiffSection.UNKNOWN
+    return None
+
+
+def _subtree_section(keys: tuple[str, ...], value: Any) -> DiffSection:
+    """All provenance gives provenance, otherwise the first semantic section in report
+    order; any unregistered leaf, or a subtree without leaves, gives ``unknown``."""
+    sections = set()
+    for leaf in _leaf_keys(keys, value):
+        section = _registered(leaf)
+        if section is None:
+            return DiffSection.UNKNOWN
+        sections.add(section)
+    if not sections:
+        return DiffSection.UNKNOWN
+    semantic = [
+        s for s in DiffSection if s in sections and s is not DiffSection.PROVENANCE
+    ]
+    return semantic[0] if semantic else DiffSection.PROVENANCE
+
+
+def _leaf_keys(keys: tuple[str, ...], value: Any) -> list[tuple[str, ...]]:
+    if isinstance(value, dict) and value:
+        return [
+            leaf for k, v in value.items() for leaf in _leaf_keys((*keys, str(k)), v)
+        ]
+    if isinstance(value, list) and value:
+        return [leaf for item in value for leaf in _leaf_keys(keys, item)]
+    return [keys]

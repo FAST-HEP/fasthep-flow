@@ -27,7 +27,7 @@ The public order is fixed: `graph`, `data`, `execution`, `reports`, `provenance`
 
 Classification uses an exact structural-path table and never infers provenance from key names such
 as `path`, `source` or `hash`. The longest matching key-path prefix wins; list indices and identity
-selectors are skipped; anything unregistered is `unknown`. Classifier version: 4
+selectors are skipped; anything unregistered is `unknown`. Classifier version: 5
 (`report.to_dict()["classifier_version"]`).
 
 | Plan content (key path) | Section |
@@ -46,6 +46,11 @@ selectors are skipped; anything unregistered is `unknown`. Classifier version: 4
 | `registry.backends`, `registry.hooks`, `registry.progress_sinks`, `registry.product_handlers`, `registry.resource_kinds` | `execution` |
 | `registry.report_templates` | `reports` |
 | any other top-level key, `context.*`, `nodes.*`, node meta key or `registry.*` section | `unknown` |
+
+A whole subtree added or removed at an unregistered location (for example `nodes[id].meta` present on
+one side only) takes its section from the leaves it contains: all provenance gives `provenance`, a mix
+gives the first semantic section in the public order, and any unregistered leaf, or a subtree with no
+leaves, gives `unknown`.
 
 A compile-hook record describes how a value was derived; the final value that affects the analysis
 is already in `node.params`. A changed hook record with unchanged parameters is therefore
@@ -80,7 +85,9 @@ the list is compared by sequence alignment, with the resulting entries marked `f
 
 Every other list is anonymous and order-sensitive. It is compared by sequence alignment, so one
 insertion is one `added` entry rather than a shift of every later index; a pure reorder remains a
-difference.
+difference. Alignment may split a replaced run into an `added` and a `removed` entry that render the
+same location (for example `l[1]`) and differ only by kind; the result is still correct and
+deterministic.
 
 ## Moves
 
@@ -96,7 +103,8 @@ A move is reported only when all of these hold:
 - the non-location metadata matches: `size` and `note`.
 
 The location fields that may differ are `declared`, `resolved` and `origin`. Nothing is guessed:
-ambiguous equal hashes (several rows sharing `(role, sha256)` on either side), a missing or
+ambiguous equal hashes (several rows sharing `(role, sha256)` on either side, or a row matched by
+identity that carries the same `(role, sha256)`), a missing or
 malformed hash, a changed role, size or note all leave the rows as plain `added` / `removed`
 entries. A row whose `(role, declared)` is unchanged but whose `resolved` path differs is an
 ordinary `changed` leaf, not a move. Compile-hook records (`nodes[].meta.param_hooks`) and layer
@@ -124,8 +132,8 @@ side. Labels:
 
 | Label | Meaning |
 |---|---|
-| `relative` | under the recorded root (shown relative to it; the root itself is `.`); an already relative value stays as written |
-| `external` | an absolute path outside the root, unchanged |
+| `relative` | under the recorded root (shown relative to it; the root itself is `.`); an already relative value that stays inside the project stays as written; an empty string is `relative` and shown as `''` |
+| `external` | an absolute path outside the root, or a relative path that leaves the project (`../x`, `a/../../x`); shown lexically normalised (`/a/proj/../x` is `/a/x`), the raw value stays in `old` / `new` |
 | `uri` | `scheme://...`, unchanged |
 | `no_root` | the plan records no `context.project_root` (older plans), unchanged |
 | `root` | the root fields themselves, shown as written |
@@ -142,7 +150,7 @@ itself always takes files.
    `systematics.yaml`); both at once is an error.
 3. `compile/plan.yaml` is the canonical plan of standard and inline-systematics builds. If both
    `plan.yaml` and `systematics.yaml` are present the layout is conflicting.
-4. Otherwise `systematics.yaml` supplies the candidates: only its `variations[].plan` entries, which
+4. Otherwise `systematics.yaml` supplies the candidates (the file must have a `variations` key, otherwise `InvalidPlan`; `variations: []` declares none, `NoPlanFound`): only its `variations[].plan` entries, which
    are relative to the build root and include the `compile/` prefix.
 5. Exactly one declared plan is selected. Several raise `AmbiguousPlans`, listing each variation name
    and path; `nominal` is never chosen silently.
@@ -154,7 +162,7 @@ Nothing is searched recursively. Errors carry a stable `code`:
 | `InputNotFound` | `input_not_found` | the path or a declared plan does not exist |
 | `NoPlanFound` | `no_plan_found` | a directory holds no plan, or `systematics.yaml` declares none |
 | `AmbiguousPlans` | `ambiguous_plans` | several declared plans; pass an explicit plan file |
-| `InvalidPlan` | `invalid_plan` | malformed or duplicate declarations, a path escaping the build root, conflicting artifacts, a plan that fails validation |
+| `InvalidPlan` | `invalid_plan` | malformed or duplicate declarations, a `systematics.yaml` without a `variations` key, a path escaping the build root, conflicting artifacts, a plan that fails validation |
 | `PlanDiffError` | `comparison_failed` | base class and fallback for any other comparison failure |
 
 ## Validation
@@ -183,7 +191,8 @@ counts {sections, kinds}, entries [...], warnings [...], scope
 
 `report.scoped(include=..., ignore=...)` applies the included sections first and the ignored
 sections second, records the scope, recomputes both predicates and leaves the original report
-unchanged; an empty selection raises `EmptyScopeError`.
+unchanged; scoping a scoped report composes the scopes (includes intersect, ignores unite), and entries
+are copies, so changing a loaded plan afterwards does not change a report; an empty selection raises `EmptyScopeError`.
 
 ## Warnings
 

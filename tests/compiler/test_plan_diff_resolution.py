@@ -205,3 +205,15 @@ def test_non_utf8_systematics_yaml_is_invalid(tmp_path: Path) -> None:
 
     with pytest.raises(InvalidPlan):
         resolve_plan_input(tmp_path)
+
+
+def test_systematics_without_a_variations_key_is_invalid_but_an_empty_list_declares_none(
+    tmp_path: Path,
+) -> None:
+    _touch(tmp_path / "compile" / "systematics.yaml", "other: 1\n")
+    with pytest.raises(InvalidPlan, match="variations key is missing"):
+        resolve_plan_input(tmp_path)
+
+    _write_systematics(tmp_path, [])
+    with pytest.raises(NoPlanFound):
+        resolve_plan_input(tmp_path)

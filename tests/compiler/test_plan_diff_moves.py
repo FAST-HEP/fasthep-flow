@@ -94,6 +94,28 @@ def test_ambiguous_hashes_are_not_guessed() -> None:
     assert len(two_new.entries) == 3
 
 
+def test_a_row_matched_by_identity_with_the_same_digest_makes_a_move_ambiguous() -> (
+    None
+):
+    old = [_row("a.yaml"), _row("b.yaml")]
+    new = [_row("b.yaml"), _row("c.yaml")]
+    report = _diff(old, new)
+    assert DiffKind.MOVED not in [e.kind for e in report.entries]
+    assert sorted(e.kind.value for e in report.entries) == ["added", "removed"]
+
+
+def test_a_conflicting_list_skips_moves_and_falls_back_to_alignment() -> None:
+    old = [_row("a.yaml"), _row("a.yaml", sha=SHA2)]
+    new = [_row("b.yaml"), _row("a.yaml", sha=SHA2), _row("a.yaml", size=2)]
+    report = _diff(old, new)
+    kinds = {e.kind for e in report.entries}
+    assert DiffKind.IDENTITY_CONFLICT in kinds
+    assert DiffKind.MOVED not in kinds
+    assert all(
+        e.fallback for e in report.entries if e.kind is not DiffKind.IDENTITY_CONFLICT
+    )
+
+
 @pytest.mark.parametrize(
     "bad",
     [None, "abc", SHA[:63], SHA.upper(), SHA[:-1] + "g", 12345, "x" * 64],
