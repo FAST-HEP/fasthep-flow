@@ -714,6 +714,8 @@ These conceptual pages can then remain focused on what the contract means and wh
 
 See {doc}`registries-and-profiles` for how specs and implementations are made available to workflows.
 
+Every key a spec can carry, who reads it and who uses it is in {doc}`../reference/spec-keys`.
+
 For role-specific contracts:
 
 - {doc}`sources`

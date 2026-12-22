@@ -11,4 +11,5 @@ The reference documentation will eventually provide generated documentation for 
 :hidden:
 
 plan-diff
+spec-keys
 ```
