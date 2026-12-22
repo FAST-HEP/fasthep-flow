@@ -6,6 +6,7 @@ import copy
 import json
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
@@ -48,7 +49,13 @@ def diff_plans(old: Mapping[str, Any], new: Mapping[str, Any]) -> PlanDiffReport
     comparer = _Comparer(_project_root(old), _project_root(new))
     comparer.compare(old, new, ())
     return PlanDiffReport(
-        comparer.entries,
+        [
+            replace(
+                e,
+                location_root=comparer.new_root if e.new_present else comparer.old_root,
+            )
+            for e in comparer.entries
+        ],
         classifier_version=CLASSIFIER_VERSION,
         warnings=_version_warnings(old, new),
     )

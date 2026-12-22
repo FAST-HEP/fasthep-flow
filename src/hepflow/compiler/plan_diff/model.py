@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from hepflow.compiler.plan_diff.errors import EmptyScopeError
+from hepflow.compiler.plan_diff.paths import display_path, is_path_field
 
 REPORT_SCHEMA_VERSION = 1
 
@@ -55,19 +56,38 @@ class Selector:
 Location = tuple[Key | Index | Selector, ...]
 
 
-def render_location(location: Location) -> str:
+def render_location(location: Location, root: str | None = None) -> str:
+    """Render a location; path-valued selector values are shown relative to ``root``.
+
+    The display is lexical, the same rule as for values (``display_path``): a path under
+    ``root`` is shown relative to it, any other path is shown normalised. Without a root the
+    values are shown as recorded. The machine-readable location keeps the recorded values.
+    """
     if not location:
         return "<root>"
     parts: list[str] = []
+    names: list[str] = []
     for segment in location:
         if isinstance(segment, Key):
             parts.append(f".{segment.name}" if parts else segment.name)
+            names.append(segment.name)
         elif isinstance(segment, Index):
             parts.append(f"[{segment.position}]")
         else:
-            inner = ",".join(f"{k}={v!r}" for k, v in segment.identity)
+            inner = ",".join(
+                f"{k}={_selector_value(tuple(names), k, v, root)!r}"
+                for k, v in segment.identity
+            )
             parts.append(f"[{inner}]")
     return "".join(parts)
+
+
+def _selector_value(
+    key_path: tuple[str, ...], field_name: str, value: Any, root: str | None
+) -> Any:
+    if root and isinstance(value, str) and is_path_field((*key_path, field_name)):
+        return display_path(value, root).value
+    return value
 
 
 def _location_json(location: Location) -> list[dict[str, Any]]:
@@ -107,10 +127,12 @@ class PlanDiffEntry:
     fallback: bool = False
     old_display: Any = None
     new_display: Any = None
+    #: Project root of the side this entry is shown for (the new side when it exists on both).
+    location_root: str | None = None
 
     @property
     def rendered_location(self) -> str:
-        return render_location(self.location)
+        return render_location(self.location, self.location_root)
 
     def sort_key(self) -> tuple[Any, ...]:
         return (
