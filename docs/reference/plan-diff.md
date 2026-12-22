@@ -182,6 +182,14 @@ and `to_dict()`. Entry kinds are `added`, `removed`, `changed`, `moved` and `ide
 entries, not every scalar inside an added object. Entries are ordered by section, then location,
 then kind.
 
+The rendered location shows path-valued identity selectors (today `declared` of `provenance.inputs`)
+with the same lexical display as values: relative to the project root of the side the entry belongs to
+(the old side for `removed`, the new side for every entry that exists on the new side), normalised when
+the path lies outside that root, unchanged when it is already relative or has no root. For example an
+added input declared as `/work/proj/skim/x.yaml` under the root `/work/proj` renders as
+`provenance.inputs[role='workflow',declared='skim/x.yaml']`. The typed `location`, the `identity` and the
+raw `old` / `new` values keep the recorded paths.
+
 `to_dict()` is deterministic and JSON-serialisable:
 
 ```text

@@ -8,7 +8,14 @@ from typing import Any
 import pytest
 
 from hepflow.compiler.plan_diff import diff_plans
-from hepflow.compiler.plan_diff.model import DiffKind, DiffSection, PlanDiffReport
+from hepflow.compiler.plan_diff.model import (
+    DiffKind,
+    DiffSection,
+    Key,
+    PlanDiffReport,
+    Selector,
+    render_location,
+)
 
 P = DiffSection.PROVENANCE
 SHA = hashlib.sha256(b"x").hexdigest()
@@ -205,3 +212,86 @@ def test_moves_do_not_mutate_the_plans() -> None:
     before = (copy.deepcopy(old), copy.deepcopy(new))
     diff_plans(old, new)
     assert (old, new) == before
+
+
+def _rows(report: PlanDiffReport, kind: DiffKind) -> list:
+    """Entries of ``kind`` at ``provenance.inputs`` (a root change adds other entries)."""
+    return [
+        e
+        for e in report.entries
+        if e.kind is kind and e.rendered_location.startswith("provenance.inputs[")
+    ]
+
+
+def test_added_row_selector_is_shown_relative_to_the_new_root() -> None:
+    new = [_row("/b/proj/skim/x.yaml", resolved="/b/proj/skim/x.yaml")]
+
+    report = diff_plans(
+        _plan_doc_with_inputs([], root="/a/proj"),
+        _plan_doc_with_inputs(new, root="/b/proj"),
+    )
+
+    (entry,) = _rows(report, DiffKind.ADDED)
+    assert entry.rendered_location == (
+        "provenance.inputs[role='workflow',declared='skim/x.yaml']"
+    )
+
+
+def test_removed_row_selector_is_shown_relative_to_the_old_root() -> None:
+    old = [_row("/a/proj/skim/x.yaml", resolved="/a/proj/skim/x.yaml")]
+
+    report = diff_plans(
+        _plan_doc_with_inputs(old, root="/a/proj"),
+        _plan_doc_with_inputs([], root="/b/proj"),
+    )
+
+    (entry,) = _rows(report, DiffKind.REMOVED)
+    assert entry.rendered_location.endswith("declared='skim/x.yaml']")
+
+
+def test_selector_path_outside_the_root_is_shown_normalised() -> None:
+    new = [_row("/elsewhere/./data/../x.yaml", resolved="/elsewhere/x.yaml")]
+
+    (entry,) = diff_plans(_plan_doc_with_inputs([]), _plan_doc_with_inputs(new)).entries
+
+    assert entry.rendered_location.endswith("declared='/elsewhere/x.yaml']")
+
+
+def test_relative_declared_selector_is_unchanged() -> None:
+    (entry,) = diff_plans(
+        _plan_doc_with_inputs([]), _plan_doc_with_inputs([_row("skim/x.yaml")])
+    ).entries
+
+    assert entry.rendered_location.endswith("declared='skim/x.yaml']")
+
+
+def test_machine_readable_location_keeps_the_recorded_value() -> None:
+    new = [_row("/a/proj/skim/x.yaml")]
+
+    (entry,) = diff_plans(_plan_doc_with_inputs([]), _plan_doc_with_inputs(new)).entries
+    data = entry.to_dict()
+
+    assert data["rendered_location"].endswith("declared='skim/x.yaml']")
+    assert data["location"][-1] == {
+        "selector": {"role": "workflow", "declared": "/a/proj/skim/x.yaml"}
+    }
+    assert entry.identity is not None
+    assert entry.identity["declared"] == "/a/proj/skim/x.yaml"
+    assert "location_root" not in data
+
+
+def test_render_location_without_a_root_shows_recorded_values() -> None:
+    location = (
+        Key("provenance"),
+        Key("inputs"),
+        Selector((("role", "workflow"), ("declared", "/a/proj/x.yaml"))),
+    )
+
+    assert render_location(location).endswith("declared='/a/proj/x.yaml']")
+    assert render_location(location, "/a/proj").endswith("declared='x.yaml']")
+
+
+def test_non_path_selector_values_are_never_rewritten() -> None:
+    location = (Key("nodes"), Selector((("id", "/a/proj/n1"),)))
+
+    assert render_location(location, "/a/proj") == "nodes[id='/a/proj/n1']"
